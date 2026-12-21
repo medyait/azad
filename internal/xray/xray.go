@@ -283,7 +283,7 @@ func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key
 	}
 	cfg := map[string]any{
 		"log":   map[string]any{"loglevel": "warning"},
-		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService"}},
+		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService", "RoutingService"}},
 		"stats": map[string]any{},
 		"policy": map[string]any{"levels": map[string]any{"0": map[string]any{
 			"statsUserUplink": true, "statsUserDownlink": true, "statsUserOnline": true}}},

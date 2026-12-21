@@ -237,6 +237,7 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 		c = store.Client{
 			InboundID: inbID, Email: fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5)),
 			Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername, TotalBytes: plan.TotalGB << 30,
+			IPLimit: s.St.SettingInt("default_ip_limit", 0),
 		}
 		if plan.Days > 0 {
 			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()

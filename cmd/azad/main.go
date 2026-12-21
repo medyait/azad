@@ -19,6 +19,7 @@ import (
 	"azad/internal/bot"
 	"azad/internal/brand"
 	"azad/internal/job"
+	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/service"
 	"azad/internal/store"
@@ -134,8 +135,10 @@ func run(dir string) {
 	go bt.Run(ctx)
 	go tr.Run(ctx)
 	go job.Run(ctx, st, svc, xm, bt, tr, dir)
+	lm := limit.New(xm)
+	go lm.Run(ctx, st)
 
-	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Version: version, Exit: stop}
+	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Limits: lm, Version: version, Exit: stop}
 	log.Printf("Azad %s by medyait (designed by Saeed) — %s — open %s", version, brand.SloganEN, panelURL(st))
 	if err := srv.Run(ctx); err != nil {
 		log.Printf("web server: %v", err)

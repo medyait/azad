@@ -62,3 +62,8 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 .res dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;padding:10px 12px}
 .res dt{color:var(--mut)}.res dd{margin:0;word-break:break-all}.res .pad,.pad{padding:8px 12px}
 .warn{color:var(--warn)}.badc{color:var(--bad)}.okc{color:var(--ok)}
+
+.tag.warnt{color:var(--warn);border-color:var(--warn)}.card.warn{border-color:var(--warn)}input[type=checkbox]{width:auto}
+
+.tag{white-space:nowrap}a.btn{color:inherit}
+@media(max-width:600px){.grid.s2{grid-template-columns:1fr 1fr}.grid.s2 .v{font-size:20px}}

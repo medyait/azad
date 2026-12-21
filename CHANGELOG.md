@@ -6,9 +6,12 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ### Changed
 - The panel root now serves the new UI (Preact + htm vendored in the binary: no CDN, no build step). It has a sidebar, dark/light theme, Persian (RTL) and English, toast and confirm dialogs instead of `alert`/`prompt`, and a dashboard with CPU, RAM, storage, load, network speed and online users. All URLs are relative, so it works under the random base path.
-- The previous panel is still available at `legacy.html` (same login) for the pages that are not ported yet: inbounds, clients, plans, orders, WARP and settings.
+- The old single-file panel (`legacy.html`) and its code are removed. Every page now lives in the new UI: dashboard, inbounds with clients, online users, ad blocker, plans, orders, WARP and settings (including backup download).
 
 ### Added
+- Online users page (`GET /api/online`): everyone connected right now with each source IP, how long ago it was seen, speed, usage and device count. An app name and OS are shown next to an IP only when that same IP downloaded the subscription (the panel now remembers the last User-Agent per subscription and IP; it is a guess, not a measurement). Xray itself cannot see a phone model or device type.
+- Device limit per client (`ipLimit`, 0 = unlimited) and a default for new clients (`default_ip_limit` setting; the bot uses it too). A "device" is one source IP; IPv6 addresses are folded to their /64. The first addresses keep the slots; an extra address is blocked with a source-IP routing rule added to the running core (no restart, existing connections stay open until they close). A slot is kept for 60 seconds after its address goes quiet; a blocked address is let back in as soon as a slot is free, and stale blocks expire after 10 minutes. The core drops the rules when it restarts, so the limiter re-installs them. Needs the `RoutingService` API, which the generated config now enables (restart Xray once after the update).
+- Pages moved into the new UI: plans (add, edit, show/hide, delete), orders (approve/reject with confirmation), settings (panel, subscription, certificate, bot, device limit; only changed keys are sent; offers a panel restart when needed), WARP (marked experimental) and backup download. "Reset usage" is available on every client row.
 - New inbound dialog in the new UI (no more jump to the old panel): pick a preset (Reality, WebSocket + TLS, gRPC + TLS, or Advanced), then fill a short form with a suggested free port. The same dialog edits an inbound; after creating one it opens "add client" for it. WebSocket and gRPC presets stay disabled until the server has a certificate.
 - Reality target scan (`POST /api/reality/scan`): checks a site from this server for TLS 1.3, ALPN h2, certificate issuer and expiry, chain size and latency, and marks it feasible or not. "Find a good target" scans a built-in list of well-known sites and lists the working ones, fastest first. Targets that resolve to private, loopback, link-local or other reserved addresses are refused.
 - Ad blocker page: update the ad list on demand or weekly (`adblock_auto`), choose the source (Loyalsoldier: about 217k ad domains; official v2fly: about 900; the Xray download ships about 900), see what is installed, go back to the installed data, and add your own blocked sites (`example.com`, `full:`, `keyword:`). A download is checked against its published sha256, parsed, tested with `xray run -test` and installed with a rollback if Xray does not start.
@@ -17,13 +20,16 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 - Inbounds page in the new UI: summary cards, inbound table with expandable client rows, enable switches, traffic and expiry, add and edit client, delete, and a QR/link dialog.
 
 ### Fixed
+- Editing a client's note, device limit or other fields no longer restarts Xray (and drops everyone's connections); a restart only happens when the client's eligibility or inbound changes.
 - New inbounds were created disabled when the request had no `enable` field (the old panel sent `enable: undefined`). A missing `enable` now means enabled on create and "keep as is" on edit; an explicit `false` is respected.
 - Dashboard charts are drawn as smooth curves with an area fill instead of jagged polylines.
 
 ### Tests
+- `internal/limit` tests the limiter without a core (third device blocked, slot freed, IPv6 /64 folding, restarted core, limit removed or lowered, stale blocks). `TestLiveBan` runs real Xray and checks that a source-IP ban blocks only that user from that IP, can be removed, and leaves the control port working.
+- Store tests for the `ip_limit` migration of an old database and the subscription User-Agent log; tests for the User-Agent parser.
 - New packages `internal/adblock` and `internal/scan` have their own tests (protobuf reader, custom list rules, update with rejection and rollback, redirect policy; scan against local TLS 1.3/1.2/no-h2 servers and the private-address guard). `TestAdblockUpdateLive` and `TestCheckAssetsLive` run the whole update against a real Xray (CI sets `ADBLOCK_TEST_DAT`).
 - Web tests for default enable, port in use, the scan endpoint and the ad blocker endpoints.
-- `TestPanelUIUnderBasePath` checks the page, its assets and the legacy page under a base path, and that nothing is served outside it.
+- `TestPanelUIUnderBasePath` checks the page and its assets under a base path, that `legacy.html` is gone, and that nothing is served outside it.
 - `TestWithAdBlock` checks that the ad rule is inserted right after the bittorrent block.
 
 ## [1.1.1] - 2026-12-19

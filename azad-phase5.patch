@@ -1,0 +1,2123 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index b44e077..f47f2fa 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -6,9 +6,12 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
+ 
+ ### Changed
+ - The panel root now serves the new UI (Preact + htm vendored in the binary: no CDN, no build step). It has a sidebar, dark/light theme, Persian (RTL) and English, toast and confirm dialogs instead of `alert`/`prompt`, and a dashboard with CPU, RAM, storage, load, network speed and online users. All URLs are relative, so it works under the random base path.
+-- The previous panel is still available at `legacy.html` (same login) for the pages that are not ported yet: inbounds, clients, plans, orders, WARP and settings.
++- The old single-file panel (`legacy.html`) and its code are removed. Every page now lives in the new UI: dashboard, inbounds with clients, online users, ad blocker, plans, orders, WARP and settings (including backup download).
+ 
+ ### Added
++- Online users page (`GET /api/online`): everyone connected right now with each source IP, how long ago it was seen, speed, usage and device count. An app name and OS are shown next to an IP only when that same IP downloaded the subscription (the panel now remembers the last User-Agent per subscription and IP; it is a guess, not a measurement). Xray itself cannot see a phone model or device type.
++- Device limit per client (`ipLimit`, 0 = unlimited) and a default for new clients (`default_ip_limit` setting; the bot uses it too). A "device" is one source IP; IPv6 addresses are folded to their /64. The first addresses keep the slots; an extra address is blocked with a source-IP routing rule added to the running core (no restart, existing connections stay open until they close). A slot is kept for 60 seconds after its address goes quiet; a blocked address is let back in as soon as a slot is free, and stale blocks expire after 10 minutes. The core drops the rules when it restarts, so the limiter re-installs them. Needs the `RoutingService` API, which the generated config now enables (restart Xray once after the update).
++- Pages moved into the new UI: plans (add, edit, show/hide, delete), orders (approve/reject with confirmation), settings (panel, subscription, certificate, bot, device limit; only changed keys are sent; offers a panel restart when needed), WARP (marked experimental) and backup download. "Reset usage" is available on every client row.
+ - New inbound dialog in the new UI (no more jump to the old panel): pick a preset (Reality, WebSocket + TLS, gRPC + TLS, or Advanced), then fill a short form with a suggested free port. The same dialog edits an inbound; after creating one it opens "add client" for it. WebSocket and gRPC presets stay disabled until the server has a certificate.
+ - Reality target scan (`POST /api/reality/scan`): checks a site from this server for TLS 1.3, ALPN h2, certificate issuer and expiry, chain size and latency, and marks it feasible or not. "Find a good target" scans a built-in list of well-known sites and lists the working ones, fastest first. Targets that resolve to private, loopback, link-local or other reserved addresses are refused.
+ - Ad blocker page: update the ad list on demand or weekly (`adblock_auto`), choose the source (Loyalsoldier: about 217k ad domains; official v2fly: about 900; the Xray download ships about 900), see what is installed, go back to the installed data, and add your own blocked sites (`example.com`, `full:`, `keyword:`). A download is checked against its published sha256, parsed, tested with `xray run -test` and installed with a rollback if Xray does not start.
+@@ -17,13 +20,16 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
+ - Inbounds page in the new UI: summary cards, inbound table with expandable client rows, enable switches, traffic and expiry, add and edit client, delete, and a QR/link dialog.
+ 
+ ### Fixed
++- Editing a client's note, device limit or other fields no longer restarts Xray (and drops everyone's connections); a restart only happens when the client's eligibility or inbound changes.
+ - New inbounds were created disabled when the request had no `enable` field (the old panel sent `enable: undefined`). A missing `enable` now means enabled on create and "keep as is" on edit; an explicit `false` is respected.
+ - Dashboard charts are drawn as smooth curves with an area fill instead of jagged polylines.
+ 
+ ### Tests
++- `internal/limit` tests the limiter without a core (third device blocked, slot freed, IPv6 /64 folding, restarted core, limit removed or lowered, stale blocks). `TestLiveBan` runs real Xray and checks that a source-IP ban blocks only that user from that IP, can be removed, and leaves the control port working.
++- Store tests for the `ip_limit` migration of an old database and the subscription User-Agent log; tests for the User-Agent parser.
+ - New packages `internal/adblock` and `internal/scan` have their own tests (protobuf reader, custom list rules, update with rejection and rollback, redirect policy; scan against local TLS 1.3/1.2/no-h2 servers and the private-address guard). `TestAdblockUpdateLive` and `TestCheckAssetsLive` run the whole update against a real Xray (CI sets `ADBLOCK_TEST_DAT`).
+ - Web tests for default enable, port in use, the scan endpoint and the ad blocker endpoints.
+-- `TestPanelUIUnderBasePath` checks the page, its assets and the legacy page under a base path, and that nothing is served outside it.
++- `TestPanelUIUnderBasePath` checks the page and its assets under a base path, that `legacy.html` is gone, and that nothing is served outside it.
+ - `TestWithAdBlock` checks that the ad rule is inserted right after the bittorrent block.
+ 
+ ## [1.1.1] - 2026-12-19
+diff --git a/README.md b/README.md
+index 352752a..41b7cae 100644
+--- a/README.md
++++ b/README.md
+@@ -61,7 +61,9 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh)
+ 
+ ## داشبورد زنده، کاربران آنلاین و QR
+ - **داشبورد:** سرعت لحظه‌ای دانلود/آپلود (کل ترافیک کاربران و کارت شبکهٔ سرور) با نمودار، و سلامت سرور: CPU، RAM، دیسک، Load، آپتایم و مصرف رم Xray (رنگ سبز/زرد/قرمز). هر ۲ ثانیه به‌روز می‌شود.
+-- **لیست کاربران:** کنار کاربرِ متصل **نقطهٔ سبز** می‌آید، همراه با IP متصل و سرعت لحظه‌ای ⬇/⬆ هر کاربر؛ فیلتر «فقط آنلاین‌ها» هم دارد. (پشت CDN مثل کلادفلر، IP نمایش‌داده‌شده IP لبهٔ CDN است.)
++- **صفحهٔ «آنلاین‌ها»:** همهٔ کاربرهای متصل با آی‌پی‌هایشان، زمان آخرین دیده‌شدن، سرعت ⬇/⬆، مصرف و تعداد دستگاه. (پشت CDN مثل کلادفلر، IP نمایش‌داده‌شده IP لبهٔ CDN است و محدودیت دستگاه معنی‌دار نیست.)
++- **نوع دستگاه:** پروتکل‌های Xray مدل گوشی یا نوع دستگاه را نمی‌فرستند. فقط وقتی همان آی‌پی لینک اشتراک را دانلود کرده باشد، اسم برنامه و سیستم‌عامل از User-Agent حدس زده و کنار آی‌پی نشان داده می‌شود.
++- **محدودیت دستگاه:** برای هر کاربر (و یک پیش‌فرض در تنظیمات) حداکثر آی‌پی هم‌زمان تعیین می‌شود. «دستگاه» یعنی یک آی‌پی مبدأ (آی‌پی v6 به /64 تبدیل می‌شود). آی‌پی‌های اول جا را نگه می‌دارند و آی‌پی اضافه با یک قانون routing روی هستهٔ در حال اجرا مسدود می‌شود؛ اتصالی که از قبل باز بوده تا بسته شدنش ادامه دارد. دو دستگاه پشت یک مودم یکی حساب می‌شوند و سوییچ وای‌فای/دیتا چند دقیقه یک دستگاه اضافه نشان می‌دهد.
+ - **QR:** دکمهٔ «لینک» در لیست کاربران QR لینک اشتراک (و QR کانفیگ تکی) را نشان می‌دهد، با دکمهٔ کپی و دانلود.
+ - **صفحهٔ اشتراک برای کاربر عادی:** وقتی کاربر لینک اشتراک را در مرورگر باز کند، به‌جای متن کدشده یک صفحهٔ فارسی می‌بیند: وضعیت، حجم مصرف‌شده، روز باقی‌مانده، QR، دکمهٔ کپی و دکمهٔ باز کردن مستقیم در Hiddify / v2rayNG / Streisand. برنامه‌ها همان لینک را می‌گیرند و محتوای معمولی دریافت می‌کنند (برای دیدن متن خام: `?raw=1`).
+ - **بات:** بعد از تأیید پرداخت، علاوه بر لینک، **عکس QR** هم برای خریدار ارسال می‌شود؛ در «سرویس‌های من» دکمهٔ «📷 QR کد» هست.
+diff --git a/VERSION b/VERSION
+index 26aaba0..f0bb29e 100644
+--- a/VERSION
++++ b/VERSION
+@@ -1 +1 @@
+-1.2.0
++1.3.0
+diff --git a/cmd/azad/main.go b/cmd/azad/main.go
+index 4ec79e0..7b3007a 100644
+--- a/cmd/azad/main.go
++++ b/cmd/azad/main.go
+@@ -19,6 +19,7 @@ import (
+ 	"azad/internal/bot"
+ 	"azad/internal/brand"
+ 	"azad/internal/job"
++	"azad/internal/limit"
+ 	"azad/internal/live"
+ 	"azad/internal/service"
+ 	"azad/internal/store"
+@@ -134,8 +135,10 @@ func run(dir string) {
+ 	go bt.Run(ctx)
+ 	go tr.Run(ctx)
+ 	go job.Run(ctx, st, svc, xm, bt, tr, dir)
++	lm := limit.New(xm)
++	go lm.Run(ctx, st)
+ 
+-	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Version: version, Exit: stop}
++	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Limits: lm, Version: version, Exit: stop}
+ 	log.Printf("Azad %s by medyait (designed by Saeed) — %s — open %s", version, brand.SloganEN, panelURL(st))
+ 	if err := srv.Run(ctx); err != nil {
+ 		log.Printf("web server: %v", err)
+diff --git a/internal/limit/limit.go b/internal/limit/limit.go
+new file mode 100644
+index 0000000..ffc0ab7
+--- /dev/null
++++ b/internal/limit/limit.go
+@@ -0,0 +1,297 @@
++// Azad — medyait · designed by Saeed
++
++// Package limit enforces a per-client cap on simultaneous devices.
++//
++// Xray does not know what a "device" is: the only thing it reports for a connected user is the set
++// of source IPs. So a device here is a distinct source address (an IPv6 address is folded to its
++// /64, because phones rotate privacy addresses inside it). The first addresses to show up keep
++// the free slots; any further address is blocked with a routing rule until a slot frees up.
++package limit
++
++import (
++	"context"
++	"log"
++	"net"
++	"sort"
++	"sync"
++	"time"
++
++	"azad/internal/store"
++	"azad/internal/xray"
++)
++
++const (
++	// slotGrace keeps a slot for an address that went quiet, so a phone that drops Wi-Fi for a
++	// moment does not lose its place to a neighbour. Xray itself forgets an idle IP after ~20 s.
++	slotGrace = 60 // seconds
++	// banTTL drops a block that nobody asked to lift, so rules never pile up.
++	banTTL = 10 * 60 // seconds
++	// every is how often the online list is examined.
++	every = 10 * time.Second
++)
++
++// Core is the part of the Xray manager the limiter needs.
++type Core interface {
++	OnlineIPs() (map[string][]xray.OnlineIP, error)
++	AddBans([]xray.SrcBan) error
++	RemoveBans([]xray.SrcBan) error
++	Pid() int
++}
++
++// Info is what the panel shows for one limited client.
++type Info struct {
++	Limit   int      `json:"limit"`
++	Devices []string `json:"devices"` // addresses that currently hold a slot
++	Blocked []string `json:"blocked"` // addresses refused because every slot is taken
++}
++
++type slot struct{ last, since int64 }
++
++type Limiter struct {
++	X Core
++
++	imu  sync.Mutex // guards info only, so the panel never waits for a slow xray call
++	info map[string]Info
++
++	mu      sync.Mutex
++	slots   map[string]map[string]*slot // email → address → slot
++	bans    map[string]map[string]int64 // email → address → when it was blocked
++	applied map[xray.SrcBan]bool        // rules currently installed in the core
++	pid     int
++}
++
++func New(x Core) *Limiter {
++	return &Limiter{X: x, slots: map[string]map[string]*slot{}, bans: map[string]map[string]int64{},
++		applied: map[xray.SrcBan]bool{}, info: map[string]Info{}}
++}
++
++// Key folds an address into the unit that counts as one device.
++func Key(ip string) string {
++	p := net.ParseIP(ip)
++	if p == nil {
++		return ip
++	}
++	if v4 := p.To4(); v4 != nil {
++		return v4.String()
++	}
++	return (&net.IPNet{IP: p.Mask(net.CIDRMask(64, 128)), Mask: net.CIDRMask(64, 128)}).String()
++}
++
++// Snapshot returns the current state for the panel, keyed by client email.
++func (l *Limiter) Snapshot() map[string]Info {
++	if l == nil {
++		return map[string]Info{}
++	}
++	l.imu.Lock()
++	defer l.imu.Unlock()
++	out := make(map[string]Info, len(l.info))
++	for k, v := range l.info {
++		out[k] = v
++	}
++	return out
++}
++
++// step moves the state forward one round and returns the complete set of blocks that should be in
++// force afterwards. It only touches memory, so it can be tested without a core.
++func (l *Limiter) step(now int64, limits map[string]int, online map[string][]xray.OnlineIP) map[xray.SrcBan]bool {
++	for e := range l.slots {
++		if limits[e] <= 0 {
++			delete(l.slots, e)
++		}
++	}
++	for e := range l.bans {
++		if limits[e] <= 0 {
++			delete(l.bans, e)
++		}
++	}
++	info := map[string]Info{}
++	for email, lim := range limits {
++		if lim <= 0 {
++			continue
++		}
++		active := map[string]bool{}
++		for _, ip := range online[email] {
++			active[Key(ip.IP)] = true
++		}
++		sl, bn := l.slots[email], l.bans[email]
++		if sl == nil {
++			sl = map[string]*slot{}
++			l.slots[email] = sl
++		}
++		if bn == nil {
++			bn = map[string]int64{}
++			l.bans[email] = bn
++		}
++		// 1. refresh slots of addresses that are still talking, free those that left
++		for k, s := range sl {
++			if active[k] {
++				s.last = now
++			} else if now-s.last > slotGrace {
++				delete(sl, k)
++			}
++		}
++		// 2. a limit that was lowered evicts the newest devices first
++		if len(sl) > lim {
++			keys := sortedKeys(sl, func(a, b string) bool { return sl[a].since > sl[b].since || (sl[a].since == sl[b].since && a > b) })
++			for _, k := range keys[:len(sl)-lim] {
++				delete(sl, k)
++				bn[k] = now
++			}
++		}
++		// 3. blocks that were never lifted expire on their own
++		for k, at := range bn {
++			if now-at > banTTL {
++				delete(bn, k)
++			}
++		}
++		// 4. addresses without a slot take a free one, the rest are blocked. Addresses that appear
++		// in the same round are ordered by address; later rounds never reshuffle held slots.
++		var fresh []string
++		for k := range active {
++			if _, ok := sl[k]; !ok {
++				if _, banned := bn[k]; !banned {
++					fresh = append(fresh, k)
++				}
++			}
++		}
++		sort.Strings(fresh)
++		free := lim - len(sl)
++		admitted := 0
++		for _, k := range fresh {
++			if admitted < free {
++				sl[k] = &slot{last: now, since: now}
++				admitted++
++			} else {
++				bn[k] = now
++			}
++		}
++		// 5. room left over: let the longest-waiting blocked address try again
++		if lim-len(sl) > 0 && len(bn) > 0 {
++			oldest := ""
++			for k, at := range bn {
++				if oldest == "" || at < bn[oldest] || (at == bn[oldest] && k < oldest) {
++					oldest = k
++				}
++			}
++			delete(bn, oldest)
++		}
++		in := Info{Limit: lim, Devices: []string{}, Blocked: []string{}}
++		for k := range sl {
++			in.Devices = append(in.Devices, k)
++		}
++		for k := range bn {
++			in.Blocked = append(in.Blocked, k)
++		}
++		sort.Strings(in.Devices)
++		sort.Strings(in.Blocked)
++		info[email] = in
++	}
++	l.setInfo(info)
++	want := map[xray.SrcBan]bool{}
++	for email, bn := range l.bans {
++		for k := range bn {
++			want[xray.SrcBan{Email: email, Source: k}] = true
++		}
++	}
++	return want
++}
++
++func (l *Limiter) setInfo(i map[string]Info) {
++	l.imu.Lock()
++	l.info = i
++	l.imu.Unlock()
++}
++
++func sortedKeys[V any](m map[string]V, less func(a, b string) bool) []string {
++	ks := make([]string, 0, len(m))
++	for k := range m {
++		ks = append(ks, k)
++	}
++	sort.Slice(ks, func(i, j int) bool { return less(ks[i], ks[j]) })
++	return ks
++}
++
++// Tick runs one round against the core.
++func (l *Limiter) Tick(now int64, limits map[string]int) {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	limited := false
++	for _, v := range limits {
++		if v > 0 {
++			limited = true
++		}
++	}
++	if !limited && len(l.applied) == 0 {
++		l.setInfo(map[string]Info{})
++		return
++	}
++	var online map[string][]xray.OnlineIP
++	if limited {
++		o, err := l.X.OnlineIPs()
++		if err != nil {
++			return // core is down or restarting; try again next round
++		}
++		online = o
++	}
++	// a restarted core has lost every rule we installed
++	if p := l.X.Pid(); p != l.pid {
++		l.pid = p
++		l.applied = map[xray.SrcBan]bool{}
++	}
++	want := l.step(now, limits, online)
++	var add, del []xray.SrcBan
++	for b := range want {
++		if !l.applied[b] {
++			add = append(add, b)
++		}
++	}
++	for b := range l.applied {
++		if !want[b] {
++			del = append(del, b)
++		}
++	}
++	if len(del) > 0 {
++		if err := l.X.RemoveBans(del); err != nil {
++			log.Printf("limit: removing blocks: %v", err)
++		} else {
++			for _, b := range del {
++				delete(l.applied, b)
++			}
++		}
++	}
++	if len(add) > 0 {
++		if err := l.X.AddBans(add); err != nil {
++			log.Printf("limit: adding blocks: %v", err)
++		} else {
++			for _, b := range add {
++				l.applied[b] = true
++				log.Printf("limit: %s is over its device limit, blocking %s", b.Email, b.Source)
++			}
++		}
++	}
++}
++
++// Run examines the online list every few seconds until ctx ends. It does nothing (not even
++// running the xray tool) while no client has a limit.
++func (l *Limiter) Run(ctx context.Context, st *store.Store) {
++	t := time.NewTicker(every)
++	defer t.Stop()
++	for {
++		select {
++		case <-ctx.Done():
++			return
++		case <-t.C:
++			cs, err := st.Clients("enable=1")
++			if err != nil {
++				continue
++			}
++			limits := map[string]int{}
++			for _, c := range cs {
++				if c.IPLimit > 0 {
++					limits[c.Email] = c.IPLimit
++				}
++			}
++			l.Tick(time.Now().Unix(), limits)
++		}
++	}
++}
+diff --git a/internal/limit/limit_test.go b/internal/limit/limit_test.go
+new file mode 100644
+index 0000000..f8d81b4
+--- /dev/null
++++ b/internal/limit/limit_test.go
+@@ -0,0 +1,184 @@
++// Azad — medyait · designed by Saeed
++
++package limit
++
++import (
++	"reflect"
++	"testing"
++
++	"azad/internal/xray"
++)
++
++type fake struct {
++	online map[string][]xray.OnlineIP
++	pid    int
++	rules  map[xray.SrcBan]bool
++	adds   int
++}
++
++func newFake() *fake {
++	return &fake{online: map[string][]xray.OnlineIP{}, pid: 1, rules: map[xray.SrcBan]bool{}}
++}
++func (f *fake) OnlineIPs() (map[string][]xray.OnlineIP, error) { return f.online, nil }
++func (f *fake) Pid() int                                       { return f.pid }
++func (f *fake) AddBans(b []xray.SrcBan) error {
++	for _, x := range b {
++		f.rules[x] = true
++		f.adds++
++	}
++	return nil
++}
++func (f *fake) RemoveBans(b []xray.SrcBan) error {
++	for _, x := range b {
++		delete(f.rules, x)
++	}
++	return nil
++}
++func (f *fake) set(email string, ips ...string) {
++	var l []xray.OnlineIP
++	for _, ip := range ips {
++		l = append(l, xray.OnlineIP{IP: ip})
++	}
++	f.online[email] = l
++}
++
++var two = map[string]int{"a@x": 2}
++
++func TestThirdDeviceIsBlockedAndFirstTwoKeepWorking(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1")
++	l.Tick(100, two)
++	f.set("a@x", "1.1.1.1", "2.2.2.2")
++	l.Tick(110, two)
++	if len(f.rules) != 0 {
++		t.Fatalf("two devices fit a limit of two: %v", f.rules)
++	}
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
++	l.Tick(120, two)
++	if !f.rules[xray.SrcBan{Email: "a@x", Source: "3.3.3.3"}] || len(f.rules) != 1 {
++		t.Fatalf("only the newcomer must be blocked: %v", f.rules)
++	}
++	in := l.Snapshot()["a@x"]
++	if in.Limit != 2 || !reflect.DeepEqual(in.Devices, []string{"1.1.1.1", "2.2.2.2"}) || !reflect.DeepEqual(in.Blocked, []string{"3.3.3.3"}) {
++		t.Fatalf("snapshot: %+v", in)
++	}
++	// nothing changes while the situation stays the same, and the rule is not added twice
++	l.Tick(130, two)
++	l.Tick(140, two)
++	if f.adds != 1 {
++		t.Fatalf("rule must be installed once, was %d times", f.adds)
++	}
++}
++
++func TestBlockedAddressGetsInWhenASlotFrees(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1", "2.2.2.2")
++	l.Tick(100, two)
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
++	l.Tick(110, two)
++	// device 2 leaves; its slot is kept for the grace period, so 3.3.3.3 stays blocked
++	f.set("a@x", "1.1.1.1", "3.3.3.3")
++	l.Tick(120, two)
++	if !f.rules[xray.SrcBan{Email: "a@x", Source: "3.3.3.3"}] {
++		t.Fatalf("slot of 2.2.2.2 is still held: %v", f.rules)
++	}
++	// after the grace the slot is free: the block is lifted, then the address is admitted
++	f.set("a@x", "1.1.1.1", "3.3.3.3")
++	l.Tick(100+slotGrace+30, two)
++	if len(f.rules) != 0 {
++		t.Fatalf("block should be lifted once a slot is free: %v", f.rules)
++	}
++	l.Tick(100+slotGrace+40, two)
++	in := l.Snapshot()["a@x"]
++	if !reflect.DeepEqual(in.Devices, []string{"1.1.1.1", "3.3.3.3"}) || len(in.Blocked) != 0 || len(f.rules) != 0 {
++		t.Fatalf("3.3.3.3 should hold a slot now: %+v rules=%v", in, f.rules)
++	}
++}
++
++func TestIPv6PrivacyAddressesCountAsOneDevice(t *testing.T) {
++	if Key("2001:db8:1:2:aaaa:bbbb:cccc:dddd") != Key("2001:db8:1:2:1111:2222:3333:4444") {
++		t.Fatal("addresses inside one /64 are one device")
++	}
++	if Key("2001:db8:1:3::1") == Key("2001:db8:1:2::1") {
++		t.Fatal("different /64 are different devices")
++	}
++	if Key("::ffff:1.2.3.4") != "1.2.3.4" {
++		t.Fatalf("v4-mapped must fold to v4: %s", Key("::ffff:1.2.3.4"))
++	}
++	f := newFake()
++	l := New(f)
++	one := map[string]int{"a@x": 1}
++	f.set("a@x", "2001:db8:1:2:aaaa::1", "2001:db8:1:2:bbbb::2")
++	l.Tick(100, one)
++	if len(f.rules) != 0 {
++		t.Fatalf("two privacy addresses of one phone must not trip a limit of 1: %v", f.rules)
++	}
++}
++
++func TestRestartedCoreGetsItsRulesBack(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
++	l.Tick(100, two)
++	if len(f.rules) != 1 {
++		t.Fatalf("setup: %v", f.rules)
++	}
++	f.rules = map[xray.SrcBan]bool{} // the core restarted and forgot every rule
++	f.pid = 2
++	l.Tick(110, two)
++	if len(f.rules) != 1 {
++		t.Fatalf("rules must be re-installed after a restart: %v", f.rules)
++	}
++}
++
++func TestRemovingTheLimitLiftsEveryBlock(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
++	l.Tick(100, two)
++	l.Tick(110, map[string]int{}) // limit removed (or client disabled)
++	if len(f.rules) != 0 || len(l.Snapshot()) != 0 {
++		t.Fatalf("all blocks must go: %v %v", f.rules, l.Snapshot())
++	}
++}
++
++func TestLoweringTheLimitEvictsTheNewestDevice(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1")
++	l.Tick(100, map[string]int{"a@x": 3})
++	f.set("a@x", "1.1.1.1", "2.2.2.2")
++	l.Tick(110, map[string]int{"a@x": 3})
++	f.set("a@x", "1.1.1.1", "2.2.2.2")
++	l.Tick(120, map[string]int{"a@x": 1})
++	if !f.rules[xray.SrcBan{Email: "a@x", Source: "2.2.2.2"}] || f.rules[xray.SrcBan{Email: "a@x", Source: "1.1.1.1"}] {
++		t.Fatalf("the later device must lose its slot: %v", f.rules)
++	}
++}
++
++func TestUnlimitedClientsAreNeverTouched(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4")
++	l.Tick(100, map[string]int{"a@x": 0})
++	if len(f.rules) != 0 || f.adds != 0 {
++		t.Fatalf("limit 0 means unlimited: %v", f.rules)
++	}
++}
++
++func TestStaleBlockExpires(t *testing.T) {
++	f := newFake()
++	l := New(f)
++	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
++	l.Tick(100, two)
++	// 3.3.3.3 never comes back, the others keep both slots: the rule must not live forever
++	f.set("a@x", "1.1.1.1", "2.2.2.2")
++	for ts := int64(110); ts < 100+banTTL+60; ts += 10 {
++		l.Tick(ts, two)
++	}
++	if len(f.rules) != 0 {
++		t.Fatalf("a block nobody triggers must expire: %v", f.rules)
++	}
++}
+diff --git a/internal/limit/live_test.go b/internal/limit/live_test.go
+new file mode 100644
+index 0000000..0c7d65a
+--- /dev/null
++++ b/internal/limit/live_test.go
+@@ -0,0 +1,121 @@
++// Azad — medyait · designed by Saeed
++
++package limit
++
++import (
++	"net"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"azad/internal/store"
++	"azad/internal/xray"
++)
++
++// fakeOnline keeps the real core for the rules but lets the test decide who is "online", because a
++// sandbox has only one non-loopback source address to connect from.
++type fakeOnline struct {
++	*xray.Manager
++	on map[string][]xray.OnlineIP
++}
++
++func (f *fakeOnline) OnlineIPs() (map[string][]xray.OnlineIP, error) { return f.on, nil }
++
++func localIP() string {
++	as, _ := net.InterfaceAddrs()
++	for _, a := range as {
++		if n, ok := a.(*net.IPNet); ok && !n.IP.IsLoopback() && n.IP.To4() != nil {
++			return n.IP.String()
++		}
++	}
++	return ""
++}
++
++// Real Xray + the real limiter: when the connecting address is over the limit the proxy stops
++// working for it, and it works again once a slot is free.
++func TestLimiterWithRealXray(t *testing.T) {
++	bin, host := os.Getenv("XRAY_TEST_BIN"), localIP()
++	if bin == "" || host == "" {
++		t.Skip("needs XRAY_TEST_BIN and a non-loopback IPv4")
++	}
++	if _, err := exec.LookPath("python3"); err != nil {
++		t.Skip("python3 missing")
++	}
++	dir := t.TempDir()
++	uuid := "eeeeeeee-2222-4333-8444-555555555555"
++	inbs := []store.Inbound{{ID: 8, Port: 20450, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true}}
++	cfg, _ := xray.Build(inbs, []store.Client{{ID: 1, InboundID: 8, Email: "lim@x", UUID: uuid, Enable: true}}, "", "", time.Now().Unix())
++	// TEST ONLY: allow our local web server (Xray blocks private targets by default).
++	cfg = []byte(strings.Replace(string(cfg), `"protocol": "freedom"`, `"protocol": "freedom", "settings": {"finalRules": [{"action": "allow"}]}`, 1))
++	cfg = []byte(strings.Replace(string(cfg), "geoip:private", "203.0.113.0/24", 1))
++	sp := filepath.Join(dir, "s.json")
++	_ = os.WriteFile(sp, cfg, 0o600)
++	m := &xray.Manager{Bin: bin, Dir: dir, APIAddr: "127.0.0.1:10085"}
++	if err := m.StartFile(sp); err != nil {
++		t.Fatal(err)
++	}
++	defer m.Stop()
++	client := `{"inbounds":[{"listen":"127.0.0.1","port":20802,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"` + host + `","port":20450,"users":[{"id":"` + uuid + `","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
++	cp := filepath.Join(dir, "c.json")
++	_ = os.WriteFile(cp, []byte(client), 0o600)
++	cc := exec.Command(bin, "run", "-c", cp)
++	cc.Env = append(os.Environ(), "XRAY_LOCATION_ASSET="+m.AssetDir())
++	_ = cc.Start()
++	defer func() { _ = cc.Process.Kill(); _ = cc.Wait() }()
++	_ = os.WriteFile(filepath.Join(dir, "ok.txt"), []byte("ok"), 0o600)
++	web := exec.Command("python3", "-m", "http.server", "18083", "--bind", "0.0.0.0", "--directory", dir)
++	_ = web.Start()
++	defer func() { _ = web.Process.Kill(); _ = web.Wait() }()
++	time.Sleep(2 * time.Second)
++	fetch := func() bool {
++		cmd := exec.Command("curl", "-s", "-m", "5", "--socks5-hostname", "127.0.0.1:20802", "http://"+host+":18083/ok.txt")
++		cmd.Env = []string{"PATH=" + os.Getenv("PATH")} // no *_proxy / no_proxy from the environment
++		out, _ := cmd.Output()
++		return string(out) == "ok"
++	}
++	if !fetch() {
++		t.Fatal("baseline: proxy must work")
++	}
++	f := &fakeOnline{Manager: m, on: map[string][]xray.OnlineIP{}}
++	l := New(f)
++	one := map[string]int{"lim@x": 1}
++	at := func(ips ...string) {
++		var o []xray.OnlineIP
++		for _, ip := range ips {
++			o = append(o, xray.OnlineIP{IP: ip})
++		}
++		f.on["lim@x"] = o
++	}
++	now := time.Now().Unix()
++
++	// our address is first (sorts before 7.7.7.7), so the other one is the extra device
++	at(host, "7.7.7.7")
++	l.Tick(now, one)
++	if !fetch() {
++		t.Fatal("the device that holds the slot must keep working")
++	}
++	// a second device that sorts first takes the slot of a fresh limiter state, our address is the extra one
++	l = New(f)
++	at("1.1.1.1", host)
++	l.Tick(now, one)
++	if fetch() {
++		t.Fatalf("our address is over the limit and must be blocked: %+v", l.Snapshot())
++	}
++	if in := l.Snapshot()["lim@x"]; len(in.Blocked) != 1 || in.Blocked[0] != host {
++		t.Fatalf("snapshot should list the blocked address: %+v", in)
++	}
++	// the other device leaves; after its grace the slot is free and the block is lifted
++	at(host)
++	l.Tick(now+slotGrace+20, one)
++	if !fetch() {
++		t.Fatalf("block must be lifted once the slot is free: %+v", l.Snapshot())
++	}
++	// limit removed: nothing is left behind
++	l.Tick(now+slotGrace+40, map[string]int{})
++	if !fetch() {
++		t.Fatal("proxy must work with no limit")
++	}
++}
+diff --git a/internal/service/service.go b/internal/service/service.go
+index d78c5f8..1b34bea 100644
+--- a/internal/service/service.go
++++ b/internal/service/service.go
+@@ -237,6 +237,7 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
+ 		c = store.Client{
+ 			InboundID: inbID, Email: fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5)),
+ 			Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername, TotalBytes: plan.TotalGB << 30,
++			IPLimit: s.St.SettingInt("default_ip_limit", 0),
+ 		}
+ 		if plan.Days > 0 {
+ 			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
+diff --git a/internal/store/migration_test.go b/internal/store/migration_test.go
+index 03e93f1..83b0551 100644
+--- a/internal/store/migration_test.go
++++ b/internal/store/migration_test.go
+@@ -40,3 +40,61 @@ func TestOpenAddsFingerprintToLegacyDatabase(t *testing.T) {
+ 		t.Fatalf("legacy inbound was not preserved/migrated: %+v", got)
+ 	}
+ }
++
++func TestOpenAddsIPLimitToLegacyClients(t *testing.T) {
++	path := filepath.Join(t.TempDir(), "legacy2.db")
++	db, err := sql.Open("sqlite", "file:"+path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_, err = db.Exec(`CREATE TABLE inbounds(
++		id INTEGER PRIMARY KEY AUTOINCREMENT, remark TEXT NOT NULL DEFAULT '',
++		port INTEGER NOT NULL UNIQUE, protocol TEXT NOT NULL, network TEXT NOT NULL DEFAULT 'tcp',
++		security TEXT NOT NULL DEFAULT 'none', host TEXT NOT NULL DEFAULT '', path TEXT NOT NULL DEFAULT '',
++		reality_dest TEXT NOT NULL DEFAULT '', reality_sni TEXT NOT NULL DEFAULT '',
++		reality_priv TEXT NOT NULL DEFAULT '', reality_pub TEXT NOT NULL DEFAULT '',
++		reality_sid TEXT NOT NULL DEFAULT '', fingerprint TEXT NOT NULL DEFAULT 'chrome', enable INTEGER NOT NULL DEFAULT 1);
++		INSERT INTO inbounds(remark,port,protocol) VALUES('i',23457,'vless');
++		CREATE TABLE clients(
++		id INTEGER PRIMARY KEY AUTOINCREMENT, inbound_id INTEGER NOT NULL, email TEXT NOT NULL UNIQUE, uuid TEXT NOT NULL,
++		total_bytes INTEGER NOT NULL DEFAULT 0, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
++		expiry INTEGER NOT NULL DEFAULT 0, enable INTEGER NOT NULL DEFAULT 1, sub_id TEXT NOT NULL,
++		tg_user_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0);
++		INSERT INTO clients(inbound_id,email,uuid,sub_id) VALUES(1,'old@x','u','s1234567');`)
++	if err != nil {
++		t.Fatal(err)
++	}
++	_ = db.Close()
++	st, err := Open(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer st.Close()
++	cs, err := st.Clients("")
++	if err != nil || len(cs) != 1 || cs[0].Email != "old@x" || cs[0].IPLimit != 0 {
++		t.Fatalf("old client must survive with no limit: %+v %v", cs, err)
++	}
++	cs[0].IPLimit = 2
++	if err := st.SaveClient(cs[0]); err != nil {
++		t.Fatal(err)
++	}
++	got, _ := st.Client(cs[0].ID)
++	if got.IPLimit != 2 {
++		t.Fatalf("ip limit not saved: %+v", got)
++	}
++}
++
++func TestSubAgents(t *testing.T) {
++	st, err := Open(filepath.Join(t.TempDir(), "a.db"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer st.Close()
++	st.NoteSubFetch("sub12345", "1.2.3.4", "v2rayNG/1.8", 1000)
++	st.NoteSubFetch("sub12345", "1.2.3.4", "Hiddify/2", 2000)
++	st.NoteSubFetch("sub12345", "5.6.7.8", "Streisand", 1500)
++	as, err := st.SubAgents("sub12345")
++	if err != nil || len(as) != 2 || as[0].IP != "1.2.3.4" || as[0].UA != "Hiddify/2" {
++		t.Fatalf("want the newest fetch per IP, newest first: %+v %v", as, err)
++	}
++}
+diff --git a/internal/store/store.go b/internal/store/store.go
+index 1854bb8..3f46586 100644
+--- a/internal/store/store.go
++++ b/internal/store/store.go
+@@ -55,6 +55,7 @@ type Client struct {
+ 	TgUserID   int64  `json:"tgUserId"`
+ 	Note       string `json:"note"`
+ 	CreatedAt  int64  `json:"createdAt"`
++	IPLimit    int    `json:"ipLimit"` // max simultaneous source IPs ("devices"); 0 = unlimited
+ }
+ 
+ type Plan struct {
+@@ -95,6 +96,9 @@ var schema = []string{
+ 		total_bytes INTEGER NOT NULL DEFAULT 0, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
+ 		expiry INTEGER NOT NULL DEFAULT 0, enable INTEGER NOT NULL DEFAULT 1, sub_id TEXT NOT NULL,
+ 		tg_user_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0)`,
++	`CREATE TABLE IF NOT EXISTS sub_agents(
++		sub_id TEXT NOT NULL, ip TEXT NOT NULL, ua TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0,
++		PRIMARY KEY(sub_id, ip))`,
+ 	`CREATE INDEX IF NOT EXISTS idx_clients_sub ON clients(sub_id)`,
+ 	`CREATE INDEX IF NOT EXISTS idx_clients_tg ON clients(tg_user_id)`,
+ 	`CREATE TABLE IF NOT EXISTS plans(
+@@ -133,6 +137,10 @@ func Open(path string) (*Store, error) {
+ 		db.Close()
+ 		return nil, fmt.Errorf("migrate fingerprint: %w", err)
+ 	}
++	if err := ensureColumn(db, "clients", "ip_limit", "INTEGER NOT NULL DEFAULT 0"); err != nil {
++		db.Close()
++		return nil, fmt.Errorf("migrate ip_limit: %w", err)
++	}
+ 	_ = os.Chmod(path, 0o600)
+ 	return &Store{DB: db, Path: path}, nil
+ }
+@@ -335,12 +343,12 @@ func (s *Store) DeleteInbound(id int64) error {
+ 
+ // ---------- clients ----------
+ 
+-const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at"
++const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit"
+ 
+ func scanClient(sc scanner) (Client, error) {
+ 	var c Client
+ 	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
+-		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt)
++		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit)
+ 	return c, err
+ }
+ 
+@@ -371,9 +379,9 @@ func (s *Store) Client(id int64) (Client, error) {
+ }
+ 
+ func (s *Store) InsertClient(c *Client) error {
+-	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at)
+-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
+-		c.SubID, c.TgUserID, c.Note, c.CreatedAt)
++	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit)
++		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
++		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit)
+ 	if err != nil {
+ 		return err
+ 	}
+@@ -382,8 +390,8 @@ func (s *Store) InsertClient(c *Client) error {
+ }
+ 
+ func (s *Store) SaveClient(c Client) error {
+-	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=? WHERE id=?`,
+-		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.ID)
++	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=? WHERE id=?`,
++		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.ID)
+ 	return err
+ }
+ 
+@@ -397,6 +405,44 @@ func (s *Store) AddUsage(email string, up, down int64) error {
+ 	return err
+ }
+ 
++// ---------- subscription fetches (which app asked, from which IP) ----------
++
++// SubAgent is the last subscription download from one IP for one subscription id.
++type SubAgent struct {
++	IP   string `json:"ip"`
++	UA   string `json:"ua"`
++	Seen int64  `json:"seen"`
++}
++
++// NoteSubFetch remembers the User-Agent of a subscription download. It is the only place a
++// client app identifies itself: the proxy protocols carry no device or app name.
++func (s *Store) NoteSubFetch(subID, ip, ua string, now int64) {
++	if len(ua) > 160 {
++		ua = ua[:160]
++	}
++	_, _ = s.DB.Exec(`INSERT INTO sub_agents(sub_id,ip,ua,seen) VALUES(?,?,?,?)
++		ON CONFLICT(sub_id,ip) DO UPDATE SET ua=excluded.ua, seen=excluded.seen`, subID, ip, ua, now)
++	_, _ = s.DB.Exec("DELETE FROM sub_agents WHERE seen<?", now-60*86400)
++}
++
++// SubAgents returns the recorded downloads for a subscription id, newest first.
++func (s *Store) SubAgents(subID string) ([]SubAgent, error) {
++	rows, err := s.DB.Query("SELECT ip,ua,seen FROM sub_agents WHERE sub_id=? ORDER BY seen DESC", subID)
++	if err != nil {
++		return nil, err
++	}
++	defer rows.Close()
++	out := []SubAgent{}
++	for rows.Next() {
++		var a SubAgent
++		if err := rows.Scan(&a.IP, &a.UA, &a.Seen); err != nil {
++			return nil, err
++		}
++		out = append(out, a)
++	}
++	return out, rows.Err()
++}
++
+ // ---------- plans ----------
+ 
+ func (s *Store) Plans(onlyActive bool) ([]Plan, error) {
+diff --git a/internal/web/legacy.html b/internal/web/legacy.html
+deleted file mode 100644
+index 468022f..0000000
+--- a/internal/web/legacy.html
++++ /dev/null
+@@ -1,251 +0,0 @@
+-<!doctype html>
+-<!-- Azad — medyait · designed by Saeed -->
+-<html lang="fa" dir="rtl">
+-<head>
+-<meta charset="utf-8">
+-<meta name="viewport" content="width=device-width, initial-scale=1">
+-<title>Azad</title>
+-<link rel="icon" type="image/svg+xml" href="logo.svg">
+-<style>
+-:root{--bg:#f5f6f8;--card:#fff;--tx:#1d2330;--mut:#6b7385;--pri:#2563eb;--bd:#dfe3ea;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+-@media(prefers-color-scheme:dark){:root{--bg:#10141c;--card:#181e2a;--tx:#e6e9ef;--mut:#8b94a7;--bd:#2a3244;--pri:#4f8bff}}
+-*{box-sizing:border-box}body{margin:0;font:14px/1.6 Tahoma,Vazirmatn,system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+-header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--bd);flex-wrap:wrap;position:sticky;top:0}
+-header b{margin-inline-end:10px}nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+-button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:5px 11px;border-radius:7px;cursor:pointer}
+-button:hover{border-color:var(--pri)}button.p,nav button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+-button.d{color:var(--bad)}main{padding:14px;max-width:1150px;margin:auto}
+-.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px;overflow-x:auto}
+-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+-.stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px}.stat small{color:var(--mut)}.stat div{font-size:20px;font-weight:700}
+-table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:start;white-space:nowrap}th{color:var(--mut);font-weight:600}
+-.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px}.form-section{border:1px solid var(--bd);border-radius:9px;padding:11px;margin:10px 0}.form-section h5{margin:0 0 9px;color:var(--pri);font-size:13px}
+-label{display:block;color:var(--mut);font-size:12px;margin-bottom:2px}
+-input,select,textarea{width:100%;font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:7px;background:var(--bg);color:var(--tx)}
+-.tag{padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+-#login{max-width:340px;margin:7vh auto}
+-header{border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#2563eb,#14b8a6) 1}
+-.bm{width:28px;height:28px;border-radius:7px;vertical-align:middle;margin-inline-end:8px}.bn{font-size:17px;letter-spacing:.4px}
+-.meter{height:8px;background:var(--bd);border-radius:8px;overflow:hidden;margin:4px 0 2px}.meter i{display:block;height:100%;width:0;transition:width .6s}
+-.meter i.ok{background:var(--ok)}.meter i.warn{background:var(--warn)}.meter i.bad{background:var(--bad)}
+-.warp-state{display:inline-block;padding:4px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--bd);margin:3px}.warp-note{border-inline-start:4px solid var(--warn);padding:9px 12px;background:var(--bg);border-radius:7px;margin:10px 0}
+-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#9aa3b2;margin-inline-end:6px;vertical-align:middle}
+-.dot.on{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.28)}.sm{font-size:12px;color:var(--mut)}
+-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.big{font-size:19px;font-weight:700;direction:ltr;unicode-bidi:plaintext}
+-.qr{width:230px;height:230px;max-width:100%;background:#fff;padding:8px;border-radius:10px;display:block;margin:6px auto}
+-svg.sp{width:100%;height:70px;background:var(--bg);border-radius:8px}code,.mono{direction:ltr;unicode-bidi:plaintext;font-family:ui-monospace,monospace;word-break:break-all;white-space:pre-wrap}
+-</style>
+-</head>
+-<body>
+-<div id="login" class="card" hidden>
+- <div style="text-align:center;margin-bottom:10px"><img src="logo.svg" width="64" height="64" alt="Azad" style="border-radius:16px"><div style="font-weight:700;font-size:21px;letter-spacing:.5px">Azad</div>
+- <div class="sm" style="line-height:1.9;margin-top:4px"><b style="color:var(--tx)">اینترنت حق همگان است</b><br><b style="color:var(--tx)">ئینتەرنێت، مافی هەمووانە</b><br><span dir="ltr">Internet is everyone's right</span></div></div>
+- <h3>ورود به پنل</h3>
+- <label>نام کاربری</label><input id="lu" autocomplete="username"><br><br>
+- <label>رمز عبور</label><input id="lp" type="password" autocomplete="current-password"><br><br>
+- <button class="p" onclick="doLogin()" style="width:100%">ورود</button>
+-</div>
+-<div id="app" hidden>
+- <header><span style="display:flex;align-items:center;margin-inline-end:10px"><img class="bm" src="logo.svg" alt=""><b class="bn">Azad</b></span>
+-  <nav id="nav"></nav><button onclick="logout()">خروج</button></header>
+- <main id="view"></main>
+- <footer style="text-align:center;color:var(--mut);padding:14px;font-size:12px">Azad · medyait · Designed by Saeed<br>اینترنت حق همگان است · ئینتەرنێت، مافی هەمووانە · Internet is everyone's right</footer>
+-</div>
+-<script>
+-const $=s=>document.querySelector(s);
+-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+-const GB=1073741824;
+-const fmtB=n=>n>=GB?(n/GB).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
+-const fmtS=n=>n>=1048576?(n/1048576).toFixed(2)+' MB/s':n>=1024?(n/1024).toFixed(1)+' KB/s':Math.round(n)+' B/s';
+-const fmtUp=t=>{const d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60);return (d?d+'d ':'')+h+'h '+m+'m'};
+-function setMeter(id,p,txt){const i=document.getElementById('m_'+id);if(!i)return;p=Math.max(0,Math.min(100,p));i.style.width=p+'%';i.className=p>=90?'bad':p>=70?'warn':'ok';document.getElementById('t_'+id).textContent=txt}
+-function spark(id,series,colors){const el=document.getElementById(id);if(!el)return;const W=300,H=70,mx=Math.max(1,...series.flat());
+- el.innerHTML=series.map((a,i)=>{if(a.length<2)return'';const pts=a.map((v,j)=>(j/(a.length-1)*W).toFixed(1)+','+(H-3-v/mx*(H-8)).toFixed(1)).join(' ');return `<polyline fill="none" style="stroke:${colors[i]}" stroke-width="2" points="${pts}"/>`}).join('')}
+-function copyBtn(b){const t=b.dataset.c;const ok=()=>{const o=b.textContent;b.textContent='کپی شد ✓';setTimeout(()=>b.textContent=o,1500)};
+- if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(ok)}else{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){}a.remove()}}
+-const fmtD=t=>t?new Date(t*1000).toLocaleDateString('fa-IR'):'∞';
+-async function api(path,method='GET',body,quiet){
+-  const r=await fetch('api/'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'azad'},body:body?JSON.stringify(body):undefined});
+-  if(r.status===401&&path!=='login'){showLogin();throw new Error('unauthorized')}
+-  const t=await r.text();let j={};try{j=JSON.parse(t)}catch{}
+-  if(!r.ok){if(!quiet)alert(j.error||t||r.status);throw new Error(j.error||r.status)}
+-  return j;
+-}
+-function showLogin(){$('#app').hidden=true;$('#login').hidden=false}
+-async function doLogin(){try{await api('login','POST',{username:$('#lu').value,password:$('#lp').value});$('#login').hidden=true;$('#app').hidden=false;go('dash')}catch(e){}}
+-$('#lp').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+-async function logout(){try{await api('logout','POST')}catch(e){}showLogin()}
+-const tabs={dash:'داشبورد',inb:'اینباندها',cli:'کاربران',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'Cloudflare WARP',set:'تنظیمات'};
+-let cur='dash';
+-$('#nav').innerHTML=Object.entries(tabs).map(([k,v])=>`<button data-t="${k}" onclick="go('${k}')">${v}</button>`).join('');
+-let pollTimer=null;
+-function stopPoll(){if(pollTimer){clearInterval(pollTimer);pollTimer=null}}
+-function startPoll(fn,ms){stopPoll();fn();pollTimer=setInterval(fn,ms)}
+-const after={};
+-async function go(t){stopPoll();cur=t;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));$('#view').innerHTML='…';try{$('#view').innerHTML=await views[t]();if(after[t])after[t]()}catch(e){}}
+-const val=id=>document.getElementById(id).value;
+-const num=id=>Number(document.getElementById(id).value||0);
+-const views={};
+-
+-views.dash=async()=>{const s=await api('status');return `<div class=grid>
+- <div class=stat><small>هسته Xray</small><div class="${s.xrayRunning?'ok':'bad'}">${s.xrayRunning?'فعال':'خاموش'}</div></div>
+- <div class=stat><small>آنلاین الان</small><div class=ok id="online_n">…</div></div>
+- <div class=stat><small>کاربران (فعال/کل)</small><div>${s.activeClients}/${s.clients}</div></div>
+- <div class=stat><small>اینباندها</small><div>${s.inbounds}</div></div>
+- <div class=stat><small>سفارش در انتظار تأیید</small><div class="${s.ordersInReview?'warn':''}">${s.ordersInReview}</div></div>
+- <div class=stat><small>کل ترافیک (آپلود / دانلود)</small><div style="font-size:15px">${fmtB(s.up)} / ${fmtB(s.down)}</div></div>
+- <div class=stat><small>HTTPS</small><div class="${s.tls?'ok':'bad'}">${s.tls?'بله':'خیر'}</div></div></div><br>
+- ${s.xrayError&&!s.xrayRunning?`<div class=card style="color:var(--bad)"><b>خطای Xray:</b><br><code>${esc(s.xrayError)}</code></div>`:''}
+- <div class=two>
+- <div class=card><h4 style="margin-top:0">سرعت لحظه‌ای</h4>
+-  <div class=sm>کاربران (ترافیک پروکسی)</div><div class=big>⬇ <span id="sp_ud">—</span> &nbsp; ⬆ <span id="sp_uu">—</span></div>
+-  <div class=sm style="margin-top:8px">کارت شبکهٔ سرور (کل)</div><div class=big>⬇ <span id="sp_nd">—</span> &nbsp; ⬆ <span id="sp_nu">—</span></div>
+-  <div class=sm style="margin-top:10px">دانلود — کاربران (آبی) / کارت شبکه (خاکستری)</div><svg class=sp id="ch_d" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+-  <div class=sm style="margin-top:6px">آپلود</div><svg class=sp id="ch_u" viewBox="0 0 300 70" preserveAspectRatio="none"></svg></div>
+- <div class=card><h4 style="margin-top:0">سلامت سرور</h4>
+-  <div class=sm>پردازنده <span id="t_cpu"></span></div><div class=meter><i id="m_cpu"></i></div>
+-  <div class=sm>حافظه (RAM) <span id="t_mem"></span></div><div class=meter><i id="m_mem"></i></div>
+-  <div class=sm>دیسک <span id="t_disk"></span></div><div class=meter><i id="m_disk"></i></div>
+-  <div class=sm style="margin-top:10px">Load (۱/۵/۱۵ دقیقه): <b id="h_load" class=mono>—</b> · هسته‌ها: <b id="h_cores">—</b></div>
+-  <div class=sm>آپتایم سرور: <b id="h_up" class=mono>—</b> · رم Xray: <b id="h_xr" class=mono>—</b></div></div></div>
+- <div class=card><button onclick="act('xray/restart','ری‌استارت Xray انجام شد')">ری‌استارت Xray</button>
+- <a class=btn href="api/backup" download>⬇ دانلود بکاپ دیتابیس</a>
+- <span style="color:var(--mut)"> نسخه ${esc(s.version)}</span></div>`};
+-async function pollDash(){let d;try{d=await api('live','GET',null,true)}catch(e){return}
+- const q=id=>document.getElementById(id);if(!q('sp_ud'))return;
+- q('online_n').textContent=d.onlineCount;
+- q('sp_ud').textContent=fmtS(d.userDownBps);q('sp_uu').textContent=fmtS(d.userUpBps);q('sp_nd').textContent=fmtS(d.sys.nicRx);q('sp_nu').textContent=fmtS(d.sys.nicTx);
+- const h=d.history;spark('ch_d',[h.map(x=>x.nicRx),h.map(x=>x.userDown)],['#9aa3b2','var(--pri)']);spark('ch_u',[h.map(x=>x.nicTx),h.map(x=>x.userUp)],['#9aa3b2','var(--pri)']);
+- const y=d.sys;setMeter('cpu',y.cpu,y.cpu.toFixed(0)+'%');setMeter('mem',y.memTotal?y.memUsed/y.memTotal*100:0,fmtB(y.memUsed)+' / '+fmtB(y.memTotal));
+- setMeter('disk',y.diskTotal?y.diskUsed/y.diskTotal*100:0,fmtB(y.diskUsed)+' / '+fmtB(y.diskTotal));
+- q('h_load').textContent=[y.load1,y.load5,y.load15].map(v=>v.toFixed(2)).join(' / ');q('h_cores').textContent=y.cores;q('h_up').textContent=fmtUp(y.uptime);q('h_xr').textContent=y.xrayRss?fmtB(y.xrayRss):'—'}
+-after.dash=()=>startPoll(pollDash,2000);
+-async function act(p,msg){await api(p,'POST');if(msg)alert(msg);go(cur)}
+-
+-views.inb=async()=>{const L=await api('inbounds');return `<div class=card><h4 id="inb_title">اینباند جدید</h4><input type=hidden id=i_id value="0">
+- <div class=form-section><h5>۱. تنظیمات پایه</h5><div class=f>
+- <div><label>نام اینباند</label><input id=i_r placeholder="مثلاً VLESS-Reality"></div><div><label>پورت</label><input id=i_p type=number value=443 min=1 max=65535></div>
+- <div><label>پروتکل</label><select id=i_pr><option value=vless>VLESS</option><option value=vmess>VMess</option><option value=trojan>Trojan</option></select></div>
+- <div><label>وضعیت شبکه</label><select id=i_n><option value=tcp>TCP</option><option value=ws>WebSocket</option><option value=grpc>gRPC</option></select></div>
+- </div></div>
+- <div class=form-section><h5>۲. انتقال و شبکه</h5><div class=f>
+- <div><label>Host / SNI</label><input id=i_h></div><div><label>Path / serviceName</label><input id=i_pa></div>
+- </div></div>
+- <div class=form-section><h5>۳. امنیت و Reality</h5><div class=f>
+- <div><label>نوع امنیت</label><select id=i_s><option value=reality>Reality</option><option value=tls>TLS</option><option value=none>بدون TLS</option></select></div>
+- <div><label>Reality Destination</label><input id=i_d placeholder="www.microsoft.com:443"></div><div><label>Reality SNI</label><input id=i_sn placeholder="www.microsoft.com"></div>
+- <div><label>TLS Fingerprint</label><select id=i_fp><option value=chrome>Chrome</option><option value=firefox>Firefox</option><option value=safari>Safari</option><option value=edge>Edge</option><option value=random>Random</option><option value=ios>iOS</option><option value=android>Android</option><option value=360>360</option><option value=qq>QQ</option></select></div>
+- <div><label>Reality Private Key (خالی = حفظ کلید فعلی)</label><input id=i_priv type=password autocomplete=off></div>
+- <div><label>Reality Public Key</label><input id=i_pub></div><div><label>Reality Short ID</label><input id=i_sid></div>
+- </div><div class=sm>در اینباند Reality، در صورت خالی بودن کلیدها و Short ID، سرور آن‌ها را خودکار تولید می‌کند.</div></div>
+- <button class=p onclick="saveInb()">ذخیره اینباند</button> <button onclick="resetInbForm()">فرم جدید</button></div>
+- <div class=card><table><tr><th>#<th>نام<th>پورت<th>پروتکل<th>شبکه<th>امنیت<th>Fingerprint<th>وضعیت<th>عملیات</tr>
+- ${L.map(i=>`<tr><td>${i.id}<td>${esc(i.remark)}<td>${i.port}<td>${i.protocol}<td>${i.network}<td>${i.security}<td>${esc(i.fingerprint||'chrome')}
+- <td><span class="tag ${i.enable?'ok':'bad'}">${i.enable?'فعال':'غیرفعال'}</span>
+- <td><button onclick="editInb(${i.id})">ویرایش</button> <button onclick="toggleInb(${i.id})">${i.enable?'غیرفعال':'فعال'}</button> <button class=d onclick="delInb(${i.id})">حذف</button></tr>`).join('')}</table></div>`};
+-function resetInbForm(){['i_id','i_r','i_h','i_pa','i_d','i_sn','i_priv','i_pub','i_sid'].forEach(id=>document.getElementById(id).value='');document.getElementById('i_id').value='0';document.getElementById('i_p').value=443;document.getElementById('i_pr').value='vless';document.getElementById('i_n').value='tcp';document.getElementById('i_s').value='reality';document.getElementById('i_fp').value='chrome';document.getElementById('inb_title').textContent='اینباند جدید'}
+-async function editInb(id){const i=(await api('inbounds')).find(x=>x.id===id);if(!i)return;document.getElementById('i_id').value=i.id;document.getElementById('i_r').value=i.remark;document.getElementById('i_p').value=i.port;document.getElementById('i_pr').value=i.protocol;document.getElementById('i_n').value=i.network;document.getElementById('i_s').value=i.security;document.getElementById('i_h').value=i.host||'';document.getElementById('i_pa').value=i.path||'';document.getElementById('i_d').value=i.realityDest||'';document.getElementById('i_sn').value=i.realitySni||'';document.getElementById('i_fp').value=i.fingerprint||'chrome';document.getElementById('i_pub').value=i.realityPublicKey||'';document.getElementById('i_sid').value=i.realityShortId||'';document.getElementById('i_priv').value='';document.getElementById('inb_title').textContent='ویرایش اینباند #'+id;window.scrollTo({top:0,behavior:'smooth'})}
+-async function saveInb(){const id=num('i_id');const old=id?(await api('inbounds')).find(x=>x.id===id):{};const body={...(old||{}),id,remark:val('i_r'),port:num('i_p'),protocol:val('i_pr'),network:val('i_n'),security:val('i_s'),host:val('i_h'),path:val('i_pa'),realityDest:val('i_d'),realitySni:val('i_sn'),fingerprint:val('i_fp'),realityPrivateKey:val('i_priv')||(old||{}).realityPrivateKey||'',realityPublicKey:val('i_pub')||(old||{}).realityPublicKey||'',realityShortId:val('i_sid')||(old||{}).realityShortId||'',enable:id&&old?old.enable:true};await api('inbounds'+(id?'/'+id:''),id?'PUT':'POST',body);go('inb')}
+-async function toggleInb(id){const i=(await api('inbounds')).find(x=>x.id===id);i.enable=!i.enable;await api('inbounds/'+id,'PUT',i);go('inb')}
+-async function delInb(id){if(confirm('اینباند حذف شود؟ کاربران وابسته حفظ خواهند شد و در صورت وجود وابستگی، حذف رد می‌شود.')){await api('inbounds/'+id,'DELETE');go('inb')}}
+-views.cli=async()=>{const [L,I]=await Promise.all([api('clients'),api('inbounds')]);const im=Object.fromEntries(I.map(i=>[i.id,i.remark]));
+- return `<div class=card><h4>کاربر جدید</h4><div class=f>
+- <div><label>اینباند</label><select id="c_i">${I.map(i=>`<option value=${i.id}>${esc(i.remark)}`).join('')}</select></div>
+- <div><label>ایمیل/شناسه (خالی = تصادفی)</label><input id="c_e"></div>
+- <div><label>حجم (GB، 0 = نامحدود)</label><input id="c_g" type=number value=0></div>
+- <div><label>مدت (روز، 0 = نامحدود)</label><input id="c_d" type=number value=30></div>
+- <div><label>یادداشت</label><input id="c_n"></div><div><label>Telegram ID (اختیاری)</label><input id="c_t" type=number></div></div>
+- <button class=p onclick="addCli()">افزودن</button></div>
+- <div class=card><div style="margin-bottom:8px"><span class=dot on style="display:inline-block"></span>آنلاین: <b id="onl">0</b> از ${L.length}
+- <label style="display:inline-block;margin-inline-start:16px;color:var(--tx);font-size:14px"><input type=checkbox id="only" style="width:auto" onchange="pollUsers(false)"> فقط آنلاین‌ها</label></div>
+- <table><tr><th>کاربر<th>IP متصل<th>سرعت لحظه‌ای<th>اینباند<th>مصرف<th>حجم<th>انقضا<th>وضعیت<th>یادداشت<th></tr>
+- ${L.map(c=>`<tr data-e="${esc(c.email)}"><td class=mono><span class=dot></span>${esc(c.email)}<td class="ips mono" style="white-space:pre-line">—<td class="spd mono">—<td>${esc(im[c.inboundId]||c.inboundId)}<td>${fmtB(c.up+c.down)}<td>${c.totalBytes?fmtB(c.totalBytes):'∞'}<td>${fmtD(c.expiry)}
+- <td><span class="tag ${c.enable?'ok':'bad'}">${c.enable?'فعال':'غیرفعال'}</span><td>${esc(c.note)}
+- <td><button onclick="showLinks(${c.id})">لینک</button> <button onclick="editCli(${c.id})">ویرایش</button> <button onclick="act('clients/${c.id}/reset')">ریست مصرف</button>
+- <button onclick="togCli(${c.id})">${c.enable?'غیرفعال':'فعال'}</button> <button class=d onclick="delCli(${c.id})">حذف</button></tr>`).join('')}</table></div>`};
+-async function addCli(){const d=num('c_d');await api('clients','POST',{inboundId:num('c_i'),email:val('c_e'),totalBytes:Math.round(num('c_g')*GB),expiry:d?Math.floor(Date.now()/1000)+d*86400:0,note:val('c_n'),tgUserId:num('c_t'),enable:true});go('cli')}
+-async function getCli(id){return (await api('clients')).find(x=>x.id===id)}
+-async function togCli(id){const c=await getCli(id);c.enable=!c.enable;await api('clients/'+id,'PUT',c);go('cli')}
+-async function delCli(id){if(confirm('حذف شود؟')){await api('clients/'+id,'DELETE');go('cli')}}
+-async function editCli(id){const c=await getCli(id);const g=prompt('حجم (GB، 0=نامحدود)',c.totalBytes/GB);if(g===null)return;const d=prompt('روز از همین الان (0=نامحدود، خالی=بدون تغییر)','');
+- c.totalBytes=Math.round(Number(g)*GB);if(d!==null&&d!=='')c.expiry=Number(d)?Math.floor(Date.now()/1000)+Number(d)*86400:0;await api('clients/'+id,'PUT',c);go('cli')}
+-let lastLive=null;
+-async function pollUsers(fresh){
+- if(fresh!==false){try{lastLive=await api('live','GET',null,true)}catch(e){return}}
+- const d=lastLive;if(!d)return;const only=document.getElementById('only');let n=0;
+- document.querySelectorAll('#view tr[data-e]').forEach(tr=>{
+-  const u=d.users[tr.dataset.e];const on=!!(u&&(u.online||u.upBps+u.downBps>0));if(on)n++;
+-  tr.querySelector('.dot').classList.toggle('on',on);
+-  const ips=(u&&u.ips)||[];tr.querySelector('.ips').textContent=ips.length?ips.slice(0,3).map(i=>i.ip).join('\n')+(ips.length>3?'\n+'+(ips.length-3):''):'—';
+-  tr.querySelector('.spd').textContent=on?'⬇ '+fmtS(u.downBps)+'\n⬆ '+fmtS(u.upBps):'—';
+-  tr.style.display=(only&&only.checked&&!on)?'none':''});
+- const o=document.getElementById('onl');if(o)o.textContent=n}
+-after.cli=()=>startPoll(pollUsers,2500);
+-async function showLinks(id){const l=await api('clients/'+id+'/links');document.getElementById('lk')?.remove();
+- $('#view').insertAdjacentHTML('afterbegin',`<div class=card id="lk" style="text-align:center"><b>لینک اشتراک (QR)</b>
+- <img class=qr alt="QR" src="api/clients/${id}/qr?kind=sub">
+- <div class=sm>QR را با برنامه (v2rayNG، Hiddify، Streisand، ...) اسکن کنید</div>
+- <code style="display:block;margin:8px 0">${esc(l.sub)}</code>
+- <button class=p data-c="${esc(l.sub)}" onclick="copyBtn(this)">کپی لینک اشتراک</button>
+- <a class=btn href="api/clients/${id}/qr?kind=sub" download="subscription-qr.png">⬇ دانلود QR</a>
+- <details style="margin-top:12px;text-align:start"><summary>لینک مستقیم (کانفیگ تکی)</summary>
+-  <img class=qr alt="QR" loading=lazy src="api/clients/${id}/qr?kind=link"><code style="display:block;margin:8px 0">${esc(l.link)}</code>
+-  <button data-c="${esc(l.link)}" onclick="copyBtn(this)">کپی کانفیگ</button></details>
+- <br><button onclick="this.parentNode.remove()">بستن</button></div>`);
+- $('#lk').scrollIntoView?.({behavior:'smooth',block:'start'})}
+-
+-views.plan=async()=>{const L=await api('plans');return `<div class=card><h4>پلن جدید</h4><div class=f>
+- <div><label>نام</label><input id="p_n"></div><div><label>حجم GB (0=نامحدود)</label><input id="p_g" type=number value=30></div>
+- <div><label>روز (0=نامحدود)</label><input id="p_d" type=number value=30></div><div><label>قیمت (تومان)</label><input id="p_p" type=number></div></div>
+- <button class=p onclick="addPlan()">افزودن</button></div>
+- <div class=card><table><tr><th>#<th>نام<th>حجم<th>روز<th>قیمت<th>وضعیت<th></tr>
+- ${L.map(p=>`<tr><td>${p.id}<td>${esc(p.name)}<td>${p.totalGb||'∞'}<td>${p.days||'∞'}<td>${p.price.toLocaleString()}<td><span class="tag ${p.active?'ok':'bad'}">${p.active?'فعال':'مخفی'}</span>
+- <td><button onclick="togPlan(${p.id})">${p.active?'مخفی':'نمایش'}</button> <button class=d onclick="delPlan(${p.id})">حذف</button></tr>`).join('')}</table></div>`};
+-async function addPlan(){await api('plans','POST',{name:val('p_n'),totalGb:num('p_g'),days:num('p_d'),price:num('p_p'),active:true});go('plan')}
+-async function togPlan(id){const p=(await api('plans')).find(x=>x.id===id);p.active=!p.active;await api('plans/'+id,'PUT',p);go('plan')}
+-async function delPlan(id){if(confirm('حذف شود؟')){await api('plans/'+id,'DELETE');go('plan')}}
+-
+-const st={pending:'منتظر رسید',review:'در انتظار تأیید',processing:'در حال پردازش',delivered:'تحویل شد',rejected:'رد شد',cancelled:'لغو'};
+-views.ord=async()=>{const L=await api('orders');return `<div class=card><table><tr><th>#<th>کاربر<th>پلن<th>مبلغ<th>نوع<th>وضعیت<th>زمان<th></tr>
+- ${L.map(o=>`<tr><td>${o.id}<td class=mono>${esc(o.tgUsername||'')} ${o.tgUserId}<td>${esc(o.planName)}<td>${o.amount.toLocaleString()}<td>${o.clientId&&o.status!=='delivered'?'تمدید':'جدید'}
+- <td><span class="tag ${o.status==='delivered'?'ok':o.status==='review'?'warn':''}">${st[o.status]||o.status}</span><td>${new Date(o.createdAt*1000).toLocaleString('fa-IR')}
+- <td>${o.status==='review'||o.status==='pending'?`<button class=p onclick="ordAct(${o.id},'approve')">تأیید</button> <button class=d onclick="ordAct(${o.id},'reject')">رد</button>`:''}</tr>`).join('')}</table></div>`};
+-async function ordAct(id,a){if(confirm(a==='approve'?'پرداخت تأیید و سرویس تحویل شود؟':'سفارش رد شود؟')){await api('orders/'+id+'/'+a,'POST');go('ord')}}
+-
+-views.set=async()=>{const s=await api('settings');const f=(k,l,t='text')=>`<div><label>${l}</label><input id="s_${k}" type=${t} value="${esc(s[k]||'')}"></div>`;
+- return `<div class=card><h4>پنل</h4><div class=f>${f('username','نام کاربری')}<div><label>رمز جدید (حداقل ۸ کاراکتر)</label><input id="s_password" type=password></div>
+- ${f('web_port','پورت پنل مدیریت','number')}${f('sub_port','پورت اشتراک کاربران','number')}${f('sub_path','مسیر اشتراک (مثال /s/azad)')}${f('web_base','مسیر مخفی پنل (مثال /abc123)')}${f('server_domain','دامنه یا IP سرور (برای لینک‌ها)')}${f('cert_file','فایل گواهی (fullchain)')}${f('key_file','فایل کلید')}</div></div>
+- <div class=card><h4>بات تلگرام و فروش</h4><div class=f>${f('bot_token','توکن بات')}${f('bot_admin_ids','Telegram ID ادمین‌ها (با کاما)')}${f('default_inbound_id','ID اینباند پیش‌فرض فروش','number')}
+- <div><label>ارسال بکاپ روزانه به ادمین‌ها (1 = بله)</label><input id="s_backup_to_bot" value="${esc(s.backup_to_bot||'')}"></div></div>
+- <label>اطلاعات پرداخت (شماره کارت و ...)</label><textarea id="s_bot_card_info" rows=3>${esc(s.bot_card_info||'')}</textarea>
+- <label>متن پشتیبانی</label><textarea id="s_support_text" rows=2>${esc(s.support_text||'')}</textarea></div>
+- <button class=p onclick="saveSet()">ذخیره</button>`};
+-views.warp=async()=>{const s=await api('warp');return `<div class=card><h3>مدیریت Cloudflare WARP</h3>
+- <div><span class=warp-state>حساب: <b class="${s.configured?'ok':'bad'}">${s.configured?'آماده':'ساخته نشده'}</b></span>
+- <span class=warp-state>Xray: <b class="${s.xrayEnabled?'ok':'bad'}">${s.xrayEnabled?'فعال':'غیرفعال'}</b></span>
+- <span class=warp-state>WireGuard سیستمی: <b class="${s.systemUp?'ok':'bad'}">${s.systemUp?'متصل':'قطع'}</b></span></div>
+- <div class=form-section><h4>۱. حساب و پروفایل WARP</h4><p class=sm>برای ساخت حساب رایگان WARP از ابزار wgcf استفاده می‌شود. کلید خصوصی و پروفایل فقط روی سرور ذخیره می‌شوند.</p>
+- ${s.configured?'<span class=tag ok>پروفایل موجود است</span>':'<button class=p onclick="provisionWarp()">ساخت خودکار حساب و پروفایل WARP</button>'}</div>
+- <div class=form-section><h4>۲. خروجی Xray (WireGuard داخلی)</h4><p class=sm>با فعال‌سازی، ترافیک اینباندهای انتخاب‌شده از خروجی WARP عبور می‌کند؛ ترافیک شبکه خصوصی و BitTorrent همچنان مسدود می‌ماند.</p>
+- <button class="${s.xrayEnabled?'d':'p'}" ${s.configured?'':'disabled'} onclick="toggleWarpXray(${!s.xrayEnabled})">${s.xrayEnabled?'غیرفعال‌کردن WARP در Xray':'فعال‌کردن WARP در Xray'}</button>
+- <h4>انتخاب اینباندهای عبوری از WARP</h4><div class=f>${(s.inbounds||[]).map(i=>`<label class=warp-state><input class=warp-route type=checkbox value="${i.id}" ${s.routes&&s.routes[i.id]?'checked':''} ${i.enable?'':'disabled'} style="width:auto"> ${esc(i.remark)} · ${i.port}</label>`).join('')||'<span class=sm>ابتدا یک اینباند بسازید.</span>'}</div>
+- <button ${s.configured?'':'disabled'} onclick="saveWarpRoutes()">ذخیره مسیرهای انتخاب‌شده</button></div>
+- <div class=form-section><h4>۳. WireGuard مستقل سیستم</h4><p class=sm>این حالت یک رابط مستقل به نام azad-warp می‌سازد و آن را بالا/پایین می‌کند.</p>
+- <div class=warp-note>برای جلوگیری از قطع SSH و پنل، <b>مسیر پیش‌فرض سرور تغییر نمی‌کند</b>. فقط CIDRهایی که اینجا وارد می‌کنید از رابط WARP عبور می‌کنند. هر خط یک CIDR باشد؛ مسیر IP خودتان و آدرس endpoint را وارد نکنید.</div>
+- <label>مسیرهای سیستمی (هر خط یک CIDR، نمونه: 1.1.1.1/32)</label><textarea id=warp_sys_routes rows=3 placeholder="1.1.1.1/32&#10;2606:4700:4700::1111/128">${esc((s.systemRoutes||'').split(',').join('\n'))}</textarea>
+- <button class=p ${s.configured&&s.systemAvailable?'':'disabled'} onclick="toggleWarpSystem(true)">${s.systemUp?'اعمال مسیرها و به‌روزرسانی تونل':'اتصال تونل و اعمال مسیرها'}</button>
+- <button class=d ${s.systemUp?'':'disabled'} onclick="toggleWarpSystem(false)">قطع تونل سیستمی</button>
+- ${s.systemAvailable?'':'<p class=sm>ابتدا بسته wireguard-tools را نصب کنید.</p>'}</div>
+- <button onclick="go('warp')">به‌روزرسانی وضعیت</button></div>`};
+-async function provisionWarp(){if(!confirm('یک حساب WARP جدید روی سرور ساخته شود؟'))return;await api('warp/provision','POST',{});alert('پروفایل WARP ساخته شد.');go('warp')}
+-async function saveWarpRoutes(){const ids=[...document.querySelectorAll('.warp-route:checked:not(:disabled)')].map(x=>Number(x.value));await api('warp/routes','POST',{ids});alert('مسیرهای WARP ذخیره شد.');go('warp')}
+-async function toggleWarpXray(enabled){if(!confirm(enabled?'ترافیک اینباندهای انتخاب‌شده از WARP عبور کند؟':'مسیر WARP در Xray غیرفعال شود؟'))return;await api('warp/xray','POST',{enabled});go('warp')}
+-async function toggleWarpSystem(enabled){if(!confirm(enabled?'تونل سیستمی و مسیرهای واردشده اعمال شوند؟':'رابط WireGuard قطع شود؟'))return;const routes=val('warp_sys_routes').split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);await api('warp/system','POST',{enabled,routes});go('warp')}
+-
+-async function saveSet(){const keys=['username','password','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text'];
+- const b={};keys.forEach(k=>b[k]=val('s_'+k));const r=await api('settings','POST',b);
+- if(r.restartRequired&&confirm('برای اعمال تغییرات، پنل باید ری‌استارت شود. الان ری‌استارت شود؟')){try{await api('panel/restart','POST')}catch(e){}setTimeout(()=>location.reload(),3000)}else{alert('ذخیره شد');go('set')}}
+-
+-api('status').then(()=>{$('#app').hidden=false;go('dash')}).catch(()=>{});
+-</script>
+-</body></html>
+diff --git a/internal/web/online.go b/internal/web/online.go
+new file mode 100644
+index 0000000..b368194
+--- /dev/null
++++ b/internal/web/online.go
+@@ -0,0 +1,160 @@
++// Azad — medyait · designed by Saeed
++
++package web
++
++import (
++	"net/http"
++	"sort"
++	"strings"
++	"time"
++
++	"azad/internal/limit"
++	"azad/internal/store"
++)
++
++// onlineIP is one connected source address of an online user.
++type onlineIP struct {
++	IP       string `json:"ip"`
++	LastSeen int64  `json:"lastSeen"`
++	App      string `json:"app,omitempty"` // best guess from the last subscription download from this IP
++	OS       string `json:"os,omitempty"`
++	UA       string `json:"ua,omitempty"`
++	Blocked  bool   `json:"blocked"`
++}
++
++type onlineUser struct {
++	ID         int64      `json:"id"`
++	Email      string     `json:"email"`
++	InboundID  int64      `json:"inboundId"`
++	Note       string     `json:"note"`
++	Enable     bool       `json:"enable"`
++	IPLimit    int        `json:"ipLimit"`
++	Online     bool       `json:"online"`
++	UpBps      int64      `json:"upBps"`
++	DownBps    int64      `json:"downBps"`
++	Up         int64      `json:"up"`
++	Down       int64      `json:"down"`
++	TotalBytes int64      `json:"totalBytes"`
++	Expiry     int64      `json:"expiry"`
++	IPs        []onlineIP `json:"ips"`
++	Devices    int        `json:"devices"` // addresses that currently count against the limit
++	Blocked    []string   `json:"blocked"` // addresses refused right now
++}
++
++// onlineList joins the realtime tracker, the device limiter and the subscription log into one
++// table of everyone who is connected (or is being kept out) right now.
++func (s *Server) onlineList(w http.ResponseWriter, r *http.Request) {
++	s.Live.Touch() // per-IP lookups only run while a page asks for them
++	snap := s.Live.Snapshot()
++	cs, err := s.St.Clients("")
++	if err != nil {
++		fail(w, 500, err)
++		return
++	}
++	lim := s.Limits.Snapshot()
++	rows := []onlineUser{}
++	totalIPs, blockedTotal := 0, 0
++	for _, c := range cs {
++		u := snap.Users[c.Email]
++		on := u != nil && (u.Online || u.UpBps+u.DownBps > 0)
++		li := lim[c.Email]
++		if !on && len(li.Blocked) == 0 {
++			continue
++		}
++		row := onlineUser{ID: c.ID, Email: c.Email, InboundID: c.InboundID, Note: c.Note, Enable: c.Enable,
++			IPLimit: c.IPLimit, Online: on, Up: c.Up, Down: c.Down, TotalBytes: c.TotalBytes, Expiry: c.Expiry,
++			IPs: []onlineIP{}, Devices: len(li.Devices), Blocked: li.Blocked}
++		if row.Blocked == nil {
++			row.Blocked = []string{}
++		}
++		if u != nil {
++			row.UpBps, row.DownBps = u.UpBps, u.DownBps
++		}
++		agents, _ := s.St.SubAgents(c.SubID)
++		blocked := map[string]bool{}
++		for _, b := range li.Blocked {
++			blocked[b] = true
++		}
++		if u != nil {
++			for _, ip := range u.IPs {
++				o := onlineIP{IP: ip.IP, LastSeen: ip.LastSeen, Blocked: blocked[limit.Key(ip.IP)]}
++				if a, ok := matchAgent(agents, ip.IP); ok {
++					app, osName := ParseAgent(a.UA)
++					o.App, o.OS, o.UA = app, osName, a.UA
++				}
++				row.IPs = append(row.IPs, o)
++			}
++		}
++		totalIPs += len(row.IPs)
++		blockedTotal += len(row.Blocked)
++		rows = append(rows, row)
++	}
++	sort.Slice(rows, func(i, j int) bool {
++		a, b := rows[i], rows[j]
++		if a.DownBps+a.UpBps != b.DownBps+b.UpBps {
++			return a.DownBps+a.UpBps > b.DownBps+b.UpBps
++		}
++		return a.Email < b.Email
++	})
++	writeJSON(w, 200, map[string]any{
++		"now": time.Now().Unix(), "xrayRunning": snap.XrayRunning, "users": rows,
++		"totalIPs": totalIPs, "blocked": blockedTotal,
++		"defaultLimit": s.St.SettingInt("default_ip_limit", 0),
++	})
++}
++
++// matchAgent finds the newest subscription download made from the same address (or the same
++// IPv6 /64). It is a guess: the app that fetched the subscription is usually, not always, the one
++// that connects from that address.
++func matchAgent(as []store.SubAgent, ip string) (store.SubAgent, bool) {
++	k := limit.Key(ip)
++	for _, a := range as { // newest first
++		if a.IP == ip || limit.Key(a.IP) == k {
++			return a, true
++		}
++	}
++	return store.SubAgent{}, false
++}
++
++var knownApps = []struct{ token, name, os string }{
++	{"v2rayng", "v2rayNG", "Android"}, {"v2rayn", "v2rayN", "Windows"}, {"hiddify", "Hiddify", ""},
++	{"streisand", "Streisand", "iOS"}, {"shadowrocket", "Shadowrocket", "iOS"}, {"foxray", "FoXray", "iOS"},
++	{"v2box", "V2Box", "iOS"}, {"nekobox", "NekoBox", "Android"}, {"nekoray", "NekoRay", ""},
++	{"sing-box", "sing-box", ""}, {"singbox", "sing-box", ""}, {"happ", "Happ", ""}, {"karing", "Karing", ""},
++	{"clash", "Clash", ""}, {"mihomo", "Mihomo", ""}, {"quantumult", "Quantumult X", "iOS"}, {"loon", "Loon", "iOS"},
++	{"v2rayu", "V2rayU", "macOS"}, {"v2rayx", "V2RayX", "macOS"}, {"nekoray", "NekoRay", ""},
++}
++
++// ParseAgent turns a User-Agent into an app name and, when it says so, an operating system.
++// Either may be empty. The proxy protocols themselves carry neither.
++func ParseAgent(ua string) (app, osName string) {
++	l := strings.ToLower(ua)
++	for _, k := range knownApps {
++		if strings.Contains(l, k.token) {
++			app, osName = k.name, k.os
++			break
++		}
++	}
++	switch {
++	case strings.Contains(l, "android"):
++		osName = "Android"
++	case strings.Contains(l, "iphone") || strings.Contains(l, "ipad") || strings.Contains(l, "ios") || strings.Contains(l, "cfnetwork"):
++		osName = "iOS"
++	case strings.Contains(l, "windows"):
++		osName = "Windows"
++	case strings.Contains(l, "mac os") || strings.Contains(l, "macos") || strings.Contains(l, "darwin"):
++		if osName == "" {
++			osName = "macOS"
++		}
++	case strings.Contains(l, "linux"):
++		if osName == "" {
++			osName = "Linux"
++		}
++	}
++	if app == "" {
++		if i := strings.IndexAny(ua, "/ "); i > 0 && i <= 24 {
++			app = ua[:i]
++		}
++	}
++	return app, osName
++}
+diff --git a/internal/web/online_test.go b/internal/web/online_test.go
+new file mode 100644
+index 0000000..e555819
+--- /dev/null
++++ b/internal/web/online_test.go
+@@ -0,0 +1,126 @@
++// Azad — medyait · designed by Saeed
++
++package web
++
++import (
++	"encoding/json"
++	"strconv"
++	"testing"
++
++	"azad/internal/store"
++)
++
++func TestParseAgent(t *testing.T) {
++	cases := []struct{ ua, app, os string }{
++		{"v2rayNG/1.8.29", "v2rayNG", "Android"},
++		{"Hiddify/2.0.5 (android)", "Hiddify", "Android"},
++		{"Hiddify/2.0.5 (ios)", "Hiddify", "iOS"},
++		{"Streisand/1.5 CFNetwork/1485 Darwin/23.1.0", "Streisand", "iOS"},
++		{"Shadowrocket/2070 CFNetwork/1485 Darwin/23.1.0", "Shadowrocket", "iOS"},
++		{"v2rayN/6.42", "v2rayN", "Windows"},
++		{"Mozilla/5.0 (Windows NT 10.0)", "Mozilla", "Windows"},
++		{"", "", ""},
++	}
++	for _, c := range cases {
++		app, os := ParseAgent(c.ua)
++		if app != c.app || os != c.os {
++			t.Errorf("%q: got (%q,%q) want (%q,%q)", c.ua, app, os, c.app, c.os)
++		}
++	}
++}
++
++func TestMatchAgentByIPAndV6Prefix(t *testing.T) {
++	as := []store.SubAgent{{IP: "5.5.5.5", UA: "newest", Seen: 3}, {IP: "2001:db8:1:2::9", UA: "v6", Seen: 2}, {IP: "5.5.5.5", UA: "old", Seen: 1}}
++	if a, ok := matchAgent(as, "5.5.5.5"); !ok || a.UA != "newest" {
++		t.Fatalf("exact IP: %+v %v", a, ok)
++	}
++	if a, ok := matchAgent(as, "2001:db8:1:2:aaaa::1"); !ok || a.UA != "v6" {
++		t.Fatalf("same /64 must match: %+v %v", a, ok)
++	}
++	if _, ok := matchAgent(as, "9.9.9.9"); ok {
++		t.Fatal("unknown IP must not match")
++	}
++}
++
++func TestClientDeviceLimit(t *testing.T) {
++	e := newEnv(t)
++	e.login()
++	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20511, "protocol": "vless", "network": "tcp", "security": "none"})
++	mustCode(t, 200, c, b)
++	var inb store.Inbound
++	_ = json.Unmarshal(b, &inb)
++
++	for _, bad := range []string{"x", "-1", "101"} {
++		if c, _, _ := e.do("POST", "/secret/api/settings", map[string]string{"default_ip_limit": bad}); c != 400 {
++			t.Fatalf("default_ip_limit %q must be refused, got %d", bad, c)
++		}
++	}
++	c, b, _ = e.do("POST", "/secret/api/settings", map[string]string{"default_ip_limit": "2"})
++	mustCode(t, 200, c, b)
++
++	mk := func(body map[string]any) (int, store.Client) {
++		t.Helper()
++		body["inboundId"] = inb.ID
++		c, b, _ := e.do("POST", "/secret/api/clients", body)
++		var cl store.Client
++		_ = json.Unmarshal(b, &cl)
++		return c, cl
++	}
++	if c, cl := mk(map[string]any{"email": "d-default"}); c != 200 || cl.IPLimit != 2 {
++		t.Fatalf("no ipLimit in the request must use the default 2: %d %+v", c, cl)
++	}
++	if c, cl := mk(map[string]any{"email": "d-zero", "ipLimit": 0}); c != 200 || cl.IPLimit != 0 {
++		t.Fatalf("an explicit 0 means unlimited: %d %+v", c, cl)
++	}
++	c, five := mk(map[string]any{"email": "d-five", "ipLimit": 5})
++	if c != 200 || five.IPLimit != 5 {
++		t.Fatalf("explicit limit: %d %+v", c, five)
++	}
++	for _, bad := range []int{-1, 101} {
++		if c, _ := mk(map[string]any{"email": "d-bad", "ipLimit": bad}); c != 400 {
++			t.Fatalf("limit %d must be refused, got %d", bad, c)
++		}
++	}
++	id := strconv.FormatInt(five.ID, 10)
++	// an edit that does not mention ipLimit keeps it; one that does changes it
++	c, b, _ = e.do("PUT", "/secret/api/clients/"+id, map[string]any{"enable": true, "note": "n"})
++	mustCode(t, 200, c, b)
++	if got, _ := e.st.Client(five.ID); got.IPLimit != 5 || got.Note != "n" {
++		t.Fatalf("edit without ipLimit must keep it: %+v", got)
++	}
++	c, b, _ = e.do("PUT", "/secret/api/clients/"+id, map[string]any{"enable": true, "ipLimit": 3})
++	mustCode(t, 200, c, b)
++	if got, _ := e.st.Client(five.ID); got.IPLimit != 3 {
++		t.Fatalf("edit must change the limit: %+v", got)
++	}
++	// the online list works with nobody connected
++	c, b, _ = e.do("GET", "/secret/api/online", nil)
++	mustCode(t, 200, c, b)
++	var on struct {
++		Users        []any `json:"users"`
++		DefaultLimit int   `json:"defaultLimit"`
++	}
++	if err := json.Unmarshal(b, &on); err != nil || on.Users == nil || on.DefaultLimit != 2 {
++		t.Fatalf("online payload: %s %v", b, err)
++	}
++}
++
++func TestSubscriptionFetchIsRemembered(t *testing.T) {
++	e := newEnv(t)
++	e.login()
++	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20512, "protocol": "vless", "network": "tcp", "security": "none"})
++	mustCode(t, 200, c, b)
++	var inb store.Inbound
++	_ = json.Unmarshal(b, &inb)
++	c, b, _ = e.do("POST", "/secret/api/clients", map[string]any{"inboundId": inb.ID, "email": "ua@x"})
++	mustCode(t, 200, c, b)
++	var cl store.Client
++	_ = json.Unmarshal(b, &cl)
++	if c, _, _ := e.do("GET", "/sub/"+cl.SubID, nil, "Accept", "*/*", "User-Agent", "Hiddify/2.0.5 (android)"); c != 200 {
++		t.Fatalf("subscription: %d", c)
++	}
++	as, err := e.st.SubAgents(cl.SubID)
++	if err != nil || len(as) != 1 || as[0].UA != "Hiddify/2.0.5 (android)" || as[0].IP == "" {
++		t.Fatalf("the app that downloaded the subscription must be remembered: %+v %v", as, err)
++	}
++}
+diff --git a/internal/web/ui/app.css b/internal/web/ui/app.css
+index 7ad6fad..64c849c 100644
+--- a/internal/web/ui/app.css
++++ b/internal/web/ui/app.css
+@@ -62,3 +62,8 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
+ .res dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;padding:10px 12px}
+ .res dt{color:var(--mut)}.res dd{margin:0;word-break:break-all}.res .pad,.pad{padding:8px 12px}
+ .warn{color:var(--warn)}.badc{color:var(--bad)}.okc{color:var(--ok)}
++
++.tag.warnt{color:var(--warn);border-color:var(--warn)}.card.warn{border-color:var(--warn)}input[type=checkbox]{width:auto}
++
++.tag{white-space:nowrap}a.btn{color:inherit}
++@media(max-width:600px){.grid.s2{grid-template-columns:1fr 1fr}.grid.s2 .v{font-size:20px}}
+diff --git a/internal/web/ui/app.js b/internal/web/ui/app.js
+index b64231b..a4546ca 100644
+--- a/internal/web/ui/app.js
++++ b/internal/web/ui/app.js
+@@ -7,11 +7,11 @@ const D={
+  fa:{dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
+   net:'ارتباط با سرور برقرار نشد',cancel:'انصراف',ok:'تأیید',xray:'Xray',running:'در حال اجرا',stopped:'متوقف',inbounds:'اینباندها',clients:'کاربران',
+   active:'فعال',review:'سفارش در انتظار بررسی',up:'آپلود',down:'دانلود',restart:'ری‌استارت Xray',restartQ:'Xray ری‌استارت شود؟ اتصال کاربران چند ثانیه قطع میشود.',
+-  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',soon:'این بخش هنوز به UI جدید منتقل نشده.',legacy:'باز کردن پنل قدیمی',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',nextPhase:'ساخت و ویرایش اینباند (با پریست) در مرحله‌ی بعد اضافه میشود؛ فعلاً از پنل قدیمی استفاده کن.',saved:'ذخیره شد',enabled:'فعال'},
++  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',saved:'ذخیره شد',enabled:'فعال'},
+  en:{dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
+   net:'Could not reach the server',cancel:'Cancel',ok:'OK',xray:'Xray',running:'Running',stopped:'Stopped',inbounds:'Inbounds',clients:'Clients',
+   active:'active',review:'Orders awaiting review',up:'Upload',down:'Download',restart:'Restart Xray',restartQ:'Restart Xray? Clients disconnect for a few seconds.',
+-  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',soon:'This page has not been moved to the new UI yet.',legacy:'Open the old panel',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',nextPhase:'Creating and editing inbounds (with presets) arrives in the next step; use the old panel for now.',saved:'Saved',enabled:'Enabled'}};
++  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',saved:'Saved',enabled:'Enabled'}};
+ Object.assign(D.fa,{adb:'بلاک تبلیغات',manage:'مدیریت',newInb:'اینباند جدید',editInb:'ویرایش اینباند',pickPreset:'نوع اتصال رو انتخاب کن. بقیه‌ی چیزها خودکار پر میشه.',recommended:'پیشنهادی',
+  p_reality:'Reality',p_realityd:'سریع و بدون نیاز به دامنه یا گواهی SSL. برای بیشتر کاربرها همین بهترینه.',
+  p_ws:'WebSocket + TLS',p_wsd:'پشت CDN (مثل Cloudflare) هم کار میکنه. دامنه و گواهی SSL لازم داره.',
+@@ -56,6 +56,38 @@ Object.assign(D.en,{adb:'Ad blocker',manage:'Manage',newInb:'New inbound',editIn
+  adLastErr:'Last error',adSrcNote:'The chosen source applies when you press "Update list". Data from the other source is installed now.',
+  adCustom:'Your own sites to block',adCustomHint:'One site per line. example.com blocks it and all its subdomains. full:ads.example.com blocks only that host. keyword:tracker blocks any host containing the word. Lines starting with # are comments.',
+  adCustomSave:'Save list',adCustomSaved:'List saved',adRules:'rules',adLimits:'This only blocks domains. Ads served from the same domain as the content (such as some YouTube ads) are not blocked. It applies to all clients.'});
++Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کاربر صفر بشه؟',onl:'آنلاین‌ها',onlUsers:'کاربر آنلاین',onlAddrs:'آی‌پی متصل',onlBlocked:'آی‌پی مسدودشده',onlNone:'الان کسی آنلاین نیست',onlNoneD:'هر کاربر که وصل بشه همین‌جا نشون داده میشه. صفحه خودش هر ۳ ثانیه تازه میشه.',
++ colUser:'کاربر',colAddr:'آدرس‌های متصل',colDev:'دستگاه',colSpeed:'سرعت',colUsage:'مصرف',now:'الان',agoS:'ثانیه پیش',agoM:'دقیقه پیش',blockedTag:'مسدود',onlyBlocked:'فقط مسدودها',
++ onlNote:'«دستگاه» یعنی یک آی‌پی مبدأ. Xray مدل گوشی یا نوع دستگاه رو نمیبینه و بین پروتکل‌ها هم چنین چیزی رد و بدل نمیشه. اسم برنامه و سیستم‌عامل فقط وقتی کنار آی‌پی میاد که همون آی‌پی اشتراک رو دانلود کرده باشه، و حدسیه. دو دستگاه پشت یک مودم یک آی‌پی دارن و یکی حساب میشن؛ عوض کردن وای‌فای و دیتا یک آی‌پی تازه میسازه که برای چند دقیقه دستگاه دوم حساب میشه.',
++ devLimit:'محدودیت دستگاه',devLimitHint:'حداکثر آی‌پی هم‌زمان. ۰ یعنی نامحدود. آی‌پی اضافه که وصل بشه مسدود میشه؛ اتصالی که از قبل باز بوده تا بسته شدنش ادامه پیدا میکنه.',devDefault:'پیش‌فرض تنظیمات',
++ defLimit:'محدودیت دستگاه پیش‌فرض',defLimitHint:'برای کاربرهای جدید (پنل و ربات). ۰ یعنی نامحدود.',
++ planNew:'پلن جدید',planEdit:'ویرایش پلن',pName:'نام',pGb:'حجم (گیگ، ۰ = نامحدود)',pDays:'مدت (روز، ۰ = نامحدود)',pPrice:'قیمت (تومان)',nameReq:'نام لازم است',noPlans:'هنوز پلنی نداری',noPlansD:'ربات فقط پلن‌های فعال رو نشون میده.',delPlanQ:'پلن حذف بشه؟',colName:'نام',colGb:'حجم',colDays:'روز',colPrice:'قیمت',
++ oUser:'کاربر',oPlan:'پلن',oAmount:'مبلغ',oKind:'نوع',oNew:'جدید',oRenew:'تمدید',oStatus:'وضعیت',oTime:'زمان',approve:'تأیید',reject:'رد',approveQ:'پرداخت تأیید بشه و سرویس تحویل داده بشه؟',rejectQ:'سفارش رد بشه؟',noOrders:'هنوز سفارشی نیست',
++ st_pending:'منتظر رسید',st_review:'در انتظار تأیید',st_processing:'در حال پردازش',st_delivered:'تحویل شد',st_rejected:'رد شد',st_cancelled:'لغو',
++ sPanel:'پنل',sBot:'ربات تلگرام و فروش',sLimits:'محدودیت‌ها',sBackup:'بکاپ',username:'نام کاربری',newPass:'رمز جدید (حداقل ۸ کاراکتر، خالی = بدون تغییر)',webPort:'پورت پنل',subPort:'پورت اشتراک (خالی = همون پورت پنل)',subPath:'مسیر اشتراک',webBase:'مسیر مخفی پنل',domain:'دامنه‌ی سرور',certFile:'فایل گواهی (cert)',keyFile:'فایل کلید (key)',
++ botOn:'ربات روشن',botToken:'توکن ربات',botAdmins:'آیدی تلگرام ادمین‌ها (با کاما)',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
++ restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
++ wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
++ wExp:'آزمایشی: ساخت حساب WARP روی بعضی سرورها با خطای client_id تموم میشه و هنوز درست نشده. اگه لازم نداری روشنش نکن.',
++ wMk:'ساخت حساب WARP',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
++ wSysRoutes:'مسیرهای سیستمی (هر خط یک CIDR، مثل 1.1.1.1/32)',wSysNote:'مسیر پیش‌فرض سرور عوض نمیشه تا SSH و پنل قطع نشن؛ فقط CIDRهای همین لیست از تونل رد میشن.',wSysUp:'اتصال تونل و اعمال مسیرها',wSysDown:'قطع تونل',wNeedWg:'اول بسته‌ی wireguard-tools رو نصب کن.',
++ wOnQ:'ترافیک اینباندهای انتخاب‌شده از WARP رد بشه؟ Xray ری‌استارت میشه.',wOffQ:'WARP در Xray خاموش بشه؟ Xray ری‌استارت میشه.',wDone:'انجام شد',wXrayOn:'روشن کردن WARP در Xray',wXrayOff:'خاموش کردن WARP در Xray',wSysQ:'تونل سیستمی تغییر کنه؟',wRefresh:'تازه‌سازی'});
++Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to zero?',onl:'Online',onlUsers:'Users online',onlAddrs:'Connected IPs',onlBlocked:'Blocked IPs',onlNone:'Nobody is online',onlNoneD:'Each user shows up here as soon as they connect. The page refreshes every 3 seconds.',
++ colUser:'User',colAddr:'Connected addresses',colDev:'Devices',colSpeed:'Speed',colUsage:'Usage',now:'now',agoS:'s ago',agoM:'min ago',blockedTag:'blocked',onlyBlocked:'Blocked only',
++ onlNote:'A "device" is one source IP. Xray cannot see the phone model or device type and the proxy protocols do not carry it. An app name and OS appear next to an IP only if that same IP downloaded the subscription, and it is a guess. Two devices behind one router share an IP and count as one; switching between Wi-Fi and mobile data makes a new IP that counts as a second device for a few minutes.',
++ devLimit:'Device limit',devLimitHint:'Maximum simultaneous IPs. 0 means unlimited. An extra IP that connects is blocked; a connection that is already open keeps running until it closes.',devDefault:'Settings default',
++ defLimit:'Default device limit',defLimitHint:'For new clients (panel and bot). 0 means unlimited.',
++ planNew:'New plan',planEdit:'Edit plan',pName:'Name',pGb:'Volume (GB, 0 = unlimited)',pDays:'Duration (days, 0 = unlimited)',pPrice:'Price (Toman)',nameReq:'A name is required',noPlans:'No plans yet',noPlansD:'The bot only shows active plans.',delPlanQ:'Delete this plan?',colName:'Name',colGb:'Volume',colDays:'Days',colPrice:'Price',
++ oUser:'User',oPlan:'Plan',oAmount:'Amount',oKind:'Type',oNew:'New',oRenew:'Renewal',oStatus:'Status',oTime:'Time',approve:'Approve',reject:'Reject',approveQ:'Confirm the payment and deliver the service?',rejectQ:'Reject this order?',noOrders:'No orders yet',
++ st_pending:'Waiting for receipt',st_review:'Awaiting approval',st_processing:'Processing',st_delivered:'Delivered',st_rejected:'Rejected',st_cancelled:'Cancelled',
++ sPanel:'Panel',sBot:'Telegram bot and sales',sLimits:'Limits',sBackup:'Backup',username:'Username',newPass:'New password (min 8 characters, empty = keep)',webPort:'Panel port',subPort:'Subscription port (empty = panel port)',subPath:'Subscription path',webBase:'Secret panel path',domain:'Server domain',certFile:'Certificate file (cert)',keyFile:'Key file (key)',
++ botOn:'Bot enabled',botToken:'Bot token',botAdmins:'Admin Telegram IDs (comma separated)',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
++ restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
++ wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
++ wExp:'Experimental: creating a WARP account ends with a client_id error on some servers and is not fixed yet. Leave it off if you do not need it.',
++ wMk:'Create WARP account',wMkQ:'Create a new WARP account on this server?',wMade:'WARP account created',wRoutes:'Inbounds routed through WARP',wSaveRoutes:'Save routes',wSaved:'Routes saved',
++ wSysRoutes:'System routes (one CIDR per line, e.g. 1.1.1.1/32)',wSysNote:'The server default route is not changed so SSH and the panel stay reachable; only the CIDRs in this list go through the tunnel.',wSysUp:'Connect tunnel and apply routes',wSysDown:'Disconnect tunnel',wNeedWg:'Install the wireguard-tools package first.',
++ wOnQ:'Route the selected inbounds through WARP? Xray restarts.',wOffQ:'Turn WARP off in Xray? Xray restarts.',wDone:'Done',wXrayOn:'Turn on WARP in Xray',wXrayOff:'Turn off WARP in Xray',wSysQ:'Change the system tunnel?',wRefresh:'Refresh'});
+ const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
+ const applyPrefs=()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='fa'?'rtl':'ltr';r.dataset.theme=theme};
+ const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]};
+@@ -154,12 +186,14 @@ const Bar=({c})=>html`<div class="bar sm"><i style=${'width:'+(c.totalBytes?Math
+ function ClientModal({c,inbs,defInb,onClose,onSaved}){
+   const isNew=!c.id;
+   const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(c.totalBytes?+(c.totalBytes/GB).toFixed(2):0),
+-        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):'');
++        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):''),
++        [ipl,setIpl]=useState(isNew?'':String(c.ipLimit||0)),[def,setDef]=useState('0');
++  useEffect(()=>{if(isNew)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
+   const save=async()=>{
+-    const totalBytes=Math.round((+gb||0)*GB);
++    const totalBytes=Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
+     try{
+-      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true});
+-      else await api('clients/'+c.id,'PUT',{...c,totalBytes,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
++      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true,...(ipl!==''?{ipLimit}:{})});
++      else await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
+       toast(t('saved'),'ok');onSaved();
+     }catch{}
+   };
+@@ -168,7 +202,9 @@ function ClientModal({c,inbs,defInb,onClose,onSaved}){
+       <select value=${inb} onChange=${e=>setInb(e.target.value)}>${inbs.map(i=>html`<option value=${i.id}>${i.remark} · ${i.port}</option>`)}</select>`}
+     <label>${t('gb')}</label><input type="number" min="0" step="any" value=${gb} onInput=${e=>setGb(e.target.value)}/>
+     ${isNew?html`<label>${t('days')}</label><input type="number" min="0" value=${days} onInput=${e=>setDays(e.target.value)}/>`
+-           :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}<//>`;
++           :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}
++    <label>${t('devLimit')}</label><input type="number" min="0" max="100" step="1" value=${ipl} placeholder=${isNew?t('devDefault')+': '+def:''} onInput=${e=>setIpl(e.target.value)}/>
++    <div class="sub" style="margin-top:4px">${t('devLimitHint')}</div><//>`;
+ }
+ 
+ function InfoModal({x,onClose}){
+@@ -312,6 +348,7 @@ function Inbounds(){
+   const run=async f=>{try{await f();load()}catch{}};
+   const delInb=async i=>{if(await confirmBox(t('delInbQ')))run(()=>api('inbounds/'+i.id,'DELETE'))};
+   const delCl=async c=>{if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
++  const resetCl=async c=>{if(await confirmBox(t('resetQ')))run(()=>api('clients/'+c.id+'/reset','POST'))};
+   const show=c=>run(async()=>{const x=await api('clients/'+c.id+'/links');setInfo({c,...x})});
+   const savedInb=async(r,isNew)=>{setIe(null);await load();if(isNew&&r&&r.id){toast(t('created'),'ok');setEdit({inboundId:r.id})}else toast(t('saved'),'ok')};
+   return html`<div class="grid" style="margin-bottom:12px">
+@@ -328,8 +365,8 @@ function Inbounds(){
+     <td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button><button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button></td></tr>
+     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan="8" class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
+       <td><${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/></td>
+-      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}</td><td style="min-width:150px">${fmtB(used(c))} / ${lim(c.totalBytes)}<${Bar} c=${c}/></td>
+-      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
++      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
++      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
+   </tbody></table></div></div>
+   ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div><button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button></div>`}
+   ${ie&&html`<${InboundModal} i=${ie} onClose=${()=>setIe(null)} onSaved=${savedInb}/>`}
+@@ -337,8 +374,163 @@ function Inbounds(){
+   ${info&&html`<${InfoModal} x=${info} onClose=${()=>setInfo(null)}/>`}`;
+ }
+ 
+-const Soon=()=>html`<div class="card"><p>${t('soon')}</p><a class="btn" href="legacy.html">${t('legacy')}</a></div>`;
+-const PAGES={dash:Dashboard,inb:Inbounds,adb:AdPage,plan:Soon,ord:Soon,warp:Soon,set:Soon};
++
++// ---------- Online users ----------
++const ago=ts=>{const s=Math.max(0,Math.floor(nowS()-ts));return s<5?t('now'):s<60?s+' '+t('agoS'):Math.floor(s/60)+' '+t('agoM')};
++const Spd=({u})=>html`<span class="ltr">↓ ${fmtB(u.downBps)}/s<br/>↑ ${fmtB(u.upBps)}/s</span>`;
++
++function OnlinePage(){
++  const [d,setD]=useState(null),[q,setQ]=useState(''),[bl,setBl]=useState(false),[edit,setEdit]=useState(null),[inbs,setInbs]=useState([]);
++  const load=()=>api('online','GET',null,true).then(setD).catch(()=>{});
++  useEffect(()=>{load();const i=setInterval(load,3000);return()=>clearInterval(i)},[]);
++  if(!d)return html`<div class="sub">…</div>`;
++  const ql=q.trim().toLowerCase();
++  const rows=d.users.filter(u=>(!ql||(u.email+' '+u.note+' '+u.ips.map(i=>i.ip).join(' ')).toLowerCase().includes(ql))&&(!bl||u.blocked.length>0));
++  const open=async u=>{try{const [cs,ib]=await Promise.all([api('clients'),api('inbounds')]);const c=cs.find(x=>x.id===u.id);if(c){setInbs(ib);setEdit(c)}}catch{}};
++  return html`<div class="grid s2" style="margin-bottom:12px">
++    <${Stat} k=${t('onlUsers')} v=${d.users.filter(u=>u.online).length}/>
++    <${Stat} k=${t('onlAddrs')} v=${d.totalIPs}/>
++    <${Stat} k=${t('onlBlocked')} v=${html`<span class=${d.blocked?'warn':''}>${d.blocked}</span>`}/>
++    <${Stat} k=${t('xray')} v=${html`<span class=${'tag '+(d.xrayRunning?'ok':'bad')}>${d.xrayRunning?t('running'):t('stopped')}</span>`}/></div>
++  <div class="card"><div class="row" style="margin-bottom:12px"><input style="max-width:240px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/>
++    <label class="row" style="margin:0;gap:6px"><input type="checkbox" style="width:auto" checked=${bl} onChange=${e=>setBl(e.target.checked)}/>${t('onlyBlocked')}</label></div>
++  ${rows.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('colUser')}</th><th>${t('colAddr')}</th><th>${t('colDev')}</th><th>${t('colSpeed')}</th><th>${t('colUsage')}</th><th></th></tr></thead><tbody>
++    ${rows.map(u=>html`<tr key=${u.id}>
++      <td style="min-width:96px"><b>${u.email}</b>${u.note&&html`<div class="sub">${u.note}</div>`}</td>
++      <td style="white-space:nowrap">${u.ips.length?u.ips.map(i=>html`<div key=${i.ip} class="row" style="gap:6px;flex-wrap:nowrap"><bdi class="ltr">${i.ip}</bdi>
++        ${(i.app||i.os)&&html`<span class="tag" title=${i.ua}>${[i.app,i.os].filter(Boolean).join(' · ')}</span>`}
++        ${i.blocked&&html`<span class="tag bad">${t('blockedTag')}</span>`}<span class="sub">${ago(i.lastSeen)}</span></div>`):html`<span class="sub">…</span>`}</td>
++      <td><span class=${'tag'+(u.ipLimit&&u.blocked.length?' warnt':'')}>${u.ipLimit?u.devices+' / '+u.ipLimit:u.ips.length+' / ∞'}</span></td>
++      <td><${Spd} u=${u}/></td>
++      <td style="min-width:140px"><span class="ltr">${fmtB(u.up+u.down)} / ${lim(u.totalBytes)}</span><${Bar} c=${u}/></td>
++      <td><button class="btn" onClick=${()=>open(u)}>${t('devLimit')}</button></td></tr>`)}</tbody></table></div>`
++    :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('onlNone')}</div><div class="sub" style="margin-top:6px">${t('onlNoneD')}</div></div>`}
++  </div>
++  <div class="card sub" style="margin-top:12px;line-height:1.9">${t('onlNote')}</div>
++  ${edit&&html`<${ClientModal} c=${edit} inbs=${inbs} defInb=${edit.inboundId} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
++}
++
++// ---------- Plans ----------
++const fmtDT=ts=>{const d=new Date(ts*1000),l=lang==='fa'?'fa-IR':'en-GB';return d.toLocaleDateString(l)+' '+d.toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'})};
++const money=n=>(+n||0).toLocaleString(lang==='fa'?'fa-IR':'en-US');
++function PlanModal({p,onClose,onSaved}){
++  const [n,setN]=useState(p.name||''),[g,setG]=useState(p.id?p.totalGb:30),[d,setD]=useState(p.id?p.days:30),[pr,setPr]=useState(p.price||0);
++  const save=async()=>{
++    if(!n.trim()){toast(t('nameReq'));return}
++    const b={name:n.trim(),totalGb:Math.max(0,+g||0),days:Math.max(0,+d||0),price:Math.max(0,+pr||0)};
++    try{if(p.id)await api('plans/'+p.id,'PUT',{...p,...b});else await api('plans','POST',{...b,active:true});toast(t('saved'),'ok');onSaved()}catch{}
++  };
++  return html`<${Modal} title=${p.id?t('planEdit'):t('planNew')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" onClick=${save}>${t('save')}</button>`}>
++    <label>${t('pName')}</label><input value=${n} onInput=${e=>setN(e.target.value)}/>
++    <label>${t('pGb')}</label><input type="number" min="0" step="any" value=${g} onInput=${e=>setG(e.target.value)}/>
++    <label>${t('pDays')}</label><input type="number" min="0" value=${d} onInput=${e=>setD(e.target.value)}/>
++    <label>${t('pPrice')}</label><input type="number" min="0" value=${pr} onInput=${e=>setPr(e.target.value)}/><//>`;
++}
++function PlansPage(){
++  const [L,setL]=useState(null),[edit,setEdit]=useState(null);
++  const load=()=>api('plans').then(x=>setL(x||[])).catch(()=>{});
++  useEffect(()=>{load()},[]);
++  if(!L)return html`<div class="sub">…</div>`;
++  const run=async f=>{try{await f();load()}catch{}};
++  const del=async p=>{if(await confirmBox(t('delPlanQ')))run(()=>api('plans/'+p.id,'DELETE'))};
++  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setEdit({})}>+ ${t('planNew')}</button></div>
++  ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('colName')}</th><th>${t('colGb')}</th><th>${t('colDays')}</th><th>${t('colPrice')}</th><th></th></tr></thead><tbody>
++    ${L.map(p=>html`<tr key=${p.id}><td><${Switch} on=${p.active} onClick=${()=>run(()=>api('plans/'+p.id,'PUT',{...p,active:!p.active}))}/></td>
++      <td>${p.name}</td><td>${p.totalGb||'∞'}</td><td>${p.days||'∞'}</td><td>${money(p.price)}</td>
++      <td><div class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit(p)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>del(p)}>${t('del')}</button></div></td></tr>`)}</tbody></table></div>`
++   :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('noPlans')}</div><div class="sub" style="margin-top:6px">${t('noPlansD')}</div></div>`}</div>
++  ${edit&&html`<${PlanModal} p=${edit} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
++}
++
++// ---------- Orders ----------
++function OrdersPage(){
++  const [L,setL]=useState(null);
++  const load=()=>api('orders','GET',null,true).then(x=>setL(x||[])).catch(()=>{});
++  useEffect(()=>{load();const i=setInterval(load,10000);return()=>clearInterval(i)},[]);
++  if(!L)return html`<div class="sub">…</div>`;
++  const act=async(o,a)=>{if(!await confirmBox(t(a==='approve'?'approveQ':'rejectQ')))return;try{await api('orders/'+o.id+'/'+a,'POST');toast(t('saved'),'ok');load()}catch{}};
++  return html`<div class="card">${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>${t('oUser')}</th><th>${t('oPlan')}</th><th>${t('oAmount')}</th><th>${t('oKind')}</th><th>${t('oStatus')}</th><th>${t('oTime')}</th><th></th></tr></thead><tbody>
++    ${L.map(o=>html`<tr key=${o.id}><td>${o.id}</td><td><bdi class="ltr">${o.tgUsername?'@'+o.tgUsername+' ':''}${o.tgUserId}</bdi></td><td>${o.planName}</td><td>${money(o.amount)}</td>
++      <td>${o.clientId&&o.status!=='delivered'?t('oRenew'):t('oNew')}</td>
++      <td><span class=${'tag'+(o.status==='delivered'?' ok':o.status==='review'?' warnt':o.status==='rejected'?' bad':'')}>${t('st_'+o.status)===('st_'+o.status)?o.status:t('st_'+o.status)}</span></td>
++      <td style="white-space:nowrap"><bdi>${fmtDT(o.createdAt)}</bdi></td>
++      <td>${(o.status==='review'||o.status==='pending')&&html`<div class="row" style="flex-wrap:nowrap"><button class="btn pri" onClick=${()=>act(o,'approve')}>${t('approve')}</button><button class="btn bad" onClick=${()=>act(o,'reject')}>${t('reject')}</button></div>`}</td></tr>`)}</tbody></table></div>`
++    :html`<div style="text-align:center;padding:26px;font-weight:600">${t('noOrders')}</div>`}</div>`;
++}
++
++// ---------- Settings ----------
++const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit'];
++function SettingsPage(){
++  const [s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false);
++  useEffect(()=>{api('settings').then(x=>{setS(x);setOrig(x)}).catch(()=>{})},[]);
++  if(!s)return html`<div class="sub">…</div>`;
++  const set=(k,v)=>setS({...s,[k]:v});
++  const F=(k,label,o={})=>html`<div><label>${label}</label><input type=${o.type||'text'} class=${o.ltr?'ltr':''} value=${s[k]||''} autocomplete="off" onInput=${e=>set(k,e.target.value)}/>${o.hint&&html`<div class="sub" style="margin-top:3px">${o.hint}</div>`}</div>`;
++  const T=(k,label,rows)=>html`<div><label>${label}</label><textarea dir="auto" rows=${rows} value=${s[k]||''} onInput=${e=>set(k,e.target.value)}></textarea></div>`;
++  const save=async()=>{
++    const b={};SKEYS.forEach(k=>{if((s[k]||'')!==(orig[k]||''))b[k]=s[k]||''});
++    if(pw)b.password=pw;
++    if(!Object.keys(b).length){toast(t('noChange'),'ok');return}
++    setBusy(true);
++    try{
++      const r=await api('settings','POST',b);toast(t('saved'),'ok');setPw('');setOrig({...s});
++      if(r.restartRequired&&await confirmBox(t('restartNeed'))){
++        try{await api('panel/restart','POST',null,true)}catch{}
++        toast(t('restarting'),'ok');
++        const moved=['web_port','web_base','cert_file','key_file'].some(k=>k in b);
++        setTimeout(()=>{
++          if(moved){const p=s.web_port||location.port,base=(s.web_base||'').replace(/^\/+|\/+$/g,'');
++            location.href=(s.cert_file&&s.key_file?'https:':'http:')+'//'+location.hostname+(p?':'+p:'')+'/'+(base?base+'/':'')}
++          else location.reload()},3500);
++      }
++    }catch{}
++    setBusy(false);
++  };
++  return html`<div class="card"><div class="k" style="margin-bottom:6px">${t('sPanel')}</div><div class="fgrid">
++      ${F('username',t('username'))}<div><label>${t('newPass')}</label><input type="password" value=${pw} autocomplete="new-password" onInput=${e=>setPw(e.target.value)}/></div>
++      ${F('web_port',t('webPort'),{type:'number',ltr:1})}${F('sub_port',t('subPort'),{type:'number',ltr:1})}
++      ${F('web_base',t('webBase'),{ltr:1})}${F('sub_path',t('subPath'),{ltr:1})}
++      ${F('server_domain',t('domain'),{ltr:1})}<div></div>
++      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}</div>
++    <div class="sub" style="margin-top:8px">${t('restartHint')}</div></div>
++  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
++    <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div></div>
++  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
++    <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
++    <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
++    <div class="fgrid">${F('bot_token',t('botToken'),{ltr:1})}${F('bot_admin_ids',t('botAdmins'),{ltr:1})}${F('default_inbound_id',t('defInbound'),{type:'number',ltr:1})}</div>
++    ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
++  <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>
++    <a class="btn" href="api/backup" download>⬇ ${t('backupDl')}</a></div>`;
++}
++
++// ---------- WARP ----------
++function WarpPage(){
++  const [w,setW]=useState(null),[ids,setIds]=useState([]),[rt,setRt]=useState(''),[busy,setBusy]=useState(false);
++  const load=()=>api('warp').then(x=>{setW(x);setIds(Object.keys(x.routes||{}).filter(k=>x.routes[k]).map(Number));setRt((x.systemRoutes||'').split(',').filter(Boolean).join('\n'))}).catch(()=>{});
++  useEffect(()=>{load()},[]);
++  if(!w)return html`<div class="sub">…</div>`;
++  const run=async(q,f,ok)=>{if(q&&!await confirmBox(q))return;setBusy(true);try{await f();toast(ok||t('wDone'),'ok');await load()}catch{}setBusy(false)};
++  const St=({k,on,a,b})=>html`<span class="row" style="gap:6px"><span class="sub">${k}</span><span class=${'tag '+(on?'ok':'bad')}>${on?a:b}</span></span>`;
++  const flip=i=>setIds(ids.includes(i)?ids.filter(x=>x!==i):[...ids,i]);
++  const sys=en=>run(t('wSysQ'),()=>api('warp/system','POST',{enabled:en,routes:rt.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean)}));
++  return html`<div class="card warn" style="margin-bottom:12px">${t('wExp')}</div>
++  <div class="card"><div class="row" style="gap:18px;margin-bottom:12px"><${St} k=${t('wAcct')} on=${w.configured} a=${t('wReady')} b=${t('wNone')}/>
++    <${St} k=${t('wXray')} on=${w.xrayEnabled} a=${t('wOn')} b=${t('wOff')}/><${St} k=${t('wSys')} on=${w.systemUp} a=${t('wUp')} b=${t('wDown')}/>
++    <button class="btn ghost" onClick=${load}>${t('wRefresh')}</button></div>
++    ${!w.configured&&html`<button class="btn pri" disabled=${busy} onClick=${()=>run(t('wMkQ'),()=>api('warp/provision','POST',{}),t('wMade'))}>${t('wMk')}</button>`}</div>
++  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:8px">${t('wRoutes')}</div>
++    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}</label>`)}</div>
++    <div class="row"><button class="btn" disabled=${busy||!w.configured} onClick=${()=>run('',()=>api('warp/routes','POST',{ids}),t('wSaved'))}>${t('wSaveRoutes')}</button>
++      <button class=${'btn '+(w.xrayEnabled?'bad':'pri')} disabled=${busy||!w.configured} onClick=${()=>run(t(w.xrayEnabled?'wOffQ':'wOnQ'),()=>api('warp/xray','POST',{enabled:!w.xrayEnabled}))}>${t(w.xrayEnabled?'wXrayOff':'wXrayOn')}</button></div></div>
++  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('wSys')}</div><div class="sub" style="margin-bottom:8px">${t('wSysNote')}</div>
++    <label>${t('wSysRoutes')}</label><textarea class="ltr" rows="3" value=${rt} onInput=${e=>setRt(e.target.value)}></textarea>
++    <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${busy||!w.configured||!w.systemAvailable} onClick=${()=>sys(true)}>${t('wSysUp')}</button>
++      <button class="btn bad" disabled=${busy||!w.systemUp} onClick=${()=>sys(false)}>${t('wSysDown')}</button></div>
++    ${!w.systemAvailable&&html`<div class="sub warn" style="margin-top:8px">${t('wNeedWg')}</div>`}</div>`;
++}
++
++const PAGES={dash:Dashboard,inb:Inbounds,onl:OnlinePage,adb:AdPage,plan:PlansPage,ord:OrdersPage,warp:WarpPage,set:SettingsPage};
+ const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=useState(g());useEffect(()=>{const f=()=>setH(g());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);return PAGES[h]?h:'dash'};
+ 
+ function Shell({rerender}){
+diff --git a/internal/web/web.go b/internal/web/web.go
+index 6603159..382edb3 100644
+--- a/internal/web/web.go
++++ b/internal/web/web.go
+@@ -25,6 +25,7 @@ import (
+ 
+ 	"azad/internal/auth"
+ 	"azad/internal/brand"
++	"azad/internal/limit"
+ 	"azad/internal/live"
+ 	"azad/internal/qr"
+ 	"azad/internal/service"
+@@ -36,11 +37,6 @@ import (
+ //go:embed index.html
+ var indexHTML []byte
+ 
+-// legacyHTML is the previous single-file panel, kept at /legacy.html until every page is ported.
+-//
+-//go:embed legacy.html
+-var legacyHTML []byte
+-
+ //go:embed ui
+ var uiFS embed.FS
+ 
+@@ -51,6 +47,7 @@ type Server struct {
+ 	Svc     *service.Service
+ 	X       *xray.Manager
+ 	Live    *live.Tracker
++	Limits  *limit.Limiter // may be nil (tests)
+ 	Version string
+ 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
+ 	Exit func()
+@@ -188,11 +185,6 @@ func (s *Server) panelMux() http.Handler {
+ 		w.Header().Set("Content-Security-Policy", uiCSP)
+ 		_, _ = w.Write(indexHTML)
+ 	})
+-	mux.HandleFunc("GET /legacy.html", func(w http.ResponseWriter, r *http.Request) {
+-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+-		_, _ = w.Write(legacyHTML)
+-	})
+ 	if sub, err := fs.Sub(uiFS, "ui"); err == nil {
+ 		ui := http.StripPrefix("/ui/", http.FileServer(http.FS(sub)))
+ 		mux.HandleFunc("GET /ui/", func(w http.ResponseWriter, r *http.Request) {
+@@ -227,6 +219,7 @@ func (s *Server) panelMux() http.Handler {
+ 	g("GET /api/clients/{id}/links", s.clientLinks)
+ 	g("GET /api/clients/{id}/qr", s.clientQR)
+ 	g("GET /api/live", s.liveSnap)
++	g("GET /api/online", s.onlineList)
+ 	g("GET /api/plans", s.listPlans)
+ 	g("POST /api/plans", s.savePlan)
+ 	g("PUT /api/plans/{id}", s.savePlan)
+@@ -552,11 +545,36 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
+ 	writeJSON(w, 200, v)
+ }
+ 
++// maxIPLimit is the largest per-client device limit the panel accepts (0 means unlimited).
++const maxIPLimit = 100
++
++// readClient decodes a client body and reports whether it carried an ipLimit at all, so a
++// missing field can mean "use the default" on create and "keep" on edit.
++func readClient(w http.ResponseWriter, r *http.Request) (c store.Client, hasLimit, ok bool) {
++	var has struct {
++		IPLimit *int `json:"ipLimit"`
++	}
++	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
++	raw, err := io.ReadAll(r.Body)
++	if err != nil || json.Unmarshal(raw, &c) != nil || json.Unmarshal(raw, &has) != nil {
++		fail(w, 400, errors.New("invalid JSON body"))
++		return c, false, false
++	}
++	if c.IPLimit < 0 || c.IPLimit > maxIPLimit {
++		fail(w, 400, fmt.Errorf("device limit must be a number from 0 to %d", maxIPLimit))
++		return c, false, false
++	}
++	return c, has.IPLimit != nil, true
++}
++
+ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
+-	var c store.Client
+-	if !readJSON(w, r, &c) {
++	c, hasLimit, ok := readClient(w, r)
++	if !ok {
+ 		return
+ 	}
++	if !hasLimit {
++		c.IPLimit = s.St.SettingInt("default_ip_limit", 0)
++	}
+ 	c.ID, c.Up, c.Down = 0, 0, 0
+ 	if c.TotalBytes < 0 || c.Expiry < 0 {
+ 		fail(w, 400, errors.New("negative values are not allowed"))
+@@ -579,11 +597,15 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
+ 		fail(w, 404, errors.New("client not found"))
+ 		return
+ 	}
+-	var in store.Client
+-	if !readJSON(w, r, &in) {
++	in, hasLimit, ok := readClient(w, r)
++	if !ok {
+ 		return
+ 	}
++	before, beforeInbound := xray.Eligible(cur, time.Now().Unix()), cur.InboundID
+ 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
++	if hasLimit {
++		cur.IPLimit = in.IPLimit
++	}
+ 	if in.SubID != "" {
+ 		cur.SubID = in.SubID
+ 	}
+@@ -594,9 +616,13 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
+ 		fail(w, 500, err)
+ 		return
+ 	}
+-	if err := s.X.Restart(); err != nil {
+-		fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+-		return
++	// The running core only depends on who may connect and on which inbound; editing a note or a
++	// device limit must not drop everybody's connections with a restart.
++	if before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID {
++		if err := s.X.Restart(); err != nil {
++			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
++			return
++		}
+ 	}
+ 	writeJSON(w, 200, cur)
+ }
+@@ -731,6 +757,7 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
+ 	}
+ 	host := s.hostFor(r)
+ 	now := time.Now().Unix()
++	s.St.NoteSubFetch(id, clientIP(r), r.UserAgent(), now)
+ 	var lines []string
+ 	var up, down, total, expire int64
+ 	for _, c := range cs {
+@@ -828,7 +855,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
+ // ---------- settings ----------
+ 
+ var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
+-	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock"}
++	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit"}
+ 
+ var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
+ 
+@@ -884,6 +911,14 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
+ 			if v != "1" {
+ 				v = "0"
+ 			}
++		case "default_ip_limit":
++			if v == "" {
++				v = "0"
++			}
++			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > maxIPLimit {
++				fail(w, 400, fmt.Errorf("device limit must be a number from 0 to %d", maxIPLimit))
++				return
++			}
+ 		case "web_base":
+ 			v = normBase(v)
+ 		case "cert_file", "key_file":
+diff --git a/internal/web/web_test.go b/internal/web/web_test.go
+index 839e568..976edaf 100644
+--- a/internal/web/web_test.go
++++ b/internal/web/web_test.go
+@@ -354,7 +354,7 @@ func (e *env) statusRunning() bool {
+ 	return s.XrayRunning
+ }
+ 
+-// The panel lives under a random base path; the page, its assets and the legacy page must all work there,
++// The panel lives under a random base path; the page and its assets must work there,
+ // and nothing may be served outside it.
+ func TestPanelUIUnderBasePath(t *testing.T) {
+ 	e := newEnv(t)
+@@ -370,8 +370,9 @@ func TestPanelUIUnderBasePath(t *testing.T) {
+ 			t.Fatalf("%s: %d", p, c)
+ 		}
+ 	}
+-	if c, b, _ := e.do("GET", "/secret/legacy.html", nil); c != 200 || !bytes.Contains(b, []byte("doLogin")) {
+-		t.Fatalf("legacy page: %d", c)
++	// the old single-file panel is gone for good
++	if c, _, _ := e.do("GET", "/secret/legacy.html", nil); c != 404 {
++		t.Fatalf("legacy page must not exist any more, got %d", c)
+ 	}
+ 	if c, _, _ := e.do("GET", "/ui/app.js", nil); c != 404 {
+ 		t.Fatalf("assets must not be reachable outside the base path, got %d", c)
+diff --git a/internal/xray/limit.go b/internal/xray/limit.go
+new file mode 100644
+index 0000000..e40d8d0
+--- /dev/null
++++ b/internal/xray/limit.go
+@@ -0,0 +1,80 @@
++// Azad — medyait · designed by Saeed
++
++package xray
++
++import (
++	"crypto/sha1"
++	"encoding/hex"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"os"
++	"strings"
++	"time"
++)
++
++// SrcBan blocks one user when they connect from one source address (an IP, or an IPv6 /64).
++type SrcBan struct {
++	Email  string
++	Source string
++}
++
++// BanTag is the routing rule tag used for a ban; it is stable so the rule can be removed later.
++func BanTag(b SrcBan) string {
++	h := sha1.Sum([]byte(b.Email + "\x00" + b.Source))
++	return "azad-lim-" + hex.EncodeToString(h[:6])
++}
++
++// AddBans installs block rules on the running core without restarting it. A rule only
++// matches new connections: a connection that is already open keeps running until it ends.
++// "-append" is essential: without it adrules REPLACES the whole routing table, which drops the
++// api rule and makes the control port loop back into itself until the core runs out of files.
++// Appended rules sit after the config's own rules; those only block or route inbound-wide
++// (WARP), so a ban cannot beat a WARP route on the same inbound.
++func (m *Manager) AddBans(bs []SrcBan) error {
++	if len(bs) == 0 {
++		return nil
++	}
++	if !m.Running() {
++		return errors.New("xray not running")
++	}
++	rules := make([]any, 0, len(bs))
++	for _, b := range bs {
++		rules = append(rules, map[string]any{
++			"type": "field", "ruleTag": BanTag(b), "user": []string{b.Email},
++			"source": []string{b.Source}, "outboundTag": "block",
++		})
++	}
++	doc, _ := json.Marshal(map[string]any{"routing": map[string]any{"rules": rules}})
++	f, err := os.CreateTemp(m.Dir, "adrules-*.json")
++	if err != nil {
++		return err
++	}
++	defer os.Remove(f.Name())
++	_, _ = f.Write(doc)
++	f.Close()
++	out, err := m.runCmd(10*time.Second, false, "api", "adrules", "--server="+m.APIAddr, "-append", f.Name())
++	if err != nil {
++		return fmt.Errorf("adrules: %v: %s", err, strings.TrimSpace(string(out)))
++	}
++	return nil
++}
++
++// RemoveBans removes ban rules. A rule that is already gone is not an error.
++func (m *Manager) RemoveBans(bs []SrcBan) error {
++	if len(bs) == 0 {
++		return nil
++	}
++	if !m.Running() {
++		return errors.New("xray not running")
++	}
++	args := []string{"api", "rmrules", "--server=" + m.APIAddr}
++	for _, b := range bs {
++		args = append(args, BanTag(b))
++	}
++	out, err := m.runCmd(10*time.Second, false, args...)
++	if err != nil {
++		return fmt.Errorf("rmrules: %v: %s", err, strings.TrimSpace(string(out)))
++	}
++	return nil
++}
+diff --git a/internal/xray/limit_live_test.go b/internal/xray/limit_live_test.go
+new file mode 100644
+index 0000000..94f575d
+--- /dev/null
++++ b/internal/xray/limit_live_test.go
+@@ -0,0 +1,98 @@
++// Azad — medyait · designed by Saeed
++
++package xray
++
++import (
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"testing"
++	"time"
++
++	"azad/internal/store"
++)
++
++// Real Xray: a source-IP ban for one user must block new connections from that IP, leave other
++// sources alone, and disappear again after RemoveBans.
++func TestLiveBan(t *testing.T) {
++	bin := os.Getenv("XRAY_TEST_BIN")
++	host := nonLoopbackIP()
++	if bin == "" || host == "" {
++		t.Skip("needs XRAY_TEST_BIN and a non-loopback IPv4")
++	}
++	if _, err := exec.LookPath("python3"); err != nil {
++		t.Skip("python3 missing")
++	}
++	dir := t.TempDir()
++	uuid := "dddddddd-2222-4333-8444-555555555555"
++	inbs := []store.Inbound{{ID: 7, Port: 20449, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true}}
++	cfg, _ := Build(inbs, []store.Client{{ID: 1, InboundID: 7, Email: "ban@x", UUID: uuid, Enable: true}}, "", "", time.Now().Unix())
++	// TEST ONLY: allow our local web server (Xray blocks private targets by default).
++	cfg = []byte(strings.Replace(string(cfg), `"protocol": "freedom"`, `"protocol": "freedom", "settings": {"finalRules": [{"action": "allow"}]}`, 1))
++	cfg = []byte(strings.Replace(string(cfg), "geoip:private", "203.0.113.0/24", 1))
++	m := &Manager{Bin: bin, Dir: dir, APIAddr: "127.0.0.1:10085"}
++	sp := filepath.Join(dir, "s.json")
++	_ = os.WriteFile(sp, cfg, 0o600)
++	if err := m.startLocked(sp); err != nil {
++		t.Fatal(err)
++	}
++	defer m.Stop()
++	client := `{"inbounds":[{"listen":"127.0.0.1","port":20801,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"` + host + `","port":20449,"users":[{"id":"` + uuid + `","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
++	cp := filepath.Join(dir, "c.json")
++	_ = os.WriteFile(cp, []byte(client), 0o600)
++	cc := exec.Command(bin, "run", "-c", cp)
++	cc.Env = m.env()
++	_ = cc.Start()
++	defer func() { _ = cc.Process.Kill(); _ = cc.Wait() }()
++	_ = os.WriteFile(filepath.Join(dir, "ok.txt"), []byte("ok"), 0o600)
++	web := exec.Command("python3", "-m", "http.server", "18082", "--bind", "0.0.0.0", "--directory", dir)
++	_ = web.Start()
++	defer func() { _ = web.Process.Kill(); _ = web.Wait() }()
++	time.Sleep(2 * time.Second)
++
++	fetch := func() bool {
++		cmd := exec.Command("curl", "-s", "-m", "5", "--socks5-hostname", "127.0.0.1:20801", "http://"+host+":18082/ok.txt")
++		cmd.Env = []string{"PATH=" + os.Getenv("PATH")} // no *_proxy / no_proxy from the environment
++		out, _ := cmd.Output()
++		return string(out) == "ok"
++	}
++	if !fetch() {
++		t.Fatal("baseline: the proxy should work before any ban")
++	}
++	other := SrcBan{Email: "ban@x", Source: "198.51.100.7"}
++	if err := m.AddBans([]SrcBan{other}); err != nil {
++		t.Fatal(err)
++	}
++	if !fetch() {
++		t.Fatal("a ban for a different source IP must not affect this connection")
++	}
++	mine := SrcBan{Email: "ban@x", Source: host}
++	if err := m.AddBans([]SrcBan{mine}); err != nil {
++		t.Fatal(err)
++	}
++	if fetch() {
++		t.Fatal("ban on this source IP did not block new connections")
++	}
++	if err := m.RemoveBans([]SrcBan{mine}); err != nil {
++		t.Fatal(err)
++	}
++	if !fetch() {
++		t.Fatal("connection should work again after RemoveBans")
++	}
++	// a rule for another user must not block this one
++	if err := m.AddBans([]SrcBan{{Email: "someone@else", Source: host}}); err != nil {
++		t.Fatal(err)
++	}
++	if !fetch() {
++		t.Fatal("ban for a different user must not affect this user")
++	}
++	// the control port and the stats must still work after all the rule changes
++	if _, err := m.QueryStats(); err != nil {
++		t.Fatalf("stats broke after rule changes: %v", err)
++	}
++	// removing a rule that is already gone must not fail
++	if err := m.RemoveBans([]SrcBan{mine}); err != nil {
++		t.Fatalf("removing an absent rule: %v", err)
++	}
++}
+diff --git a/internal/xray/xray.go b/internal/xray/xray.go
+index 22ab4b4..8544bc3 100644
+--- a/internal/xray/xray.go
++++ b/internal/xray/xray.go
+@@ -283,7 +283,7 @@ func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key
+ 	}
+ 	cfg := map[string]any{
+ 		"log":   map[string]any{"loglevel": "warning"},
+-		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService"}},
++		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService", "RoutingService"}},
+ 		"stats": map[string]any{},
+ 		"policy": map[string]any{"levels": map[string]any{"0": map[string]any{
+ 			"statsUserUplink": true, "statsUserDownlink": true, "statsUserOnline": true}}},

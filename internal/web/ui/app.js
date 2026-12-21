@@ -7,11 +7,11 @@ const D={
  fa:{dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
   net:'ارتباط با سرور برقرار نشد',cancel:'انصراف',ok:'تأیید',xray:'Xray',running:'در حال اجرا',stopped:'متوقف',inbounds:'اینباندها',clients:'کاربران',
   active:'فعال',review:'سفارش در انتظار بررسی',up:'آپلود',down:'دانلود',restart:'ری‌استارت Xray',restartQ:'Xray ری‌استارت شود؟ اتصال کاربران چند ثانیه قطع میشود.',
-  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',soon:'این بخش هنوز به UI جدید منتقل نشده.',legacy:'باز کردن پنل قدیمی',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',nextPhase:'ساخت و ویرایش اینباند (با پریست) در مرحله‌ی بعد اضافه میشود؛ فعلاً از پنل قدیمی استفاده کن.',saved:'ذخیره شد',enabled:'فعال'},
+  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',saved:'ذخیره شد',enabled:'فعال'},
  en:{dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
   net:'Could not reach the server',cancel:'Cancel',ok:'OK',xray:'Xray',running:'Running',stopped:'Stopped',inbounds:'Inbounds',clients:'Clients',
   active:'active',review:'Orders awaiting review',up:'Upload',down:'Download',restart:'Restart Xray',restartQ:'Restart Xray? Clients disconnect for a few seconds.',
-  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',soon:'This page has not been moved to the new UI yet.',legacy:'Open the old panel',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',nextPhase:'Creating and editing inbounds (with presets) arrives in the next step; use the old panel for now.',saved:'Saved',enabled:'Enabled'}};
+  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',saved:'Saved',enabled:'Enabled'}};
 Object.assign(D.fa,{adb:'بلاک تبلیغات',manage:'مدیریت',newInb:'اینباند جدید',editInb:'ویرایش اینباند',pickPreset:'نوع اتصال رو انتخاب کن. بقیه‌ی چیزها خودکار پر میشه.',recommended:'پیشنهادی',
  p_reality:'Reality',p_realityd:'سریع و بدون نیاز به دامنه یا گواهی SSL. برای بیشتر کاربرها همین بهترینه.',
  p_ws:'WebSocket + TLS',p_wsd:'پشت CDN (مثل Cloudflare) هم کار میکنه. دامنه و گواهی SSL لازم داره.',
@@ -56,6 +56,38 @@ Object.assign(D.en,{adb:'Ad blocker',manage:'Manage',newInb:'New inbound',editIn
  adLastErr:'Last error',adSrcNote:'The chosen source applies when you press "Update list". Data from the other source is installed now.',
  adCustom:'Your own sites to block',adCustomHint:'One site per line. example.com blocks it and all its subdomains. full:ads.example.com blocks only that host. keyword:tracker blocks any host containing the word. Lines starting with # are comments.',
  adCustomSave:'Save list',adCustomSaved:'List saved',adRules:'rules',adLimits:'This only blocks domains. Ads served from the same domain as the content (such as some YouTube ads) are not blocked. It applies to all clients.'});
+Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کاربر صفر بشه؟',onl:'آنلاین‌ها',onlUsers:'کاربر آنلاین',onlAddrs:'آی‌پی متصل',onlBlocked:'آی‌پی مسدودشده',onlNone:'الان کسی آنلاین نیست',onlNoneD:'هر کاربر که وصل بشه همین‌جا نشون داده میشه. صفحه خودش هر ۳ ثانیه تازه میشه.',
+ colUser:'کاربر',colAddr:'آدرس‌های متصل',colDev:'دستگاه',colSpeed:'سرعت',colUsage:'مصرف',now:'الان',agoS:'ثانیه پیش',agoM:'دقیقه پیش',blockedTag:'مسدود',onlyBlocked:'فقط مسدودها',
+ onlNote:'«دستگاه» یعنی یک آی‌پی مبدأ. Xray مدل گوشی یا نوع دستگاه رو نمیبینه و بین پروتکل‌ها هم چنین چیزی رد و بدل نمیشه. اسم برنامه و سیستم‌عامل فقط وقتی کنار آی‌پی میاد که همون آی‌پی اشتراک رو دانلود کرده باشه، و حدسیه. دو دستگاه پشت یک مودم یک آی‌پی دارن و یکی حساب میشن؛ عوض کردن وای‌فای و دیتا یک آی‌پی تازه میسازه که برای چند دقیقه دستگاه دوم حساب میشه.',
+ devLimit:'محدودیت دستگاه',devLimitHint:'حداکثر آی‌پی هم‌زمان. ۰ یعنی نامحدود. آی‌پی اضافه که وصل بشه مسدود میشه؛ اتصالی که از قبل باز بوده تا بسته شدنش ادامه پیدا میکنه.',devDefault:'پیش‌فرض تنظیمات',
+ defLimit:'محدودیت دستگاه پیش‌فرض',defLimitHint:'برای کاربرهای جدید (پنل و ربات). ۰ یعنی نامحدود.',
+ planNew:'پلن جدید',planEdit:'ویرایش پلن',pName:'نام',pGb:'حجم (گیگ، ۰ = نامحدود)',pDays:'مدت (روز، ۰ = نامحدود)',pPrice:'قیمت (تومان)',nameReq:'نام لازم است',noPlans:'هنوز پلنی نداری',noPlansD:'ربات فقط پلن‌های فعال رو نشون میده.',delPlanQ:'پلن حذف بشه؟',colName:'نام',colGb:'حجم',colDays:'روز',colPrice:'قیمت',
+ oUser:'کاربر',oPlan:'پلن',oAmount:'مبلغ',oKind:'نوع',oNew:'جدید',oRenew:'تمدید',oStatus:'وضعیت',oTime:'زمان',approve:'تأیید',reject:'رد',approveQ:'پرداخت تأیید بشه و سرویس تحویل داده بشه؟',rejectQ:'سفارش رد بشه؟',noOrders:'هنوز سفارشی نیست',
+ st_pending:'منتظر رسید',st_review:'در انتظار تأیید',st_processing:'در حال پردازش',st_delivered:'تحویل شد',st_rejected:'رد شد',st_cancelled:'لغو',
+ sPanel:'پنل',sBot:'ربات تلگرام و فروش',sLimits:'محدودیت‌ها',sBackup:'بکاپ',username:'نام کاربری',newPass:'رمز جدید (حداقل ۸ کاراکتر، خالی = بدون تغییر)',webPort:'پورت پنل',subPort:'پورت اشتراک (خالی = همون پورت پنل)',subPath:'مسیر اشتراک',webBase:'مسیر مخفی پنل',domain:'دامنه‌ی سرور',certFile:'فایل گواهی (cert)',keyFile:'فایل کلید (key)',
+ botOn:'ربات روشن',botToken:'توکن ربات',botAdmins:'آیدی تلگرام ادمین‌ها (با کاما)',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
+ restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
+ wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
+ wExp:'آزمایشی: ساخت حساب WARP روی بعضی سرورها با خطای client_id تموم میشه و هنوز درست نشده. اگه لازم نداری روشنش نکن.',
+ wMk:'ساخت حساب WARP',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
+ wSysRoutes:'مسیرهای سیستمی (هر خط یک CIDR، مثل 1.1.1.1/32)',wSysNote:'مسیر پیش‌فرض سرور عوض نمیشه تا SSH و پنل قطع نشن؛ فقط CIDRهای همین لیست از تونل رد میشن.',wSysUp:'اتصال تونل و اعمال مسیرها',wSysDown:'قطع تونل',wNeedWg:'اول بسته‌ی wireguard-tools رو نصب کن.',
+ wOnQ:'ترافیک اینباندهای انتخاب‌شده از WARP رد بشه؟ Xray ری‌استارت میشه.',wOffQ:'WARP در Xray خاموش بشه؟ Xray ری‌استارت میشه.',wDone:'انجام شد',wXrayOn:'روشن کردن WARP در Xray',wXrayOff:'خاموش کردن WARP در Xray',wSysQ:'تونل سیستمی تغییر کنه؟',wRefresh:'تازه‌سازی'});
+Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to zero?',onl:'Online',onlUsers:'Users online',onlAddrs:'Connected IPs',onlBlocked:'Blocked IPs',onlNone:'Nobody is online',onlNoneD:'Each user shows up here as soon as they connect. The page refreshes every 3 seconds.',
+ colUser:'User',colAddr:'Connected addresses',colDev:'Devices',colSpeed:'Speed',colUsage:'Usage',now:'now',agoS:'s ago',agoM:'min ago',blockedTag:'blocked',onlyBlocked:'Blocked only',
+ onlNote:'A "device" is one source IP. Xray cannot see the phone model or device type and the proxy protocols do not carry it. An app name and OS appear next to an IP only if that same IP downloaded the subscription, and it is a guess. Two devices behind one router share an IP and count as one; switching between Wi-Fi and mobile data makes a new IP that counts as a second device for a few minutes.',
+ devLimit:'Device limit',devLimitHint:'Maximum simultaneous IPs. 0 means unlimited. An extra IP that connects is blocked; a connection that is already open keeps running until it closes.',devDefault:'Settings default',
+ defLimit:'Default device limit',defLimitHint:'For new clients (panel and bot). 0 means unlimited.',
+ planNew:'New plan',planEdit:'Edit plan',pName:'Name',pGb:'Volume (GB, 0 = unlimited)',pDays:'Duration (days, 0 = unlimited)',pPrice:'Price (Toman)',nameReq:'A name is required',noPlans:'No plans yet',noPlansD:'The bot only shows active plans.',delPlanQ:'Delete this plan?',colName:'Name',colGb:'Volume',colDays:'Days',colPrice:'Price',
+ oUser:'User',oPlan:'Plan',oAmount:'Amount',oKind:'Type',oNew:'New',oRenew:'Renewal',oStatus:'Status',oTime:'Time',approve:'Approve',reject:'Reject',approveQ:'Confirm the payment and deliver the service?',rejectQ:'Reject this order?',noOrders:'No orders yet',
+ st_pending:'Waiting for receipt',st_review:'Awaiting approval',st_processing:'Processing',st_delivered:'Delivered',st_rejected:'Rejected',st_cancelled:'Cancelled',
+ sPanel:'Panel',sBot:'Telegram bot and sales',sLimits:'Limits',sBackup:'Backup',username:'Username',newPass:'New password (min 8 characters, empty = keep)',webPort:'Panel port',subPort:'Subscription port (empty = panel port)',subPath:'Subscription path',webBase:'Secret panel path',domain:'Server domain',certFile:'Certificate file (cert)',keyFile:'Key file (key)',
+ botOn:'Bot enabled',botToken:'Bot token',botAdmins:'Admin Telegram IDs (comma separated)',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
+ restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
+ wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
+ wExp:'Experimental: creating a WARP account ends with a client_id error on some servers and is not fixed yet. Leave it off if you do not need it.',
+ wMk:'Create WARP account',wMkQ:'Create a new WARP account on this server?',wMade:'WARP account created',wRoutes:'Inbounds routed through WARP',wSaveRoutes:'Save routes',wSaved:'Routes saved',
+ wSysRoutes:'System routes (one CIDR per line, e.g. 1.1.1.1/32)',wSysNote:'The server default route is not changed so SSH and the panel stay reachable; only the CIDRs in this list go through the tunnel.',wSysUp:'Connect tunnel and apply routes',wSysDown:'Disconnect tunnel',wNeedWg:'Install the wireguard-tools package first.',
+ wOnQ:'Route the selected inbounds through WARP? Xray restarts.',wOffQ:'Turn WARP off in Xray? Xray restarts.',wDone:'Done',wXrayOn:'Turn on WARP in Xray',wXrayOff:'Turn off WARP in Xray',wSysQ:'Change the system tunnel?',wRefresh:'Refresh'});
 const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
 const applyPrefs=()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='fa'?'rtl':'ltr';r.dataset.theme=theme};
 const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]};
@@ -154,12 +186,14 @@ const Bar=({c})=>html`<div class="bar sm"><i style=${'width:'+(c.totalBytes?Math
 function ClientModal({c,inbs,defInb,onClose,onSaved}){
   const isNew=!c.id;
   const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(c.totalBytes?+(c.totalBytes/GB).toFixed(2):0),
-        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):'');
+        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):''),
+        [ipl,setIpl]=useState(isNew?'':String(c.ipLimit||0)),[def,setDef]=useState('0');
+  useEffect(()=>{if(isNew)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
   const save=async()=>{
-    const totalBytes=Math.round((+gb||0)*GB);
+    const totalBytes=Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
     try{
-      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true});
-      else await api('clients/'+c.id,'PUT',{...c,totalBytes,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
+      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true,...(ipl!==''?{ipLimit}:{})});
+      else await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
       toast(t('saved'),'ok');onSaved();
     }catch{}
   };
@@ -168,7 +202,9 @@ function ClientModal({c,inbs,defInb,onClose,onSaved}){
       <select value=${inb} onChange=${e=>setInb(e.target.value)}>${inbs.map(i=>html`<option value=${i.id}>${i.remark} · ${i.port}</option>`)}</select>`}
     <label>${t('gb')}</label><input type="number" min="0" step="any" value=${gb} onInput=${e=>setGb(e.target.value)}/>
     ${isNew?html`<label>${t('days')}</label><input type="number" min="0" value=${days} onInput=${e=>setDays(e.target.value)}/>`
-           :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}<//>`;
+           :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}
+    <label>${t('devLimit')}</label><input type="number" min="0" max="100" step="1" value=${ipl} placeholder=${isNew?t('devDefault')+': '+def:''} onInput=${e=>setIpl(e.target.value)}/>
+    <div class="sub" style="margin-top:4px">${t('devLimitHint')}</div><//>`;
 }
 
 function InfoModal({x,onClose}){
@@ -312,6 +348,7 @@ function Inbounds(){
   const run=async f=>{try{await f();load()}catch{}};
   const delInb=async i=>{if(await confirmBox(t('delInbQ')))run(()=>api('inbounds/'+i.id,'DELETE'))};
   const delCl=async c=>{if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
+  const resetCl=async c=>{if(await confirmBox(t('resetQ')))run(()=>api('clients/'+c.id+'/reset','POST'))};
   const show=c=>run(async()=>{const x=await api('clients/'+c.id+'/links');setInfo({c,...x})});
   const savedInb=async(r,isNew)=>{setIe(null);await load();if(isNew&&r&&r.id){toast(t('created'),'ok');setEdit({inboundId:r.id})}else toast(t('saved'),'ok')};
   return html`<div class="grid" style="margin-bottom:12px">
@@ -328,8 +365,8 @@ function Inbounds(){
     <td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button><button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button></td></tr>
     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan="8" class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
       <td><${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/></td>
-      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}</td><td style="min-width:150px">${fmtB(used(c))} / ${lim(c.totalBytes)}<${Bar} c=${c}/></td>
-      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
+      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
+      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
   </tbody></table></div></div>
   ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div><button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button></div>`}
   ${ie&&html`<${InboundModal} i=${ie} onClose=${()=>setIe(null)} onSaved=${savedInb}/>`}
@@ -337,8 +374,163 @@ function Inbounds(){
   ${info&&html`<${InfoModal} x=${info} onClose=${()=>setInfo(null)}/>`}`;
 }
 
-const Soon=()=>html`<div class="card"><p>${t('soon')}</p><a class="btn" href="legacy.html">${t('legacy')}</a></div>`;
-const PAGES={dash:Dashboard,inb:Inbounds,adb:AdPage,plan:Soon,ord:Soon,warp:Soon,set:Soon};
+
+// ---------- Online users ----------
+const ago=ts=>{const s=Math.max(0,Math.floor(nowS()-ts));return s<5?t('now'):s<60?s+' '+t('agoS'):Math.floor(s/60)+' '+t('agoM')};
+const Spd=({u})=>html`<span class="ltr">↓ ${fmtB(u.downBps)}/s<br/>↑ ${fmtB(u.upBps)}/s</span>`;
+
+function OnlinePage(){
+  const [d,setD]=useState(null),[q,setQ]=useState(''),[bl,setBl]=useState(false),[edit,setEdit]=useState(null),[inbs,setInbs]=useState([]);
+  const load=()=>api('online','GET',null,true).then(setD).catch(()=>{});
+  useEffect(()=>{load();const i=setInterval(load,3000);return()=>clearInterval(i)},[]);
+  if(!d)return html`<div class="sub">…</div>`;
+  const ql=q.trim().toLowerCase();
+  const rows=d.users.filter(u=>(!ql||(u.email+' '+u.note+' '+u.ips.map(i=>i.ip).join(' ')).toLowerCase().includes(ql))&&(!bl||u.blocked.length>0));
+  const open=async u=>{try{const [cs,ib]=await Promise.all([api('clients'),api('inbounds')]);const c=cs.find(x=>x.id===u.id);if(c){setInbs(ib);setEdit(c)}}catch{}};
+  return html`<div class="grid s2" style="margin-bottom:12px">
+    <${Stat} k=${t('onlUsers')} v=${d.users.filter(u=>u.online).length}/>
+    <${Stat} k=${t('onlAddrs')} v=${d.totalIPs}/>
+    <${Stat} k=${t('onlBlocked')} v=${html`<span class=${d.blocked?'warn':''}>${d.blocked}</span>`}/>
+    <${Stat} k=${t('xray')} v=${html`<span class=${'tag '+(d.xrayRunning?'ok':'bad')}>${d.xrayRunning?t('running'):t('stopped')}</span>`}/></div>
+  <div class="card"><div class="row" style="margin-bottom:12px"><input style="max-width:240px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/>
+    <label class="row" style="margin:0;gap:6px"><input type="checkbox" style="width:auto" checked=${bl} onChange=${e=>setBl(e.target.checked)}/>${t('onlyBlocked')}</label></div>
+  ${rows.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('colUser')}</th><th>${t('colAddr')}</th><th>${t('colDev')}</th><th>${t('colSpeed')}</th><th>${t('colUsage')}</th><th></th></tr></thead><tbody>
+    ${rows.map(u=>html`<tr key=${u.id}>
+      <td style="min-width:96px"><b>${u.email}</b>${u.note&&html`<div class="sub">${u.note}</div>`}</td>
+      <td style="white-space:nowrap">${u.ips.length?u.ips.map(i=>html`<div key=${i.ip} class="row" style="gap:6px;flex-wrap:nowrap"><bdi class="ltr">${i.ip}</bdi>
+        ${(i.app||i.os)&&html`<span class="tag" title=${i.ua}>${[i.app,i.os].filter(Boolean).join(' · ')}</span>`}
+        ${i.blocked&&html`<span class="tag bad">${t('blockedTag')}</span>`}<span class="sub">${ago(i.lastSeen)}</span></div>`):html`<span class="sub">…</span>`}</td>
+      <td><span class=${'tag'+(u.ipLimit&&u.blocked.length?' warnt':'')}>${u.ipLimit?u.devices+' / '+u.ipLimit:u.ips.length+' / ∞'}</span></td>
+      <td><${Spd} u=${u}/></td>
+      <td style="min-width:140px"><span class="ltr">${fmtB(u.up+u.down)} / ${lim(u.totalBytes)}</span><${Bar} c=${u}/></td>
+      <td><button class="btn" onClick=${()=>open(u)}>${t('devLimit')}</button></td></tr>`)}</tbody></table></div>`
+    :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('onlNone')}</div><div class="sub" style="margin-top:6px">${t('onlNoneD')}</div></div>`}
+  </div>
+  <div class="card sub" style="margin-top:12px;line-height:1.9">${t('onlNote')}</div>
+  ${edit&&html`<${ClientModal} c=${edit} inbs=${inbs} defInb=${edit.inboundId} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
+}
+
+// ---------- Plans ----------
+const fmtDT=ts=>{const d=new Date(ts*1000),l=lang==='fa'?'fa-IR':'en-GB';return d.toLocaleDateString(l)+' '+d.toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'})};
+const money=n=>(+n||0).toLocaleString(lang==='fa'?'fa-IR':'en-US');
+function PlanModal({p,onClose,onSaved}){
+  const [n,setN]=useState(p.name||''),[g,setG]=useState(p.id?p.totalGb:30),[d,setD]=useState(p.id?p.days:30),[pr,setPr]=useState(p.price||0);
+  const save=async()=>{
+    if(!n.trim()){toast(t('nameReq'));return}
+    const b={name:n.trim(),totalGb:Math.max(0,+g||0),days:Math.max(0,+d||0),price:Math.max(0,+pr||0)};
+    try{if(p.id)await api('plans/'+p.id,'PUT',{...p,...b});else await api('plans','POST',{...b,active:true});toast(t('saved'),'ok');onSaved()}catch{}
+  };
+  return html`<${Modal} title=${p.id?t('planEdit'):t('planNew')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" onClick=${save}>${t('save')}</button>`}>
+    <label>${t('pName')}</label><input value=${n} onInput=${e=>setN(e.target.value)}/>
+    <label>${t('pGb')}</label><input type="number" min="0" step="any" value=${g} onInput=${e=>setG(e.target.value)}/>
+    <label>${t('pDays')}</label><input type="number" min="0" value=${d} onInput=${e=>setD(e.target.value)}/>
+    <label>${t('pPrice')}</label><input type="number" min="0" value=${pr} onInput=${e=>setPr(e.target.value)}/><//>`;
+}
+function PlansPage(){
+  const [L,setL]=useState(null),[edit,setEdit]=useState(null);
+  const load=()=>api('plans').then(x=>setL(x||[])).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!L)return html`<div class="sub">…</div>`;
+  const run=async f=>{try{await f();load()}catch{}};
+  const del=async p=>{if(await confirmBox(t('delPlanQ')))run(()=>api('plans/'+p.id,'DELETE'))};
+  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setEdit({})}>+ ${t('planNew')}</button></div>
+  ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('colName')}</th><th>${t('colGb')}</th><th>${t('colDays')}</th><th>${t('colPrice')}</th><th></th></tr></thead><tbody>
+    ${L.map(p=>html`<tr key=${p.id}><td><${Switch} on=${p.active} onClick=${()=>run(()=>api('plans/'+p.id,'PUT',{...p,active:!p.active}))}/></td>
+      <td>${p.name}</td><td>${p.totalGb||'∞'}</td><td>${p.days||'∞'}</td><td>${money(p.price)}</td>
+      <td><div class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit(p)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>del(p)}>${t('del')}</button></div></td></tr>`)}</tbody></table></div>`
+   :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('noPlans')}</div><div class="sub" style="margin-top:6px">${t('noPlansD')}</div></div>`}</div>
+  ${edit&&html`<${PlanModal} p=${edit} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
+}
+
+// ---------- Orders ----------
+function OrdersPage(){
+  const [L,setL]=useState(null);
+  const load=()=>api('orders','GET',null,true).then(x=>setL(x||[])).catch(()=>{});
+  useEffect(()=>{load();const i=setInterval(load,10000);return()=>clearInterval(i)},[]);
+  if(!L)return html`<div class="sub">…</div>`;
+  const act=async(o,a)=>{if(!await confirmBox(t(a==='approve'?'approveQ':'rejectQ')))return;try{await api('orders/'+o.id+'/'+a,'POST');toast(t('saved'),'ok');load()}catch{}};
+  return html`<div class="card">${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>${t('oUser')}</th><th>${t('oPlan')}</th><th>${t('oAmount')}</th><th>${t('oKind')}</th><th>${t('oStatus')}</th><th>${t('oTime')}</th><th></th></tr></thead><tbody>
+    ${L.map(o=>html`<tr key=${o.id}><td>${o.id}</td><td><bdi class="ltr">${o.tgUsername?'@'+o.tgUsername+' ':''}${o.tgUserId}</bdi></td><td>${o.planName}</td><td>${money(o.amount)}</td>
+      <td>${o.clientId&&o.status!=='delivered'?t('oRenew'):t('oNew')}</td>
+      <td><span class=${'tag'+(o.status==='delivered'?' ok':o.status==='review'?' warnt':o.status==='rejected'?' bad':'')}>${t('st_'+o.status)===('st_'+o.status)?o.status:t('st_'+o.status)}</span></td>
+      <td style="white-space:nowrap"><bdi>${fmtDT(o.createdAt)}</bdi></td>
+      <td>${(o.status==='review'||o.status==='pending')&&html`<div class="row" style="flex-wrap:nowrap"><button class="btn pri" onClick=${()=>act(o,'approve')}>${t('approve')}</button><button class="btn bad" onClick=${()=>act(o,'reject')}>${t('reject')}</button></div>`}</td></tr>`)}</tbody></table></div>`
+    :html`<div style="text-align:center;padding:26px;font-weight:600">${t('noOrders')}</div>`}</div>`;
+}
+
+// ---------- Settings ----------
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit'];
+function SettingsPage(){
+  const [s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{api('settings').then(x=>{setS(x);setOrig(x)}).catch(()=>{})},[]);
+  if(!s)return html`<div class="sub">…</div>`;
+  const set=(k,v)=>setS({...s,[k]:v});
+  const F=(k,label,o={})=>html`<div><label>${label}</label><input type=${o.type||'text'} class=${o.ltr?'ltr':''} value=${s[k]||''} autocomplete="off" onInput=${e=>set(k,e.target.value)}/>${o.hint&&html`<div class="sub" style="margin-top:3px">${o.hint}</div>`}</div>`;
+  const T=(k,label,rows)=>html`<div><label>${label}</label><textarea dir="auto" rows=${rows} value=${s[k]||''} onInput=${e=>set(k,e.target.value)}></textarea></div>`;
+  const save=async()=>{
+    const b={};SKEYS.forEach(k=>{if((s[k]||'')!==(orig[k]||''))b[k]=s[k]||''});
+    if(pw)b.password=pw;
+    if(!Object.keys(b).length){toast(t('noChange'),'ok');return}
+    setBusy(true);
+    try{
+      const r=await api('settings','POST',b);toast(t('saved'),'ok');setPw('');setOrig({...s});
+      if(r.restartRequired&&await confirmBox(t('restartNeed'))){
+        try{await api('panel/restart','POST',null,true)}catch{}
+        toast(t('restarting'),'ok');
+        const moved=['web_port','web_base','cert_file','key_file'].some(k=>k in b);
+        setTimeout(()=>{
+          if(moved){const p=s.web_port||location.port,base=(s.web_base||'').replace(/^\/+|\/+$/g,'');
+            location.href=(s.cert_file&&s.key_file?'https:':'http:')+'//'+location.hostname+(p?':'+p:'')+'/'+(base?base+'/':'')}
+          else location.reload()},3500);
+      }
+    }catch{}
+    setBusy(false);
+  };
+  return html`<div class="card"><div class="k" style="margin-bottom:6px">${t('sPanel')}</div><div class="fgrid">
+      ${F('username',t('username'))}<div><label>${t('newPass')}</label><input type="password" value=${pw} autocomplete="new-password" onInput=${e=>setPw(e.target.value)}/></div>
+      ${F('web_port',t('webPort'),{type:'number',ltr:1})}${F('sub_port',t('subPort'),{type:'number',ltr:1})}
+      ${F('web_base',t('webBase'),{ltr:1})}${F('sub_path',t('subPath'),{ltr:1})}
+      ${F('server_domain',t('domain'),{ltr:1})}<div></div>
+      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}</div>
+    <div class="sub" style="margin-top:8px">${t('restartHint')}</div></div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
+    <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div></div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
+    <div class="fgrid">${F('bot_token',t('botToken'),{ltr:1})}${F('bot_admin_ids',t('botAdmins'),{ltr:1})}${F('default_inbound_id',t('defInbound'),{type:'number',ltr:1})}</div>
+    ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
+  <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>
+    <a class="btn" href="api/backup" download>⬇ ${t('backupDl')}</a></div>`;
+}
+
+// ---------- WARP ----------
+function WarpPage(){
+  const [w,setW]=useState(null),[ids,setIds]=useState([]),[rt,setRt]=useState(''),[busy,setBusy]=useState(false);
+  const load=()=>api('warp').then(x=>{setW(x);setIds(Object.keys(x.routes||{}).filter(k=>x.routes[k]).map(Number));setRt((x.systemRoutes||'').split(',').filter(Boolean).join('\n'))}).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!w)return html`<div class="sub">…</div>`;
+  const run=async(q,f,ok)=>{if(q&&!await confirmBox(q))return;setBusy(true);try{await f();toast(ok||t('wDone'),'ok');await load()}catch{}setBusy(false)};
+  const St=({k,on,a,b})=>html`<span class="row" style="gap:6px"><span class="sub">${k}</span><span class=${'tag '+(on?'ok':'bad')}>${on?a:b}</span></span>`;
+  const flip=i=>setIds(ids.includes(i)?ids.filter(x=>x!==i):[...ids,i]);
+  const sys=en=>run(t('wSysQ'),()=>api('warp/system','POST',{enabled:en,routes:rt.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean)}));
+  return html`<div class="card warn" style="margin-bottom:12px">${t('wExp')}</div>
+  <div class="card"><div class="row" style="gap:18px;margin-bottom:12px"><${St} k=${t('wAcct')} on=${w.configured} a=${t('wReady')} b=${t('wNone')}/>
+    <${St} k=${t('wXray')} on=${w.xrayEnabled} a=${t('wOn')} b=${t('wOff')}/><${St} k=${t('wSys')} on=${w.systemUp} a=${t('wUp')} b=${t('wDown')}/>
+    <button class="btn ghost" onClick=${load}>${t('wRefresh')}</button></div>
+    ${!w.configured&&html`<button class="btn pri" disabled=${busy} onClick=${()=>run(t('wMkQ'),()=>api('warp/provision','POST',{}),t('wMade'))}>${t('wMk')}</button>`}</div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:8px">${t('wRoutes')}</div>
+    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}</label>`)}</div>
+    <div class="row"><button class="btn" disabled=${busy||!w.configured} onClick=${()=>run('',()=>api('warp/routes','POST',{ids}),t('wSaved'))}>${t('wSaveRoutes')}</button>
+      <button class=${'btn '+(w.xrayEnabled?'bad':'pri')} disabled=${busy||!w.configured} onClick=${()=>run(t(w.xrayEnabled?'wOffQ':'wOnQ'),()=>api('warp/xray','POST',{enabled:!w.xrayEnabled}))}>${t(w.xrayEnabled?'wXrayOff':'wXrayOn')}</button></div></div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('wSys')}</div><div class="sub" style="margin-bottom:8px">${t('wSysNote')}</div>
+    <label>${t('wSysRoutes')}</label><textarea class="ltr" rows="3" value=${rt} onInput=${e=>setRt(e.target.value)}></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${busy||!w.configured||!w.systemAvailable} onClick=${()=>sys(true)}>${t('wSysUp')}</button>
+      <button class="btn bad" disabled=${busy||!w.systemUp} onClick=${()=>sys(false)}>${t('wSysDown')}</button></div>
+    ${!w.systemAvailable&&html`<div class="sub warn" style="margin-top:8px">${t('wNeedWg')}</div>`}</div>`;
+}
+
+const PAGES={dash:Dashboard,inb:Inbounds,onl:OnlinePage,adb:AdPage,plan:PlansPage,ord:OrdersPage,warp:WarpPage,set:SettingsPage};
 const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=useState(g());useEffect(()=>{const f=()=>setH(g());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);return PAGES[h]?h:'dash'};
 
 function Shell({rerender}){

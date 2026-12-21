@@ -55,6 +55,7 @@ type Client struct {
 	TgUserID   int64  `json:"tgUserId"`
 	Note       string `json:"note"`
 	CreatedAt  int64  `json:"createdAt"`
+	IPLimit    int    `json:"ipLimit"` // max simultaneous source IPs ("devices"); 0 = unlimited
 }
 
 type Plan struct {
@@ -95,6 +96,9 @@ var schema = []string{
 		total_bytes INTEGER NOT NULL DEFAULT 0, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
 		expiry INTEGER NOT NULL DEFAULT 0, enable INTEGER NOT NULL DEFAULT 1, sub_id TEXT NOT NULL,
 		tg_user_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0)`,
+	`CREATE TABLE IF NOT EXISTS sub_agents(
+		sub_id TEXT NOT NULL, ip TEXT NOT NULL, ua TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY(sub_id, ip))`,
 	`CREATE INDEX IF NOT EXISTS idx_clients_sub ON clients(sub_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_clients_tg ON clients(tg_user_id)`,
 	`CREATE TABLE IF NOT EXISTS plans(
@@ -132,6 +136,10 @@ func Open(path string) (*Store, error) {
 	if err := ensureColumn(db, "inbounds", "fingerprint", "TEXT NOT NULL DEFAULT 'chrome'"); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate fingerprint: %w", err)
+	}
+	if err := ensureColumn(db, "clients", "ip_limit", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate ip_limit: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)
 	return &Store{DB: db, Path: path}, nil
@@ -335,12 +343,12 @@ func (s *Store) DeleteInbound(id int64) error {
 
 // ---------- clients ----------
 
-const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at"
+const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit"
 
 func scanClient(sc scanner) (Client, error) {
 	var c Client
 	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
-		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt)
+		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit)
 	return c, err
 }
 
@@ -371,9 +379,9 @@ func (s *Store) Client(id int64) (Client, error) {
 }
 
 func (s *Store) InsertClient(c *Client) error {
-	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
-		c.SubID, c.TgUserID, c.Note, c.CreatedAt)
+	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
+		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit)
 	if err != nil {
 		return err
 	}
@@ -382,8 +390,8 @@ func (s *Store) InsertClient(c *Client) error {
 }
 
 func (s *Store) SaveClient(c Client) error {
-	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=? WHERE id=?`,
-		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.ID)
+	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=? WHERE id=?`,
+		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.ID)
 	return err
 }
 
@@ -395,6 +403,44 @@ func (s *Store) DeleteClient(id int64) error {
 func (s *Store) AddUsage(email string, up, down int64) error {
 	_, err := s.DB.Exec("UPDATE clients SET up=up+?, down=down+? WHERE email=?", up, down, email)
 	return err
+}
+
+// ---------- subscription fetches (which app asked, from which IP) ----------
+
+// SubAgent is the last subscription download from one IP for one subscription id.
+type SubAgent struct {
+	IP   string `json:"ip"`
+	UA   string `json:"ua"`
+	Seen int64  `json:"seen"`
+}
+
+// NoteSubFetch remembers the User-Agent of a subscription download. It is the only place a
+// client app identifies itself: the proxy protocols carry no device or app name.
+func (s *Store) NoteSubFetch(subID, ip, ua string, now int64) {
+	if len(ua) > 160 {
+		ua = ua[:160]
+	}
+	_, _ = s.DB.Exec(`INSERT INTO sub_agents(sub_id,ip,ua,seen) VALUES(?,?,?,?)
+		ON CONFLICT(sub_id,ip) DO UPDATE SET ua=excluded.ua, seen=excluded.seen`, subID, ip, ua, now)
+	_, _ = s.DB.Exec("DELETE FROM sub_agents WHERE seen<?", now-60*86400)
+}
+
+// SubAgents returns the recorded downloads for a subscription id, newest first.
+func (s *Store) SubAgents(subID string) ([]SubAgent, error) {
+	rows, err := s.DB.Query("SELECT ip,ua,seen FROM sub_agents WHERE sub_id=? ORDER BY seen DESC", subID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []SubAgent{}
+	for rows.Next() {
+		var a SubAgent
+		if err := rows.Scan(&a.IP, &a.UA, &a.Seen); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // ---------- plans ----------

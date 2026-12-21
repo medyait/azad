@@ -25,6 +25,7 @@ import (
 
 	"azad/internal/auth"
 	"azad/internal/brand"
+	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/qr"
 	"azad/internal/service"
@@ -36,11 +37,6 @@ import (
 //go:embed index.html
 var indexHTML []byte
 
-// legacyHTML is the previous single-file panel, kept at /legacy.html until every page is ported.
-//
-//go:embed legacy.html
-var legacyHTML []byte
-
 //go:embed ui
 var uiFS embed.FS
 
@@ -51,6 +47,7 @@ type Server struct {
 	Svc     *service.Service
 	X       *xray.Manager
 	Live    *live.Tracker
+	Limits  *limit.Limiter // may be nil (tests)
 	Version string
 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
 	Exit func()
@@ -188,11 +185,6 @@ func (s *Server) panelMux() http.Handler {
 		w.Header().Set("Content-Security-Policy", uiCSP)
 		_, _ = w.Write(indexHTML)
 	})
-	mux.HandleFunc("GET /legacy.html", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
-		_, _ = w.Write(legacyHTML)
-	})
 	if sub, err := fs.Sub(uiFS, "ui"); err == nil {
 		ui := http.StripPrefix("/ui/", http.FileServer(http.FS(sub)))
 		mux.HandleFunc("GET /ui/", func(w http.ResponseWriter, r *http.Request) {
@@ -227,6 +219,7 @@ func (s *Server) panelMux() http.Handler {
 	g("GET /api/clients/{id}/links", s.clientLinks)
 	g("GET /api/clients/{id}/qr", s.clientQR)
 	g("GET /api/live", s.liveSnap)
+	g("GET /api/online", s.onlineList)
 	g("GET /api/plans", s.listPlans)
 	g("POST /api/plans", s.savePlan)
 	g("PUT /api/plans/{id}", s.savePlan)
@@ -552,10 +545,35 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
+// maxIPLimit is the largest per-client device limit the panel accepts (0 means unlimited).
+const maxIPLimit = 100
+
+// readClient decodes a client body and reports whether it carried an ipLimit at all, so a
+// missing field can mean "use the default" on create and "keep" on edit.
+func readClient(w http.ResponseWriter, r *http.Request) (c store.Client, hasLimit, ok bool) {
+	var has struct {
+		IPLimit *int `json:"ipLimit"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil || json.Unmarshal(raw, &c) != nil || json.Unmarshal(raw, &has) != nil {
+		fail(w, 400, errors.New("invalid JSON body"))
+		return c, false, false
+	}
+	if c.IPLimit < 0 || c.IPLimit > maxIPLimit {
+		fail(w, 400, fmt.Errorf("device limit must be a number from 0 to %d", maxIPLimit))
+		return c, false, false
+	}
+	return c, has.IPLimit != nil, true
+}
+
 func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
-	var c store.Client
-	if !readJSON(w, r, &c) {
+	c, hasLimit, ok := readClient(w, r)
+	if !ok {
 		return
+	}
+	if !hasLimit {
+		c.IPLimit = s.St.SettingInt("default_ip_limit", 0)
 	}
 	c.ID, c.Up, c.Down = 0, 0, 0
 	if c.TotalBytes < 0 || c.Expiry < 0 {
@@ -579,11 +597,15 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, errors.New("client not found"))
 		return
 	}
-	var in store.Client
-	if !readJSON(w, r, &in) {
+	in, hasLimit, ok := readClient(w, r)
+	if !ok {
 		return
 	}
+	before, beforeInbound := xray.Eligible(cur, time.Now().Unix()), cur.InboundID
 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
+	if hasLimit {
+		cur.IPLimit = in.IPLimit
+	}
 	if in.SubID != "" {
 		cur.SubID = in.SubID
 	}
@@ -594,9 +616,13 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if err := s.X.Restart(); err != nil {
-		fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
-		return
+	// The running core only depends on who may connect and on which inbound; editing a note or a
+	// device limit must not drop everybody's connections with a restart.
+	if before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID {
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+			return
+		}
 	}
 	writeJSON(w, 200, cur)
 }
@@ -731,6 +757,7 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 	}
 	host := s.hostFor(r)
 	now := time.Now().Unix()
+	s.St.NoteSubFetch(id, clientIP(r), r.UserAgent(), now)
 	var lines []string
 	var up, down, total, expire int64
 	for _, c := range cs {
@@ -828,7 +855,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 // ---------- settings ----------
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
-	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock"}
+	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -883,6 +910,14 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		case "adblock":
 			if v != "1" {
 				v = "0"
+			}
+		case "default_ip_limit":
+			if v == "" {
+				v = "0"
+			}
+			if n, err := strconv.Atoi(v); err != nil || n < 0 || n > maxIPLimit {
+				fail(w, 400, fmt.Errorf("device limit must be a number from 0 to %d", maxIPLimit))
+				return
 			}
 		case "web_base":
 			v = normBase(v)

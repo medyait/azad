@@ -354,7 +354,7 @@ func (e *env) statusRunning() bool {
 	return s.XrayRunning
 }
 
-// The panel lives under a random base path; the page, its assets and the legacy page must all work there,
+// The panel lives under a random base path; the page and its assets must work there,
 // and nothing may be served outside it.
 func TestPanelUIUnderBasePath(t *testing.T) {
 	e := newEnv(t)
@@ -370,8 +370,9 @@ func TestPanelUIUnderBasePath(t *testing.T) {
 			t.Fatalf("%s: %d", p, c)
 		}
 	}
-	if c, b, _ := e.do("GET", "/secret/legacy.html", nil); c != 200 || !bytes.Contains(b, []byte("doLogin")) {
-		t.Fatalf("legacy page: %d", c)
+	// the old single-file panel is gone for good
+	if c, _, _ := e.do("GET", "/secret/legacy.html", nil); c != 404 {
+		t.Fatalf("legacy page must not exist any more, got %d", c)
 	}
 	if c, _, _ := e.do("GET", "/ui/app.js", nil); c != 404 {
 		t.Fatalf("assets must not be reachable outside the base path, got %d", c)
