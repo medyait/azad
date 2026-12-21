@@ -65,7 +65,7 @@ Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کار�
  oUser:'کاربر',oPlan:'پلن',oAmount:'مبلغ',oKind:'نوع',oNew:'جدید',oRenew:'تمدید',oStatus:'وضعیت',oTime:'زمان',approve:'تأیید',reject:'رد',approveQ:'پرداخت تأیید بشه و سرویس تحویل داده بشه؟',rejectQ:'سفارش رد بشه؟',noOrders:'هنوز سفارشی نیست',
  st_pending:'منتظر رسید',st_review:'در انتظار تأیید',st_processing:'در حال پردازش',st_delivered:'تحویل شد',st_rejected:'رد شد',st_cancelled:'لغو',
  sPanel:'پنل',sBot:'ربات تلگرام و فروش',sLimits:'محدودیت‌ها',sBackup:'بکاپ',username:'نام کاربری',newPass:'رمز جدید (حداقل ۸ کاراکتر، خالی = بدون تغییر)',webPort:'پورت پنل',subPort:'پورت اشتراک (خالی = همون پورت پنل)',subPath:'مسیر اشتراک',webBase:'مسیر مخفی پنل',domain:'دامنه‌ی سرور',certFile:'فایل گواهی (cert)',keyFile:'فایل کلید (key)',
- botOn:'ربات روشن',botToken:'توکن ربات',botAdmins:'آیدی تلگرام ادمین‌ها (با کاما)',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
+ botOn:'ربات روشن',sNotify:'اعلان‌های تلگرام',nExpiry:'هشدار نزدیک شدن انقضا (۳ روز و ۱ روز مانده)',nQuota:'هشدار مصرف ۸۰٪ حجم',nBlocked:'اطلاع به کاربر وقتی دستگاه اضافه بلاک شد',nAdmin:'اعلان خطا به ادمین‌ها (خاموش شدن Xray، شکست بک‌آپ)',sApp:'مینی‌اپ تلگرام',appOn:'مینی‌اپ روشن',appUrl:'آدرس مینی‌اپ (به‌صورت خودکار روی دکمه‌ی منوی ربات گذاشته میشه)',appNeeds:'مینی‌اپ فقط با HTTPS کار می‌کنه. دامنه‌ی سرور و گواهی SSL رو تنظیم کن.',botToken:'توکن ربات',botAdmins:'آیدی تلگرام ادمین‌ها (با کاما)',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
  restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
  wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
  wExp:'آزمایشی: wgcf کلید client_id رو ذخیره نمی‌کنه، برای همین پنل اون رو از API کلادفلر می‌گیره. این مسیر هنوز روی سرور واقعی امتحان نشده. اگه لازم نداری روشنش نکن.',
@@ -81,7 +81,7 @@ Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to
  oUser:'User',oPlan:'Plan',oAmount:'Amount',oKind:'Type',oNew:'New',oRenew:'Renewal',oStatus:'Status',oTime:'Time',approve:'Approve',reject:'Reject',approveQ:'Confirm the payment and deliver the service?',rejectQ:'Reject this order?',noOrders:'No orders yet',
  st_pending:'Waiting for receipt',st_review:'Awaiting approval',st_processing:'Processing',st_delivered:'Delivered',st_rejected:'Rejected',st_cancelled:'Cancelled',
  sPanel:'Panel',sBot:'Telegram bot and sales',sLimits:'Limits',sBackup:'Backup',username:'Username',newPass:'New password (min 8 characters, empty = keep)',webPort:'Panel port',subPort:'Subscription port (empty = panel port)',subPath:'Subscription path',webBase:'Secret panel path',domain:'Server domain',certFile:'Certificate file (cert)',keyFile:'Key file (key)',
- botOn:'Bot enabled',botToken:'Bot token',botAdmins:'Admin Telegram IDs (comma separated)',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
+ botOn:'Bot enabled',sNotify:'Telegram notifications',nExpiry:'Warn before a service expires (3 days and 1 day left)',nQuota:'Warn at 80% of the traffic quota',nBlocked:'Tell a customer when an extra device is blocked',nAdmin:'Alert admins about problems (Xray down, backup failed)',sApp:'Telegram mini app',appOn:'Mini app enabled',appUrl:'Mini app address (set on the bot menu button automatically)',appNeeds:'The mini app only works over HTTPS. Set the server domain and an SSL certificate.',botToken:'Bot token',botAdmins:'Admin Telegram IDs (comma separated)',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
  restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
  wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
  wExp:'Experimental: wgcf does not store the client_id, so the panel fetches it from the Cloudflare API. This path has not been tried on a real server yet. Leave it off if you do not need it.',
@@ -117,6 +117,7 @@ function Login({onDone}){
   const [u,setU]=useState(''),[p,setP]=useState(''),[busy,setBusy]=useState(false);
   const go=async()=>{setBusy(true);try{await api('login','POST',{username:u,password:p});onDone()}catch{}setBusy(false)};
   return html`<div class="login"><div class="card"><div class="brand"><img src="logo.svg" alt=""/>Azad</div>
+    <div class="slogans"><div>اینترنت حق همگان است</div><div>ئینتەرنێت، مافی هەمووانە</div><div dir="ltr">Internet is everyone's right</div></div>
     <label>${t('user')}</label><input value=${u} onInput=${e=>setU(e.target.value)} autocomplete="username"/>
     <label>${t('pass')}</label><input type="password" value=${p} onInput=${e=>setP(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&go()} autocomplete="current-password"/>
     <div style="margin-top:16px"><button class="btn pri" style="width:100%" disabled=${busy} onClick=${go}>${t('login')}</button></div></div></div>`;
@@ -459,7 +460,7 @@ function OrdersPage(){
 }
 
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','tg_app_enabled'];
 function SettingsPage(){
   const [s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false);
   useEffect(()=>{api('settings').then(x=>{setS(x);setOrig(x)}).catch(()=>{})},[]);
@@ -500,6 +501,11 @@ function SettingsPage(){
     <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
     <div class="fgrid">${F('bot_token',t('botToken'),{ltr:1})}${F('bot_admin_ids',t('botAdmins'),{ltr:1})}${F('default_inbound_id',t('defInbound'),{type:'number',ltr:1})}</div>
     ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sNotify')}</div>
+    ${[['notify_expiry','nExpiry'],['notify_quota','nQuota'],['notify_blocked','nBlocked'],['notify_admin','nAdmin']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}</div>
+  <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sApp')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_enabled!=='0'} onClick=${()=>set('tg_app_enabled',s.tg_app_enabled==='0'?'1':'0')}/>${t('appOn')}</div>
+    ${s.appUrl?html`<label>${t('appUrl')}</label><div class="ltr sub" style="user-select:all">${s.appUrl}</div>`:html`<div class="sub warn">${t('appNeeds')}</div>`}</div>
   <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>
     <a class="btn" href="api/backup" download>⬇ ${t('backupDl')}</a></div>`;
 }

@@ -21,6 +21,7 @@ import (
 	"azad/internal/job"
 	"azad/internal/limit"
 	"azad/internal/live"
+	"azad/internal/notify"
 	"azad/internal/service"
 	"azad/internal/store"
 	"azad/internal/web"
@@ -81,6 +82,7 @@ func ensureDefaults(st *store.Store, announce bool) {
 	set("sub_port", "2083")
 	set("sub_path", "/sub")
 	set("web_base", "/"+auth.RandString(10))
+	set("tg_app_path", "/app-"+auth.RandString(10))
 	set("session_secret", auth.RandString(48))
 	if st.Setting("username") == "" || st.Setting("password_hash") == "" {
 		u, p := auth.RandString(8), auth.RandString(14)
@@ -124,6 +126,8 @@ func run(dir string) {
 	bt := bot.New(st, svc)
 	svc.Notify = bt.Send
 	svc.NotifyPhoto = bt.SendPhoto
+	svc.PromptPayment = bt.PromptPayment
+	nt := &notify.Notifier{St: st, Admins: svc.AdminIDs, Out: notify.Sender{Send: bt.Send, SendRenew: bt.SendRenew}}
 	tr := live.New(xm, 3*time.Second)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -134,8 +138,9 @@ func run(dir string) {
 	}
 	go bt.Run(ctx)
 	go tr.Run(ctx)
-	go job.Run(ctx, st, svc, xm, bt, tr, dir)
+	go job.Run(ctx, st, svc, xm, bt, tr, nt, dir)
 	lm := limit.New(xm)
+	lm.OnBlock = func(email string) { nt.Blocked(email, time.Now()) }
 	go lm.Run(ctx, st)
 
 	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Limits: lm, Version: version, Exit: stop}

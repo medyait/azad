@@ -49,6 +49,9 @@ type slot struct{ last, since int64 }
 
 type Limiter struct {
 	X Core
+	// OnBlock, when set, is called (in its own goroutine) once per client each time new blocks
+	// were installed for it. The caller decides how often a person may be told.
+	OnBlock func(email string)
 
 	imu  sync.Mutex // guards info only, so the panel never waits for a slow xray call
 	info map[string]Info
@@ -263,9 +266,14 @@ func (l *Limiter) Tick(now int64, limits map[string]int) {
 		if err := l.X.AddBans(add); err != nil {
 			log.Printf("limit: adding blocks: %v", err)
 		} else {
+			told := map[string]bool{}
 			for _, b := range add {
 				l.applied[b] = true
 				log.Printf("limit: %s is over its device limit, blocking %s", b.Email, b.Source)
+				if l.OnBlock != nil && !told[b.Email] {
+					told[b.Email] = true
+					go l.OnBlock(b.Email)
+				}
 			}
 		}
 	}

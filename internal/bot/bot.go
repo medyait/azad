@@ -32,6 +32,9 @@ type Bot struct {
 	svc *service.Service
 	hc  *http.Client
 	api string // Bot API base URL
+
+	menuApplied string    // mini app URL currently set as the chat menu button
+	menuTried   time.Time // last attempt, so a failing call is not repeated every poll
 }
 
 // New creates the bot. AZAD_TG_API overrides https://api.telegram.org (mirror/reverse proxy, or tests).
@@ -40,7 +43,11 @@ func New(st *store.Store, svc *service.Service) *Bot {
 	if api == "" {
 		api = "https://api.telegram.org"
 	}
-	return &Bot{st: st, svc: svc, hc: &http.Client{Timeout: 50 * time.Second}, api: api}
+	b := &Bot{st: st, svc: svc, hc: &http.Client{Timeout: 50 * time.Second}, api: api}
+	if svc.PromptPayment == nil { // an order from any front end reaches the buyer through this bot
+		svc.PromptPayment = b.PromptPayment
+	}
+	return b
 }
 
 type user struct {
@@ -117,6 +124,38 @@ type btn struct {
 
 func kb(rows ...[]btn) map[string]any { return map[string]any{"inline_keyboard": rows} }
 func one(text, data string) []btn     { return []btn{{text, data}} }
+
+// kbApp is kb with a first row that opens the mini app inside Telegram.
+func kbApp(appURL, label string, rows ...[]btn) map[string]any {
+	out := [][]any{{map[string]any{"text": label, "web_app": map[string]string{"url": appURL}}}}
+	for _, r := range rows {
+		row := make([]any, len(r))
+		for i, b := range r {
+			row[i] = b
+		}
+		out = append(out, row)
+	}
+	return map[string]any{"inline_keyboard": out}
+}
+
+// syncMenu makes the chat menu button open the mini app when it is available, and restores the
+// default button when it is not. It runs between polls, so a changed setting takes effect without a restart.
+func (b *Bot) syncMenu() {
+	want := b.svc.AppURL()
+	if want == b.menuApplied || time.Since(b.menuTried) < 5*time.Minute {
+		return
+	}
+	b.menuTried = time.Now()
+	mb := map[string]any{"type": "default"}
+	if want != "" {
+		mb = map[string]any{"type": "web_app", "text": "📱 مینی‌اپ", "web_app": map[string]string{"url": want}}
+	}
+	if err := b.call("setChatMenuButton", map[string]any{"menu_button": mb}, nil); err != nil {
+		log.Printf("bot menu button: %v", err)
+		return
+	}
+	b.menuApplied = want
+}
 
 // Send sends an HTML message. Safe to call from other packages (used as service.Notify).
 func (b *Bot) Send(chat int64, text string) { b.send(chat, text, nil) }
@@ -213,8 +252,10 @@ func (b *Bot) Run(ctx context.Context) {
 				continue
 			}
 			pollingToken = tok
+			b.menuApplied, b.menuTried = "", time.Time{}
 			log.Printf("telegram bot polling initialized")
 		}
+		b.syncMenu()
 		var ups []update
 		err := b.call("getUpdates", map[string]any{"offset": offset, "timeout": 25,
 			"allowed_updates": []string{"message", "callback_query"}}, &ups)
@@ -256,8 +297,12 @@ func (b *Bot) isAdmin(id int64) bool {
 // ---------- user side ----------
 
 func (b *Bot) menu(chat int64) {
-	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n\nیکی از گزینه‌ها را انتخاب کنید:",
-		kb(one("🛒 خرید سرویس", "buy"), one("📦 سرویس‌های من", "my"), one("🆘 پشتیبانی", "sup")))
+	rows := [][]btn{one("🛒 خرید سرویس", "buy"), one("📦 سرویس‌های من", "my"), one("🆘 پشتیبانی", "sup")}
+	markup := kb(rows...)
+	if u := b.svc.AppURL(); u != "" {
+		markup = kbApp(u, "📱 مینی‌اپ", rows...)
+	}
+	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n\nیکی از گزینه‌ها را انتخاب کنید:", markup)
 }
 
 func (b *Bot) onMessage(m *message) {
@@ -380,29 +425,35 @@ func commas(n int64) string {
 }
 
 func (b *Bot) createOrder(chat int64, from user, planID, clientID int64) {
-	p, err := b.st.Plan(planID)
-	if err != nil || !p.Active {
-		b.send(chat, "این پلن دیگر موجود نیست.", nil)
-		return
+	if _, _, err := b.svc.CreateOrder(from.ID, from.Username, planID, clientID); err != nil {
+		if errors.Is(err, service.ErrPlanGone) {
+			b.send(chat, "این پلن دیگر موجود نیست.", nil)
+		} else {
+			log.Printf("create order: %v", err)
+			b.send(chat, "خطایی رخ داد، دوباره تلاش کنید.", nil)
+		}
 	}
-	_ = b.st.CancelPending(from.ID)
-	o := store.Order{TgUserID: from.ID, TgUsername: from.Username, PlanID: p.ID, PlanName: p.Name, Amount: p.Price, Status: "pending", ClientID: clientID}
-	if err := b.st.InsertOrder(&o); err != nil {
-		log.Printf("insert order: %v", err)
-		b.send(chat, "خطایی رخ داد، دوباره تلاش کنید.", nil)
-		return
-	}
+}
+
+// PromptPayment sends the payment instructions for a new order. The service layer calls it, so an
+// order made in the mini app reaches the buyer exactly like one made in the chat.
+func (b *Bot) PromptPayment(o store.Order, p store.Plan) {
 	pay := strings.TrimSpace(b.st.Setting("bot_card_info"))
 	if pay == "" {
 		pay = "اطلاعات پرداخت هنوز تنظیم نشده است؛ با پشتیبانی تماس بگیرید."
 	}
 	kind := "خرید"
-	if clientID != 0 {
+	if o.ClientID != 0 {
 		kind = "تمدید"
 	}
-	b.send(chat, fmt.Sprintf("🧾 سفارش #%d (%s)\nپلن: %s\nمبلغ: <b>%s تومان</b>\n\n%s\n\nپس از پرداخت، <b>عکس رسید</b> را همین‌جا ارسال کنید.",
+	b.send(o.TgUserID, fmt.Sprintf("🧾 سفارش #%d (%s)\nپلن: %s\nمبلغ: <b>%s تومان</b>\n\n%s\n\nپس از پرداخت، <b>عکس رسید</b> را همین‌جا ارسال کنید.",
 		o.ID, kind, html.EscapeString(p.Name), commas(p.Price), html.EscapeString(pay)),
 		kb(one("❌ لغو سفارش", "cancel:"+strconv.FormatInt(o.ID, 10))))
+}
+
+// SendRenew sends a message with a "renew" button for one of the user's services.
+func (b *Bot) SendRenew(chat int64, text string, clientID int64) {
+	b.send(chat, text, kb(one("🔄 تمدید سرویس", "renew:"+strconv.FormatInt(clientID, 10))))
 }
 
 func (b *Bot) onReceipt(m *message) {

@@ -67,3 +67,5 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 
 .tag{white-space:nowrap}a.btn{color:inherit}
 @media(max-width:600px){.grid.s2{grid-template-columns:1fr 1fr}.grid.s2 .v{font-size:20px}}
+
+.slogans{display:grid;gap:2px;margin:-4px 0 14px;text-align:center;font-size:12px;color:var(--mut,#8a93a6)}

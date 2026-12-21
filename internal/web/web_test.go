@@ -54,7 +54,8 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { st.Close() })
 	for k, v := range map[string]string{"username": "admin", "password_hash": auth.HashPassword("correct-horse-1"),
-		"session_secret": auth.RandString(48), "web_port": "2053", "web_base": "/secret", "server_domain": "panel.test"} {
+		"session_secret": auth.RandString(48), "web_port": "2053", "web_base": "/secret", "server_domain": "panel.test",
+		"bot_token": "123456:test-token", "bot_admin_ids": "900", "tg_app_path": "/app-test"} {
 		_ = st.SetSetting(k, v)
 	}
 	xm := xray.New(st, bin, dir)
@@ -126,9 +127,16 @@ func TestAuthAndCSRF(t *testing.T) {
 		t.Errorf("logo.svg: %d %s", c, h.Get("Content-Type"))
 	}
 	c, b, _ := e.do("GET", "/secret/", nil)
-	for _, want := range []string{"Azad", brand.SloganFA, brand.SloganCKB, "Internet is everyone", `href="logo.svg"`} {
+	for _, want := range []string{"Azad", `href="logo.svg"`} {
 		if c != 200 || !strings.Contains(string(b), want) {
 			t.Errorf("panel page missing %q", want)
+		}
+	}
+	// the slogans live in the login screen of the UI script
+	c, b, _ = e.do("GET", "/secret/ui/app.js", nil)
+	for _, want := range []string{brand.SloganFA, brand.SloganCKB, "Internet is everyone"} {
+		if c != 200 || !strings.Contains(string(b), want) {
+			t.Errorf("login screen missing slogan %q", want)
 		}
 	}
 	e.login()

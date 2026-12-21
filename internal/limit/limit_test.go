@@ -182,3 +182,28 @@ func TestStaleBlockExpires(t *testing.T) {
 		t.Fatalf("a block nobody triggers must expire: %v", f.rules)
 	}
 }
+
+func TestOnBlockIsCalledOncePerNewBlock(t *testing.T) {
+	f := newFake()
+	l := New(f)
+	got := make(chan string, 8)
+	l.OnBlock = func(email string) { got <- email }
+	f.set("a@x", "1.1.1.1", "2.2.2.2")
+	l.Tick(100, two)
+	select {
+	case e := <-got:
+		t.Fatalf("no block yet, but OnBlock(%q) was called", e)
+	default:
+	}
+	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4") // two extra devices appear in one round
+	l.Tick(110, two)
+	if e := <-got; e != "a@x" {
+		t.Fatalf("OnBlock(%q)", e)
+	}
+	l.Tick(120, two) // same situation: already blocked, nobody is told again
+	select {
+	case e := <-got:
+		t.Fatalf("second call for the same blocks: %q", e)
+	default:
+	}
+}

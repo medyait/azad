@@ -98,3 +98,65 @@ func TestSubAgents(t *testing.T) {
 		t.Fatalf("want the newest fetch per IP, newest first: %+v %v", as, err)
 	}
 }
+
+func TestNotices(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "n.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if st.NoticeSent(1, "exp3", "100") || st.NoticeAt(1, "exp3") != 0 {
+		t.Fatal("nothing sent yet")
+	}
+	st.MarkNotice(1, "exp3", "100", 5000)
+	if !st.NoticeSent(1, "exp3", "100") || st.NoticeAt(1, "exp3") != 5000 {
+		t.Fatal("marked notice must be remembered")
+	}
+	if st.NoticeSent(1, "exp3", "200") {
+		t.Fatal("a different expiry date is a new situation")
+	}
+	st.MarkNotice(1, "exp3", "200", 6000) // upsert, not a second row
+	if !st.NoticeSent(1, "exp3", "200") || st.NoticeSent(1, "exp3", "100") {
+		t.Fatal("upsert must replace the stamp")
+	}
+	st.MarkNotice(1, "q80", "", 1)
+	st.MarkNotice(2, "q80", "", 1)
+	st.ClearNotices(1)
+	if st.NoticeAt(1, "exp3") != 0 || st.NoticeAt(1, "q80") != 0 || st.NoticeAt(2, "q80") != 1 {
+		t.Fatal("ClearNotices must forget one client only")
+	}
+	// deleting a client forgets its notices too
+	ib := &Inbound{Port: 24443, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}
+	if err := st.SaveInbound(ib); err != nil {
+		t.Fatal(err)
+	}
+	cl := &Client{InboundID: ib.ID, Email: "z", UUID: "u", SubID: "s", Enable: true}
+	if err := st.InsertClient(cl); err != nil {
+		t.Fatal(err)
+	}
+	st.MarkNotice(cl.ID, "exp1", "5", 9)
+	if err := st.DeleteClient(cl.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st.NoticeAt(cl.ID, "exp1") != 0 {
+		t.Fatal("notices of a deleted client must go too")
+	}
+}
+
+func TestOrdersFor(t *testing.T) {
+	st, err := Open(filepath.Join(t.TempDir(), "o.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	for i, tg := range []int64{1, 2, 1} {
+		o := Order{TgUserID: tg, PlanID: 1, PlanName: "p", Amount: int64(i), Status: "pending"}
+		if err := st.InsertOrder(&o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := st.OrdersFor(1, 10)
+	if err != nil || len(got) != 2 || got[0].Amount != 2 || got[1].Amount != 0 {
+		t.Fatalf("want user 1's two orders, newest first: %+v %v", got, err)
+	}
+}

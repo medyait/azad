@@ -266,6 +266,10 @@ func (s *Server) SubscriptionHandler() http.Handler {
 	p := s.subPath()
 	root.HandleFunc("GET "+p+"/{id}", s.sub)
 	root.HandleFunc("GET "+p+"/{id}/qr.png", s.subQR)
+	if h := s.tgHandler(); h != nil {
+		base := s.tgBase()
+		root.Handle(base+"/", http.StripPrefix(base, h))
+	}
 	return secure(root)
 }
 
@@ -274,6 +278,9 @@ func (s *Server) Handler() http.Handler {
 	root := http.NewServeMux()
 	root.Handle("/", s.panelHandler())
 	root.Handle(s.subPath()+"/", s.SubscriptionHandler())
+	if b := s.tgBase(); b != "" { // the mini app lives on the public listener
+		root.Handle(b+"/", s.SubscriptionHandler())
+	}
 	return root
 }
 
@@ -647,6 +654,7 @@ func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	s.St.ClearNotices(c.ID) // the quota warning applies again after a reset
 	if err := s.X.Restart(); err != nil {
 		log.Printf("restart after reset: %v", err)
 	}
@@ -856,7 +864,8 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 // ---------- settings ----------
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
-	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit"}
+	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -870,6 +879,13 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	for _, k := range editable {
 		out[k] = all[k]
 	}
+	// switches that are on unless set to "0" must read as on when never saved
+	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled"} {
+		if out[k] == "" {
+			out[k] = "1"
+		}
+	}
+	out["appUrl"] = s.Svc.AppURL() // read-only, shown so it can be checked
 	writeJSON(w, 200, out)
 }
 
@@ -908,7 +924,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				fail(w, 400, errors.New("invalid subscription path; use letters, numbers, slash, dash or underscore"))
 				return
 			}
-		case "adblock":
+		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled":
 			if v != "1" {
 				v = "0"
 			}

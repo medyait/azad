@@ -6,6 +6,7 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ### Changed
 - The panel root now serves the new UI (Preact + htm vendored in the binary: no CDN, no build step). It has a sidebar, dark/light theme, Persian (RTL) and English, toast and confirm dialogs instead of `alert`/`prompt`, and a dashboard with CPU, RAM, storage, load, network speed and online users. All URLs are relative, so it works under the random base path.
+- The login screen shows the three slogans again (they were only in the removed old page); `TestAuthAndCSRF` checks them in the UI script.
 - The old single-file panel (`legacy.html`) and its code are removed. Every page now lives in the new UI: dashboard, inbounds with clients, online users, ad blocker, plans, orders, WARP and settings (including backup download).
 
 ### Added
@@ -19,6 +20,13 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 - Ad blocker: a switch on the dashboard (`adblock` setting) routes `geosite:category-ads-all` domains to the blackhole outbound, so ads and trackers never use a client's traffic quota. Xray restarts when it changes.
 - Inbounds page in the new UI: summary cards, inbound table with expandable client rows, enable switches, traffic and expiry, add and edit client, delete, and a QR/link dialog.
 
+- Telegram notifications to customers (only clients that carry a Telegram id, i.e. bought through the bot): expiry warning 3 days and 1 day before (with a renew button), quota warning at 80% (at 100% the existing message is used), and a note when an extra device was blocked (at most once an hour per client). Each notice is remembered in the new `notices` table, tied to the situation (for expiry, the expiry date), so it is sent once; renewing, resetting usage or deleting the client clears it. Switches in Settings: `notify_expiry`, `notify_quota`, `notify_blocked` (on by default).
+- Telegram alerts to the bot admins: Xray down, Xray failed to restart, backup failed; at most one per kind per hour (`notify_admin`).
+- Telegram Mini App on the public (subscription) listener under a random path (`tg_app_path`, created on first start; the full URL is shown in Settings). Needs the bot token, a server domain and a certificate. Customers: their services with usage and expiry, copy link, QR, renew, buy a plan, order history. Bot admins: overview, approve/reject orders, clients (search, enable/disable, +30 days, reset usage, device limit, new service) and online users. Every request carries Telegram's `initData`, which the server verifies each time (HMAC-SHA256 with the bot token; customers 24 hours, admins 2 hours); admins must be in `bot_admin_ids`. No cookies, no CDN. The admin API of the mini app reuses the panel handlers; settings, WARP, backup, restart and inbound editing are not exposed. Switch: `tg_app_enabled`.
+- The bot sets the chat menu button and a menu button to open the Mini App (`setChatMenuButton`, retried every 5 minutes if it fails).
+- Plan purchase moved into the service layer (`Service.CreateOrder`), so the bot and the Mini App use the same checks (plan active, renewed client belongs to the buyer, one pending order per user). The payment instructions are still sent to the buyer in the bot chat, and the receipt photo is still sent there.
+- Settings page: "Telegram notifications" and "Telegram mini app" cards.
+
 ### Fixed
 - WARP dead end: when a `wgcf-profile.conf` was on disk without a `client_id` (wgcf never stores one), the page said "not created" and the create button answered "WARP profile already exists; remove it from the server". The panel now fetches the `client_id` from the Cloudflare API (`GET /v0a1922/reg/{device_id}`), appends it to `wgcf-account.toml`, and repairs such a profile in place; a new account gets it right after `wgcf generate`. The WARP page shows why a profile is unusable, offers "Repair account", and has a "Delete account" button (`DELETE /api/warp`) that switches WARP off, restarts Xray if needed and removes the wgcf files. Not yet tried against the real Cloudflare API.
 - Editing a client's note, device limit or other fields no longer restarts Xray (and drops everyone's connections); a restart only happens when the client's eligibility or inbound changes.
@@ -26,6 +34,7 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 - Dashboard charts are drawn as smooth curves with an area fill instead of jagged polylines.
 
 ### Tests
+- Phase 6: `internal/notify` (8 tests: once-only notices, 3-day then 1-day, renewal re-arms, 80% quota, blocked-device rate limit, admin alert rate limit, switches), `internal/tgapp` (initData signature, age limits, tampering), `TestOnBlockIsCalledOncePerNewBlock`, store tests for `notices` and `OrdersFor`, and `TestMiniApp` (page and framing headers, user/admin separation, no leak of other customers' links or QR, order creation, admin approve/reject).
 - `TestFetchClientID` and `TestFetchClientIDErrors` (local fake API) and `TestWarpRepairAndReset` (the exact reported state: profile on disk, no `client_id`).
 - `internal/limit` tests the limiter without a core (third device blocked, slot freed, IPv6 /64 folding, restarted core, limit removed or lowered, stale blocks). `TestLiveBan` runs real Xray and checks that a source-IP ban blocks only that user from that IP, can be removed, and leaves the control port working.
 - Store tests for the `ip_limit` migration of an old database and the subscription User-Agent log; tests for the User-Agent parser.

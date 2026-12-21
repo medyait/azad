@@ -16,12 +16,13 @@ import (
 	"azad/internal/adblock"
 	"azad/internal/bot"
 	"azad/internal/live"
+	"azad/internal/notify"
 	"azad/internal/service"
 	"azad/internal/store"
 	"azad/internal/xray"
 )
 
-func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Manager, b *bot.Bot, tr *live.Tracker, dir string) {
+func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Manager, b *bot.Bot, tr *live.Tracker, nt *notify.Notifier, dir string) {
 	tick := time.NewTicker(15 * time.Second)
 	bak := time.NewTicker(24 * time.Hour)
 	adb := time.NewTicker(30 * time.Minute)
@@ -37,10 +38,13 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 		case <-tick.C:
 			tr.Flush(st) // traffic is sampled every few seconds by the tracker and written here in batches
 			enforce(st, svc)
+			nt.Scan(time.Now())
 			if !xm.Running() {
+				nt.Admin("xray-down", "Xray کار نمی‌کرد و دوباره راه‌اندازی می‌شود.", time.Now())
 				if err := xm.Restart(); err != nil {
 					if !warned {
 						log.Printf("watchdog: xray is not running and could not be started: %v", err)
+						nt.Admin("xray-failed", "Xray بالا نیامد: "+err.Error(), time.Now())
 						warned = true
 					}
 				} else {
@@ -48,7 +52,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 				}
 			}
 		case <-bak.C:
-			backup(st, b, svc, dir)
+			backup(st, b, svc, nt, dir)
 		case <-adb.C:
 			if adblock.AutoDue(st, time.Now()) {
 				go autoUpdateAdblock(st, xm) // downloads and restarts Xray; must not hold up the 15-second loop
@@ -92,11 +96,12 @@ func enforce(st *store.Store, svc *service.Service) {
 	}
 }
 
-func backup(st *store.Store, b *bot.Bot, svc *service.Service, dir string) {
+func backup(st *store.Store, b *bot.Bot, svc *service.Service, nt *notify.Notifier, dir string) {
 	bd := filepath.Join(dir, "backups")
 	path := filepath.Join(bd, fmt.Sprintf("azad-%s.db.gz", time.Now().Format("20060102-150405")))
 	if err := st.BackupFile(path); err != nil {
 		log.Printf("auto backup: %v", err)
+		nt.Admin("backup-failed", "بک‌آپ خودکار ناموفق بود: "+err.Error(), time.Now())
 		return
 	}
 	// keep the newest 7

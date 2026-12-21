@@ -28,6 +28,37 @@ type Service struct {
 	Notify func(chatID int64, text string)
 	// NotifyPhoto sends a PNG image (used for the QR code of a new subscription; may be nil).
 	NotifyPhoto func(chatID int64, png []byte, caption string)
+	// PromptPayment tells the buyer how to pay for a new order (set by main; may be nil).
+	PromptPayment func(o store.Order, p store.Plan)
+}
+
+// ErrPlanGone means the plan is missing or no longer for sale.
+var ErrPlanGone = errors.New("this plan is no longer available")
+
+// CreateOrder opens an order for a Telegram user. renewClientID is 0 for a new service, or the id of
+// one of the user's own services to renew. Older unpaid orders of the user are cancelled, and the
+// buyer gets the payment instructions in the bot chat. The bot menu and the mini app both call this.
+func (s *Service) CreateOrder(tgID int64, username string, planID, renewClientID int64) (store.Order, store.Plan, error) {
+	var zero store.Order
+	p, err := s.St.Plan(planID)
+	if err != nil || !p.Active {
+		return zero, store.Plan{}, ErrPlanGone
+	}
+	if renewClientID != 0 {
+		c, err := s.St.Client(renewClientID)
+		if err != nil || c.TgUserID != tgID {
+			return zero, p, errors.New("service not found") // users may only renew their own services
+		}
+	}
+	_ = s.St.CancelPending(tgID)
+	o := store.Order{TgUserID: tgID, TgUsername: username, PlanID: p.ID, PlanName: p.Name, Amount: p.Price, Status: "pending", ClientID: renewClientID}
+	if err := s.St.InsertOrder(&o); err != nil {
+		return zero, p, err
+	}
+	if s.PromptPayment != nil {
+		s.PromptPayment(o, p)
+	}
+	return o, p, nil
 }
 
 func fileExists(p string) bool {
@@ -66,6 +97,23 @@ func (s *Service) SubURL(subID string) string {
 		path = "sub"
 	}
 	return fmt.Sprintf("%s://%s:%s/%s/%s", scheme, host, port, path, subID)
+}
+
+// AppURL is the address of the Telegram mini app, or "" when it cannot work: Telegram only opens
+// HTTPS pages, so it needs a server domain and a certificate.
+func (s *Service) AppURL() string {
+	if s.St.Setting("tg_app_enabled") == "0" || !s.TLSEnabled() {
+		return ""
+	}
+	host, path := s.St.Setting("server_domain"), strings.Trim(s.St.Setting("tg_app_path"), "/")
+	if host == "" || path == "" {
+		return ""
+	}
+	port := s.St.Setting("sub_port")
+	if port == "" {
+		port = s.St.Setting("web_port")
+	}
+	return fmt.Sprintf("https://%s:%s/%s/", host, port, path)
 }
 
 // SubQR renders the subscription URL as a PNG QR code. It needs an absolute URL (server_domain set).
@@ -218,6 +266,7 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 		}
 		wasEnabled := c.Enable
 		c.Enable = true
+		s.St.ClearNotices(c.ID) // a renewed service gets its expiry and quota warnings again
 		if err := s.St.SaveClient(c); err != nil {
 			return revert(err)
 		}

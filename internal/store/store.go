@@ -99,6 +99,9 @@ var schema = []string{
 	`CREATE TABLE IF NOT EXISTS sub_agents(
 		sub_id TEXT NOT NULL, ip TEXT NOT NULL, ua TEXT NOT NULL DEFAULT '', seen INTEGER NOT NULL DEFAULT 0,
 		PRIMARY KEY(sub_id, ip))`,
+	`CREATE TABLE IF NOT EXISTS notices(
+		client_id INTEGER NOT NULL, kind TEXT NOT NULL, stamp TEXT NOT NULL DEFAULT '', sent INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY(client_id, kind))`,
 	`CREATE INDEX IF NOT EXISTS idx_clients_sub ON clients(sub_id)`,
 	`CREATE INDEX IF NOT EXISTS idx_clients_tg ON clients(tg_user_id)`,
 	`CREATE TABLE IF NOT EXISTS plans(
@@ -397,12 +400,43 @@ func (s *Store) SaveClient(c Client) error {
 
 func (s *Store) DeleteClient(id int64) error {
 	_, err := s.DB.Exec("DELETE FROM clients WHERE id=?", id)
+	if err == nil {
+		s.ClearNotices(id)
+	}
 	return err
 }
 
 func (s *Store) AddUsage(email string, up, down int64) error {
 	_, err := s.DB.Exec("UPDATE clients SET up=up+?, down=down+? WHERE email=?", up, down, email)
 	return err
+}
+
+// ---------- notices (what the bot has already told a user) ----------
+
+// NoticeSent reports whether a notice of this kind was already sent for the same stamp.
+// The stamp ties it to one situation (for example the expiry date it warned about), so a renewal
+// that moves the expiry makes the next warning fire again.
+func (s *Store) NoticeSent(clientID int64, kind, stamp string) bool {
+	var got string
+	err := s.DB.QueryRow("SELECT stamp FROM notices WHERE client_id=? AND kind=?", clientID, kind).Scan(&got)
+	return err == nil && got == stamp
+}
+
+// NoticeAt returns when a notice of this kind was last sent (0 = never).
+func (s *Store) NoticeAt(clientID int64, kind string) int64 {
+	var at int64
+	_ = s.DB.QueryRow("SELECT sent FROM notices WHERE client_id=? AND kind=?", clientID, kind).Scan(&at)
+	return at
+}
+
+func (s *Store) MarkNotice(clientID int64, kind, stamp string, now int64) {
+	_, _ = s.DB.Exec(`INSERT INTO notices(client_id,kind,stamp,sent) VALUES(?,?,?,?)
+		ON CONFLICT(client_id,kind) DO UPDATE SET stamp=excluded.stamp, sent=excluded.sent`, clientID, kind, stamp, now)
+}
+
+// ClearNotices forgets everything sent for a client. Call it when usage is reset or the service is renewed.
+func (s *Store) ClearNotices(clientID int64) {
+	_, _ = s.DB.Exec("DELETE FROM notices WHERE client_id=?", clientID)
 }
 
 // ---------- subscription fetches (which app asked, from which IP) ----------
@@ -518,6 +552,24 @@ func (s *Store) Order(id int64) (Order, error) {
 
 func (s *Store) Orders(limit int) ([]Order, error) {
 	rows, err := s.DB.Query("SELECT "+orderCols+" FROM orders ORDER BY id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Order{}
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// OrdersFor returns one user's newest orders.
+func (s *Store) OrdersFor(tg int64, limit int) ([]Order, error) {
+	rows, err := s.DB.Query("SELECT "+orderCols+" FROM orders WHERE tg_user_id=? ORDER BY id DESC LIMIT ?", tg, limit)
 	if err != nil {
 		return nil, err
 	}
