@@ -68,8 +68,8 @@ Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کار�
  botOn:'ربات روشن',botToken:'توکن ربات',botAdmins:'آیدی تلگرام ادمین‌ها (با کاما)',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
  restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
  wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
- wExp:'آزمایشی: ساخت حساب WARP روی بعضی سرورها با خطای client_id تموم میشه و هنوز درست نشده. اگه لازم نداری روشنش نکن.',
- wMk:'ساخت حساب WARP',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
+ wExp:'آزمایشی: wgcf کلید client_id رو ذخیره نمی‌کنه، برای همین پنل اون رو از API کلادفلر می‌گیره. این مسیر هنوز روی سرور واقعی امتحان نشده. اگه لازم نداری روشنش نکن.',
+ wMk:'ساخت حساب WARP',wFix:'تعمیر حساب',wFixQ:'کلید client_id از کلادفلر گرفته بشه و حساب فعلی تعمیر بشه؟',wFixed:'حساب WARP تعمیر شد',wBroken:'یک پروفایل WARP روی سرور هست ولی ناقصه و قابل استفاده نیست.',wDel:'حذف حساب',wDelQ:'حساب WARP از سرور پاک بشه؟ اگه WARP روشن باشه خاموش میشه و Xray ری‌استارت میشه.',wDeleted:'حساب WARP حذف شد',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
  wSysRoutes:'مسیرهای سیستمی (هر خط یک CIDR، مثل 1.1.1.1/32)',wSysNote:'مسیر پیش‌فرض سرور عوض نمیشه تا SSH و پنل قطع نشن؛ فقط CIDRهای همین لیست از تونل رد میشن.',wSysUp:'اتصال تونل و اعمال مسیرها',wSysDown:'قطع تونل',wNeedWg:'اول بسته‌ی wireguard-tools رو نصب کن.',
  wOnQ:'ترافیک اینباندهای انتخاب‌شده از WARP رد بشه؟ Xray ری‌استارت میشه.',wOffQ:'WARP در Xray خاموش بشه؟ Xray ری‌استارت میشه.',wDone:'انجام شد',wXrayOn:'روشن کردن WARP در Xray',wXrayOff:'خاموش کردن WARP در Xray',wSysQ:'تونل سیستمی تغییر کنه؟',wRefresh:'تازه‌سازی'});
 Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to zero?',onl:'Online',onlUsers:'Users online',onlAddrs:'Connected IPs',onlBlocked:'Blocked IPs',onlNone:'Nobody is online',onlNoneD:'Each user shows up here as soon as they connect. The page refreshes every 3 seconds.',
@@ -84,8 +84,8 @@ Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to
  botOn:'Bot enabled',botToken:'Bot token',botAdmins:'Admin Telegram IDs (comma separated)',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
  restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
  wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
- wExp:'Experimental: creating a WARP account ends with a client_id error on some servers and is not fixed yet. Leave it off if you do not need it.',
- wMk:'Create WARP account',wMkQ:'Create a new WARP account on this server?',wMade:'WARP account created',wRoutes:'Inbounds routed through WARP',wSaveRoutes:'Save routes',wSaved:'Routes saved',
+ wExp:'Experimental: wgcf does not store the client_id, so the panel fetches it from the Cloudflare API. This path has not been tried on a real server yet. Leave it off if you do not need it.',
+ wMk:'Create WARP account',wFix:'Repair account',wFixQ:'Fetch the client_id from Cloudflare and repair the current account?',wFixed:'WARP account repaired',wBroken:'A WARP profile exists on the server but it is incomplete and cannot be used.',wDel:'Delete account',wDelQ:'Delete the WARP account from the server? If WARP is on it will be switched off and Xray restarts.',wDeleted:'WARP account deleted',wMkQ:'Create a new WARP account on this server?',wMade:'WARP account created',wRoutes:'Inbounds routed through WARP',wSaveRoutes:'Save routes',wSaved:'Routes saved',
  wSysRoutes:'System routes (one CIDR per line, e.g. 1.1.1.1/32)',wSysNote:'The server default route is not changed so SSH and the panel stay reachable; only the CIDRs in this list go through the tunnel.',wSysUp:'Connect tunnel and apply routes',wSysDown:'Disconnect tunnel',wNeedWg:'Install the wireguard-tools package first.',
  wOnQ:'Route the selected inbounds through WARP? Xray restarts.',wOffQ:'Turn WARP off in Xray? Xray restarts.',wDone:'Done',wXrayOn:'Turn on WARP in Xray',wXrayOff:'Turn off WARP in Xray',wSysQ:'Change the system tunnel?',wRefresh:'Refresh'});
 const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
@@ -518,7 +518,11 @@ function WarpPage(){
   <div class="card"><div class="row" style="gap:18px;margin-bottom:12px"><${St} k=${t('wAcct')} on=${w.configured} a=${t('wReady')} b=${t('wNone')}/>
     <${St} k=${t('wXray')} on=${w.xrayEnabled} a=${t('wOn')} b=${t('wOff')}/><${St} k=${t('wSys')} on=${w.systemUp} a=${t('wUp')} b=${t('wDown')}/>
     <button class="btn ghost" onClick=${load}>${t('wRefresh')}</button></div>
-    ${!w.configured&&html`<button class="btn pri" disabled=${busy} onClick=${()=>run(t('wMkQ'),()=>api('warp/provision','POST',{}),t('wMade'))}>${t('wMk')}</button>`}</div>
+    ${w.profileExists&&!w.configured&&html`<div class="card warn" style="margin-bottom:12px"><div style="margin-bottom:6px">${t('wBroken')}</div><div class="sub ltr">${w.problem}</div></div>`}
+    <div class="row">
+      ${!w.configured&&html`<button class="btn pri" disabled=${busy} onClick=${()=>run(t(w.profileExists?'wFixQ':'wMkQ'),()=>api('warp/provision','POST',{}),t(w.profileExists?'wFixed':'wMade'))}>${t(w.profileExists?'wFix':'wMk')}</button>`}
+      ${w.profileExists&&html`<button class="btn bad" disabled=${busy} onClick=${()=>run(t('wDelQ'),()=>api('warp','DELETE'),t('wDeleted'))}>${t('wDel')}</button>`}
+    </div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:8px">${t('wRoutes')}</div>
     <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}</label>`)}</div>
     <div class="row"><button class="btn" disabled=${busy||!w.configured} onClick=${()=>run('',()=>api('warp/routes','POST',{ids}),t('wSaved'))}>${t('wSaveRoutes')}</button>

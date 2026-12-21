@@ -1,6 +1,10 @@
 package warp
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -86,5 +90,83 @@ func TestNormalizeRoutes(t *testing.T) {
 	}
 	if _, err := NormalizeRoutes([]string{"127.0.0.1/32"}); err == nil {
 		t.Fatal("loopback route must be rejected")
+	}
+}
+
+func TestFetchClientID(t *testing.T) {
+	var gotAuth, gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth, gotPath = r.Header.Get("Authorization"), r.URL.Path
+		_, _ = w.Write([]byte(`{"config":{"client_id":"qBoV","peers":[]}}`))
+	}))
+	defer srv.Close()
+	old := APIBase
+	APIBase = srv.URL
+	defer func() { APIBase = old }()
+
+	dir := t.TempDir()
+	profilePath := filepath.Join(dir, "wgcf-profile.conf")
+	accountPath := filepath.Join(dir, "wgcf-account.toml")
+	if err := os.WriteFile(profilePath, []byte(strings.Replace(sample, "# reserved = 1, 2, 3\n", "", 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// wgcf writes no trailing newline guarantee; make sure the append survives that
+	if err := os.WriteFile(accountPath, []byte("access_token = 'tok'\ndevice_id = 'dev-1'\nprivate_key = 'k'"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadWithAccount(profilePath, accountPath); !errors.Is(err, ErrNoClientID) {
+		t.Fatalf("want ErrNoClientID, got %v", err)
+	}
+	if err := FetchClientID(context.Background(), accountPath); err != nil {
+		t.Fatal(err)
+	}
+	if gotAuth != "Bearer tok" || gotPath != "/v0a1922/reg/dev-1" {
+		t.Fatalf("bad request: auth=%q path=%q", gotAuth, gotPath)
+	}
+	p, err := LoadWithAccount(profilePath, accountPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Reserved[0] != 168 || p.Reserved[1] != 26 || p.Reserved[2] != 21 {
+		t.Fatalf("reserved=%v", p.Reserved)
+	}
+	// a second call must not hit the network or duplicate the line
+	srv.Close()
+	if err := FetchClientID(context.Background(), accountPath); err != nil {
+		t.Fatalf("second call: %v", err)
+	}
+	raw, _ := os.ReadFile(accountPath)
+	if strings.Count(string(raw), "client_id") != 1 {
+		t.Fatalf("client_id duplicated:\n%s", raw)
+	}
+}
+
+func TestFetchClientIDErrors(t *testing.T) {
+	status := 401
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"errors":[{"message":"no"}]}`))
+	}))
+	defer srv.Close()
+	old := APIBase
+	APIBase = srv.URL
+	defer func() { APIBase = old }()
+	dir := t.TempDir()
+	acc := filepath.Join(dir, "a.toml")
+	_ = os.WriteFile(acc, []byte("access_token = 't'\ndevice_id = 'd'\n"), 0600)
+	if err := FetchClientID(context.Background(), acc); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Fatalf("want 401 error, got %v", err)
+	}
+	status = 200 // 200 but no client_id in the body
+	if err := FetchClientID(context.Background(), acc); err == nil {
+		t.Fatal("an answer without client_id must fail")
+	}
+	raw, _ := os.ReadFile(acc)
+	if strings.Contains(string(raw), "client_id") {
+		t.Fatalf("nothing may be written on failure:\n%s", raw)
+	}
+	_ = os.WriteFile(acc, []byte("private_key = 'k'\n"), 0600)
+	if err := FetchClientID(context.Background(), acc); err == nil {
+		t.Fatal("missing device_id/access_token must fail")
 	}
 }

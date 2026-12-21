@@ -111,4 +111,6 @@ The admin panel includes a **Cloudflare WARP** page. The `wgcf` utility is an un
 2. Select the inbounds that should use WARP, save the route selection, then enable the Xray WireGuard outbound.
 3. The independent system WireGuard control creates/starts an `azad-warp` interface from the same profile. Its `Table=off` setting intentionally avoids replacing the server's default route. You can add explicit non-default CIDR routes in the panel; `/0` routes and loopback/link-local/multicast routes are rejected to protect server access.
 
+`wgcf` does not save the account `client_id`, so the panel asks the Cloudflare API for it (needs outbound HTTPS to `api.cloudflareclient.com`) and stores it in `wgcf-account.toml`. If a half-made profile is left on the server, use **Repair account** on the WARP page; **Delete account** removes the files so you can start over.
+
 WARP account and profile files are stored under `/etc/azad/warp` with restrictive permissions. For the Xray WireGuard outbound, AZAD derives the three WARP reserved bytes from the registered account `client_id`; the standalone system interface uses the standard wgcf profile and wg-quick. The Xray WARP route preserves the existing private-network and BitTorrent block rules. The system tunnel is separate from Xray and is not automatically used by every process on the host.

@@ -20,11 +20,13 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 - Inbounds page in the new UI: summary cards, inbound table with expandable client rows, enable switches, traffic and expiry, add and edit client, delete, and a QR/link dialog.
 
 ### Fixed
+- WARP dead end: when a `wgcf-profile.conf` was on disk without a `client_id` (wgcf never stores one), the page said "not created" and the create button answered "WARP profile already exists; remove it from the server". The panel now fetches the `client_id` from the Cloudflare API (`GET /v0a1922/reg/{device_id}`), appends it to `wgcf-account.toml`, and repairs such a profile in place; a new account gets it right after `wgcf generate`. The WARP page shows why a profile is unusable, offers "Repair account", and has a "Delete account" button (`DELETE /api/warp`) that switches WARP off, restarts Xray if needed and removes the wgcf files. Not yet tried against the real Cloudflare API.
 - Editing a client's note, device limit or other fields no longer restarts Xray (and drops everyone's connections); a restart only happens when the client's eligibility or inbound changes.
 - New inbounds were created disabled when the request had no `enable` field (the old panel sent `enable: undefined`). A missing `enable` now means enabled on create and "keep as is" on edit; an explicit `false` is respected.
 - Dashboard charts are drawn as smooth curves with an area fill instead of jagged polylines.
 
 ### Tests
+- `TestFetchClientID` and `TestFetchClientIDErrors` (local fake API) and `TestWarpRepairAndReset` (the exact reported state: profile on disk, no `client_id`).
 - `internal/limit` tests the limiter without a core (third device blocked, slot freed, IPv6 /64 folding, restarted core, limit removed or lowered, stale blocks). `TestLiveBan` runs real Xray and checks that a source-IP ban blocks only that user from that IP, can be removed, and leaves the control port working.
 - Store tests for the `ip_limit` migration of an old database and the subscription User-Agent log; tests for the User-Agent parser.
 - New packages `internal/adblock` and `internal/scan` have their own tests (protobuf reader, custom list rules, update with rejection and rollback, redirect policy; scan against local TLS 1.3/1.2/no-h2 servers and the private-address guard). `TestAdblockUpdateLive` and `TestCheckAssetsLive` run the whole update against a real Xray (CI sets `ADBLOCK_TEST_DAT`).

@@ -25,6 +25,7 @@ import (
 	"azad/internal/live"
 	"azad/internal/service"
 	"azad/internal/store"
+	warpconfig "azad/internal/warp"
 	"azad/internal/xray"
 )
 
@@ -557,4 +558,62 @@ func TestAdblockEndpoints(t *testing.T) {
 	if c, b, _ := e.do("POST", "/secret/api/adblock/reset", nil); c != 200 {
 		t.Fatalf("reset: %d %s", c, b)
 	}
+}
+
+func TestWarpRepairAndReset(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	cf := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"config":{"client_id":"qBoV"}}`))
+	}))
+	defer cf.Close()
+	old := warpconfig.APIBase
+	warpconfig.APIBase = cf.URL
+	defer func() { warpconfig.APIBase = old }()
+
+	dir := filepath.Join(e.dir, "warp")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	profile := "[Interface]\nPrivateKey = priv\nAddress = 172.16.0.2/32\nDNS = 1.1.1.1\nMTU = 1280\n\n[Peer]\nPublicKey = pub\nAllowedIPs = 0.0.0.0/0\nEndpoint = engage.cloudflareclient.com:2408\n"
+	if err := os.WriteFile(filepath.Join(dir, "wgcf-profile.conf"), []byte(profile), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "wgcf-account.toml"), []byte("access_token = 't'\ndevice_id = 'd'\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	get := func() map[string]any {
+		t.Helper()
+		c, b, _ := e.do("GET", "/secret/api/warp", nil)
+		mustCode(t, 200, c, b)
+		var m map[string]any
+		_ = json.Unmarshal(b, &m)
+		return m
+	}
+	if m := get(); m["configured"] != false || m["profileExists"] != true || m["problem"] == "" {
+		t.Fatalf("a profile without client_id must show up as broken, not as missing: %v", m)
+	}
+	// the exact situation from the bug report: profile on disk, no client_id
+	c, b, _ := e.do("POST", "/secret/api/warp/provision", map[string]any{})
+	mustCode(t, 200, c, b)
+	if m := get(); m["configured"] != true || m["problem"] != "" {
+		t.Fatalf("repair must make the account usable: %v", m)
+	}
+	if c, _, _ := e.do("POST", "/secret/api/warp/provision", map[string]any{}); c != 409 {
+		t.Fatalf("a working account must not be replaced silently, got %d", c)
+	}
+	c, b, _ = e.do("DELETE", "/secret/api/warp", nil)
+	mustCode(t, 200, c, b)
+	for _, f := range []string{"wgcf-profile.conf", "wgcf-account.toml"} {
+		if _, err := os.Stat(filepath.Join(dir, f)); !os.IsNotExist(err) {
+			t.Fatalf("%s must be gone after reset: %v", f, err)
+		}
+	}
+	if m := get(); m["configured"] != false || m["profileExists"] != false {
+		t.Fatalf("after reset: %v", m)
+	}
+	// resetting when nothing exists is fine
+	c, b, _ = e.do("DELETE", "/secret/api/warp", nil)
+	mustCode(t, 200, c, b)
 }

@@ -143,21 +143,9 @@ func LoadWithAccount(profilePath, accountPath string) (Profile, error) {
 		if err != nil {
 			return p, fmt.Errorf("read WARP account metadata: %w", err)
 		}
-		clientID := ""
-		sc := bufio.NewScanner(strings.NewReader(string(raw)))
-		for sc.Scan() {
-			line := strings.TrimSpace(strings.SplitN(sc.Text(), "#", 2)[0])
-			kv := strings.SplitN(line, "=", 2)
-			if len(kv) == 2 && strings.EqualFold(strings.TrimSpace(kv[0]), "client_id") {
-				clientID = strings.Trim(strings.TrimSpace(kv[1]), "\"'")
-				break
-			}
-		}
-		if err := sc.Err(); err != nil {
-			return p, err
-		}
+		clientID := tomlValue(string(raw), "client_id")
 		if clientID == "" {
-			return p, errors.New("WARP account metadata has no client_id; regenerate the account/profile")
+			return p, ErrNoClientID
 		}
 		decoded, err := base64.StdEncoding.DecodeString(clientID)
 		if err != nil {

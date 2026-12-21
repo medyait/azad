@@ -233,6 +233,7 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/xray/restart", s.restartXray)
 	g("GET /api/warp", s.getWarp)
 	g("POST /api/warp/provision", s.provisionWarp)
+	g("DELETE /api/warp", s.resetWarp)
 	g("POST /api/warp/xray", s.setWarpXray)
 	g("POST /api/warp/routes", s.setWarpRoutes)
 	g("POST /api/warp/system", s.setWarpSystem)
@@ -974,6 +975,10 @@ func (s *Server) getWarp(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, statErr)
 		return
 	}
+	problem := ""
+	if err != nil && statErr == nil {
+		problem = err.Error() // a profile is on disk but unusable
+	}
 	_, wgQuickErr := exec.LookPath("wg-quick")
 	_, wgBinErr := exec.LookPath("wg")
 	systemAvailable := wgQuickErr == nil && wgBinErr == nil
@@ -991,12 +996,23 @@ func (s *Server) getWarp(w http.ResponseWriter, r *http.Request) {
 			selected[id] = true
 		}
 	}
-	writeJSON(w, 200, map[string]any{"configured": configured, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
+	writeJSON(w, 200, map[string]any{"configured": configured, "profileExists": statErr == nil, "problem": problem, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
 }
 
 func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
-	if _, err := os.Stat(s.warpProfilePath()); err == nil {
-		fail(w, 409, errors.New("WARP profile already exists; remove it from the server before creating a new account"))
+	accountPath := filepath.Join(s.warpDir(), "wgcf-account.toml")
+	_, statErr := os.Stat(s.warpProfilePath())
+	if statErr == nil {
+		if _, err := warpconfig.LoadWithAccount(s.warpProfilePath(), accountPath); err == nil {
+			fail(w, 409, errors.New("a working WARP account already exists; delete it first if you want a new one"))
+			return
+		}
+		// A profile is on disk but unusable (usually: no client_id). Repair it
+		// in place instead of making the admin delete files by hand.
+		if !s.finishWarp(w, r) {
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "configured": true, "repaired": true})
 		return
 	}
 	bin, err := exec.LookPath("wgcf")
@@ -1026,7 +1042,6 @@ func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	accountPath := filepath.Join(s.warpDir(), "wgcf-account.toml")
 	commands := [][]string{{"generate", "--keepalive"}}
 	if _, err := os.Stat(accountPath); os.IsNotExist(err) {
 		commands = append([][]string{{"register"}}, commands...)
@@ -1044,21 +1059,68 @@ func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml"))
-	if err != nil {
-		fail(w, 502, err)
+	if !s.finishWarp(w, r) {
 		return
 	}
-	if err := os.Chmod(s.warpProfilePath(), 0600); err != nil {
-		fail(w, 500, err)
-		return
-	}
-	if err := os.Chmod(filepath.Join(s.warpDir(), "wgcf-account.toml"), 0600); err != nil && !os.IsNotExist(err) {
-		fail(w, 500, err)
-		return
-	}
-	_ = p
 	writeJSON(w, 200, map[string]any{"ok": true, "configured": true})
+}
+
+// finishWarp makes the on-disk wgcf account usable: it fetches the missing
+// client_id from Cloudflare, re-validates the profile and tightens file modes.
+// It writes the error response itself and reports whether the caller may go on.
+func (s *Server) finishWarp(w http.ResponseWriter, r *http.Request) bool {
+	accountPath := filepath.Join(s.warpDir(), "wgcf-account.toml")
+	_, err := warpconfig.LoadWithAccount(s.warpProfilePath(), accountPath)
+	if errors.Is(err, warpconfig.ErrNoClientID) {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		defer cancel()
+		if e := warpconfig.FetchClientID(ctx, accountPath); e != nil {
+			fail(w, 502, fmt.Errorf("could not get client_id from Cloudflare: %w. Delete the WARP account and create it again", e))
+			return false
+		}
+		_, err = warpconfig.LoadWithAccount(s.warpProfilePath(), accountPath)
+	}
+	if err != nil {
+		fail(w, 502, fmt.Errorf("%w. Delete the WARP account and create it again", err))
+		return false
+	}
+	for _, f := range []string{s.warpProfilePath(), accountPath} {
+		if err := os.Chmod(f, 0600); err != nil && !os.IsNotExist(err) {
+			fail(w, 500, err)
+			return false
+		}
+	}
+	return true
+}
+
+// resetWarp deletes the wgcf account and profile so a new one can be created.
+// WARP is switched off everywhere first, otherwise Xray would keep a route to
+// an outbound whose profile no longer exists.
+func (s *Server) resetWarp(w http.ResponseWriter, r *http.Request) {
+	if warpSystemUp() {
+		fail(w, 409, errors.New("turn the system WireGuard tunnel off first"))
+		return
+	}
+	wasOn := s.St.Setting("warp_xray_enabled") == "1"
+	if wasOn {
+		if err := s.St.SetSetting("warp_xray_enabled", "0"); err != nil {
+			fail(w, 500, err)
+			return
+		}
+	}
+	for _, name := range []string{"wgcf-profile.conf", "wgcf-account.toml", "azad-warp.conf"} {
+		if err := os.Remove(filepath.Join(s.warpDir(), name)); err != nil && !os.IsNotExist(err) {
+			fail(w, 500, err)
+			return
+		}
+	}
+	if wasOn {
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("WARP account deleted, but xray restart failed: %w", err))
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
