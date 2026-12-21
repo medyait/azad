@@ -5,6 +5,7 @@ package job
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"sort"
 	"time"
 
+	"azad/internal/adblock"
 	"azad/internal/bot"
 	"azad/internal/live"
 	"azad/internal/service"
@@ -22,8 +24,10 @@ import (
 func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Manager, b *bot.Bot, tr *live.Tracker, dir string) {
 	tick := time.NewTicker(15 * time.Second)
 	bak := time.NewTicker(24 * time.Hour)
+	adb := time.NewTicker(30 * time.Minute)
 	defer tick.Stop()
 	defer bak.Stop()
+	defer adb.Stop()
 	warned := false
 	for {
 		select {
@@ -45,7 +49,26 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			}
 		case <-bak.C:
 			backup(st, b, svc, dir)
+		case <-adb.C:
+			if adblock.AutoDue(st, time.Now()) {
+				go autoUpdateAdblock(st, xm) // downloads and restarts Xray; must not hold up the 15-second loop
+			}
 		}
+	}
+}
+
+// autoUpdateAdblock refreshes the ad list. RunRecorded stores the outcome and schedules the next try
+// (a week after a success, a day after a failure).
+func autoUpdateAdblock(st *store.Store, xm *xray.Manager) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	res, err := adblock.New(xm).RunRecorded(ctx, st, adblock.SourceOf(st))
+	switch {
+	case errors.Is(err, adblock.ErrBusy):
+	case err != nil:
+		log.Printf("adblock: automatic update failed: %v", err)
+	default:
+		log.Printf("adblock: updated from %s (%d ad entries)", res.Source, res.Ads)
 	}
 }
 

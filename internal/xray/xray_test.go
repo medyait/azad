@@ -268,7 +268,7 @@ func TestWithAdBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := withAdBlock(base)
+	out, err := withAdBlock(base, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,5 +287,52 @@ func TestWithAdBlock(t *testing.T) {
 	r := doc.Routing.Rules
 	if len(r) < 4 || len(r[2].Protocol) == 0 || len(r[3].Domain) != 1 || r[3].Domain[0] != "geosite:category-ads-all" || r[3].OutboundTag != "block" {
 		t.Fatalf("ad rule must directly follow the bittorrent block: %+v", r)
+	}
+
+	// the admin's own list goes into the same block rule, after the built-in list
+	out, err = withAdBlock(base, []string{"domain:ads.example.org", "full:x.example.com", "tracker"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Routing.Rules = nil
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	d := strings.Join(doc.Routing.Rules[3].Domain, ",")
+	if d != "geosite:category-ads-all,domain:ads.example.org,full:x.example.com,tracker" {
+		t.Fatalf("custom domains missing from the rule: %s", d)
+	}
+}
+
+// With a real Xray: the update check accepts a working geosite.dat, rejects a broken one, and the custom rules
+// block exactly what they say.
+func TestCheckAssetsLive(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip("XRAY_TEST_BIN not set")
+	}
+	m := &Manager{Bin: bin, Dir: t.TempDir()}
+	if err := m.CheckAssets(filepath.Dir(bin)); err != nil {
+		t.Fatalf("installer assets should pass: %v", err)
+	}
+	bad := t.TempDir()
+	os.WriteFile(filepath.Join(bad, "geosite.dat"), []byte("not a geosite file, definitely not"), 0o644)
+	os.WriteFile(filepath.Join(bad, "geoip.dat"), []byte("x"), 0o644)
+	if err := m.CheckAssets(bad); err == nil {
+		t.Fatal("a broken geosite.dat passed the check")
+	}
+
+	// AssetDir prefers the updated copy only when both files are there
+	if m.AssetDir() != filepath.Dir(bin) {
+		t.Fatalf("asset dir = %s", m.AssetDir())
+	}
+	os.MkdirAll(m.OverrideDir(), 0o755)
+	os.WriteFile(filepath.Join(m.OverrideDir(), "geosite.dat"), []byte("x"), 0o644)
+	if m.AssetDir() != filepath.Dir(bin) {
+		t.Fatal("half-installed override must be ignored")
+	}
+	os.WriteFile(filepath.Join(m.OverrideDir(), "geoip.dat"), []byte("x"), 0o644)
+	if m.AssetDir() != m.OverrideDir() {
+		t.Fatal("complete override must be used")
 	}
 }

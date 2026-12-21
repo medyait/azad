@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"azad/internal/adblock"
 	"azad/internal/store"
 	warpconfig "azad/internal/warp"
 )
@@ -61,7 +63,42 @@ func New(st *store.Store, bin, dir string) *Manager {
 }
 
 func (m *Manager) env() []string {
-	return append(os.Environ(), "XRAY_LOCATION_ASSET="+filepath.Dir(m.Bin))
+	return append(os.Environ(), "XRAY_LOCATION_ASSET="+m.AssetDir())
+}
+
+// OverrideDir is where an updated geosite.dat lives. It sits in the data dir because the service cannot write next to the binary.
+func (m *Manager) OverrideDir() string { return filepath.Join(m.Dir, "assets") }
+
+// BinAssetDir holds the geoip.dat/geosite.dat that the installer put next to xray.
+func (m *Manager) BinAssetDir() string { return filepath.Dir(m.Bin) }
+
+// AssetDir is the folder Xray reads its geo files from: the updated copy when there is one, else the installer's.
+func (m *Manager) AssetDir() string {
+	if _, err := os.Stat(filepath.Join(m.OverrideDir(), "geosite.dat")); err == nil {
+		if _, err := os.Stat(filepath.Join(m.OverrideDir(), "geoip.dat")); err == nil {
+			return m.OverrideDir()
+		}
+	}
+	return m.BinAssetDir()
+}
+
+// CheckAssets runs `xray run -test` on a minimal config that uses the ad list, with dir as the asset folder.
+func (m *Manager) CheckAssets(dir string) error {
+	cfg := `{"outbounds":[{"protocol":"freedom","tag":"direct"},{"protocol":"blackhole","tag":"block"}],` +
+		`"routing":{"rules":[{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}]}}`
+	f := filepath.Join(dir, "check.json")
+	if err := os.WriteFile(f, []byte(cfg), 0o600); err != nil {
+		return err
+	}
+	defer os.Remove(f)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, m.Bin, "run", "-test", "-c", f)
+	cmd.Env = append(os.Environ(), "XRAY_LOCATION_ASSET="+dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
 func (m *Manager) runCmd(timeout time.Duration, stdoutOnly bool, args ...string) ([]byte, error) {
@@ -133,13 +170,18 @@ func (m *Manager) BuildConfig() ([]byte, error) {
 	if err != nil || m.St.Setting("adblock") != "1" {
 		return b, err
 	}
-	return withAdBlock(b)
+	custom, err := adblock.ParseCustom(m.St.Setting("adblock_custom"))
+	if err != nil {
+		log.Printf("adblock: ignoring the custom list: %v", err) // the panel validates on save, so this only happens with a hand-edited database
+		custom = nil
+	}
+	return withAdBlock(b, custom)
 }
 
 // withAdBlock routes well-known ad and tracker domains (geosite:category-ads-all, shipped with Xray)
 // to the blackhole outbound. It is inserted right after the leading private-network and bittorrent
 // blocks so it also wins over any rule appended after them (for example WARP routes).
-func withAdBlock(cfg []byte) ([]byte, error) {
+func withAdBlock(cfg []byte, custom []string) ([]byte, error) {
 	var doc map[string]any
 	if err := json.Unmarshal(cfg, &doc); err != nil {
 		return nil, err
@@ -157,7 +199,7 @@ func withAdBlock(cfg []byte) ([]byte, error) {
 			}
 		}
 	}
-	rule := map[string]any{"type": "field", "domain": []string{"geosite:category-ads-all"}, "outboundTag": "block"}
+	rule := map[string]any{"type": "field", "domain": append([]string{"geosite:category-ads-all"}, custom...), "outboundTag": "block"}
 	out := append(append(append([]any{}, rules[:at]...), rule), rules[at:]...)
 	rt["rules"] = out
 	return json.MarshalIndent(doc, "", "  ")

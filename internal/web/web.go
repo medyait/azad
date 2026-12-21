@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -209,6 +210,12 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/logout", s.logout)
 	g("GET /api/status", s.status)
 	g("GET /api/inbounds", s.listInbounds)
+	g("GET /api/inbounds/hints", s.inboundHints)
+	g("POST /api/reality/scan", s.realityScan)
+	g("GET /api/adblock", s.getAdblock)
+	g("POST /api/adblock", s.postAdblock)
+	g("POST /api/adblock/update", s.updateAdblock)
+	g("POST /api/adblock/reset", s.resetAdblock)
 	g("POST /api/inbounds", s.saveInbound)
 	g("PUT /api/inbounds/{id}", s.saveInbound)
 	g("DELETE /api/inbounds/{id}", s.deleteInbound)
@@ -435,8 +442,15 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 		if i.Protocol != "vless" || (i.Network != "tcp" && i.Network != "grpc") {
 			return errors.New("reality requires vless over tcp or grpc")
 		}
+		i.RealityDest = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(i.RealityDest), "https://"), "http://"))
+		if k := strings.IndexAny(i.RealityDest, "/?#"); k >= 0 {
+			i.RealityDest = i.RealityDest[:k]
+		}
 		if i.RealityDest == "" {
 			i.RealityDest = "www.microsoft.com:443"
+		}
+		if !strings.Contains(i.RealityDest, ":") {
+			i.RealityDest += ":443" // Xray needs host:port
 		}
 		if i.RealitySNI == "" {
 			i.RealitySNI = strings.Split(i.RealityDest, ":")[0]
@@ -470,12 +484,31 @@ func (s *Server) listInbounds(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 	var i store.Inbound
-	if !readJSON(w, r, &i) {
+	var has struct {
+		Enable *bool `json:"enable"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil || json.Unmarshal(raw, &i) != nil || json.Unmarshal(raw, &has) != nil {
+		fail(w, 400, errors.New("invalid JSON body"))
 		return
 	}
 	i.ID = pathID(r) // 0 on POST
+	if has.Enable == nil {
+		// A body without "enable" must not switch anything off: new inbounds start enabled, edits keep their state.
+		i.Enable = true
+		if i.ID != 0 {
+			if old, err := s.St.Inbound(i.ID); err == nil {
+				i.Enable = old.Enable
+			}
+		}
+	}
 	if err := s.normalizeInbound(&i); err != nil {
 		fail(w, 400, err)
+		return
+	}
+	if err := s.portConflict(&i); err != nil {
+		fail(w, 409, err)
 		return
 	}
 	if err := s.St.SaveInbound(&i); err != nil {

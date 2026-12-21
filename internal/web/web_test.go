@@ -9,11 +9,13 @@ import (
 	"encoding/json"
 	"image/png"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -373,5 +375,185 @@ func TestPanelUIUnderBasePath(t *testing.T) {
 	}
 	if c, _, _ := e.do("GET", "/ui/app.js", nil); c != 404 {
 		t.Fatalf("assets must not be reachable outside the base path, got %d", c)
+	}
+}
+
+// New inbounds are enabled unless the request says otherwise; an edit that does not mention "enable" keeps the state.
+func TestInboundEnableDefaults(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	mk := func(body map[string]any) store.Inbound {
+		t.Helper()
+		c, b, _ := e.do("POST", "/secret/api/inbounds", body)
+		mustCode(t, 200, c, b)
+		var i store.Inbound
+		_ = json.Unmarshal(b, &i)
+		return i
+	}
+	a := mk(map[string]any{"port": 20501, "protocol": "vless", "network": "tcp", "security": "reality", "realityDest": "https://www.example.com/x"})
+	if !a.Enable {
+		t.Fatalf("an inbound created without \"enable\" must be enabled: %+v", a)
+	}
+	if a.RealityDest != "www.example.com:443" || a.RealitySNI != "www.example.com" {
+		t.Fatalf("dest must become host:port and give the SNI: %+v", a)
+	}
+	if got, _ := e.st.Inbound(a.ID); !got.Enable {
+		t.Fatal("the stored inbound is disabled")
+	}
+	b := mk(map[string]any{"port": 20502, "protocol": "vless", "network": "tcp", "security": "none", "enable": false})
+	if b.Enable {
+		t.Fatal("an explicit enable:false must be kept")
+	}
+	// edit without "enable": both keep what they had
+	for _, in := range []store.Inbound{a, b} {
+		body := map[string]any{"remark": "renamed", "port": in.Port, "protocol": "vless", "network": "tcp", "security": in.Security,
+			"realityPrivateKey": in.RealityPriv, "realityPublicKey": in.RealityPub, "realityShortId": in.RealitySID}
+		c, out, _ := e.do("PUT", "/secret/api/inbounds/"+strconv.FormatInt(in.ID, 10), body)
+		mustCode(t, 200, c, out)
+		if got, _ := e.st.Inbound(in.ID); got.Enable != in.Enable || got.Remark != "renamed" {
+			t.Fatalf("edit changed the enabled state: before %v, after %+v", in.Enable, got)
+		}
+	}
+}
+
+// A port that another program holds is refused up front with a clear message; disabled inbounds do not need the port.
+func TestInboundPortInUse(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	l, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Skip("cannot listen: ", err)
+	}
+	defer l.Close()
+	port := l.Addr().(*net.TCPAddr).Port
+	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": port, "protocol": "vless", "network": "tcp", "security": "none"})
+	if c != 409 || !strings.Contains(string(b), "already in use") {
+		t.Fatalf("busy port: %d %s", c, b)
+	}
+	c, b, _ = e.do("POST", "/secret/api/inbounds", map[string]any{"port": port, "protocol": "vless", "network": "tcp", "security": "none", "enable": false})
+	mustCode(t, 200, c, b)
+	var in store.Inbound
+	_ = json.Unmarshal(b, &in)
+	// enabling it later hits the same check
+	c, b, _ = e.do("PUT", "/secret/api/inbounds/"+strconv.FormatInt(in.ID, 10), map[string]any{"port": port, "protocol": "vless", "network": "tcp", "security": "none", "enable": true})
+	if c != 409 {
+		t.Fatalf("enabling on a busy port: %d %s", c, b)
+	}
+	// hints propose a free port that is not the busy one and not a reserved one
+	c, b, _ = e.do("GET", "/secret/api/inbounds/hints", nil)
+	mustCode(t, 200, c, b)
+	var h struct {
+		TLS   bool           `json:"tls"`
+		Ports map[string]int `json:"ports"`
+	}
+	_ = json.Unmarshal(b, &h)
+	for k, p := range h.Ports {
+		if p < 1 || p == port || p == 10085 || p == 2053 || p == 2083 {
+			t.Errorf("hint %s = %d", k, p)
+		}
+	}
+	if h.TLS {
+		t.Error("no certificate is configured, tls must be false")
+	}
+}
+
+func TestRealityScanEndpoint(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	if c, _, _ := e.do("POST", "/secret/api/reality/scan", map[string]any{"targets": []string{}}); c != 400 {
+		t.Errorf("empty scan: %d", c)
+	}
+	many := make([]string, 13)
+	for i := range many {
+		many[i] = "site" + strconv.Itoa(i) + ".example.com"
+	}
+	if c, _, _ := e.do("POST", "/secret/api/reality/scan", map[string]any{"targets": many}); c != 400 {
+		t.Errorf("13 targets: %d", c)
+	}
+	// internal addresses are refused without any connection being made
+	c, b, _ := e.do("POST", "/secret/api/reality/scan", map[string]any{"targets": []string{"127.0.0.1:2053", "169.254.169.254:80", "10.0.0.1"}})
+	mustCode(t, 200, c, b)
+	var out struct {
+		Results []struct {
+			Error    string `json:"error"`
+			Feasible bool   `json:"feasible"`
+		} `json:"results"`
+	}
+	_ = json.Unmarshal(b, &out)
+	if len(out.Results) != 3 {
+		t.Fatalf("results: %s", b)
+	}
+	for _, r := range out.Results {
+		if r.Feasible || !strings.Contains(r.Error, "not allowed") {
+			t.Errorf("internal target was not refused: %+v", r)
+		}
+	}
+	if c, _, _ := e.do("POST", "/secret/api/reality/scan", map[string]any{"targets": []string{"a.com"}}, "X-Requested-With", ""); c == 200 {
+		t.Error("scan must require the CSRF header")
+	}
+}
+
+func TestAdblockEndpoints(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	if c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20511, "protocol": "vless", "network": "tcp", "security": "none"}); c != 200 {
+		t.Fatalf("%d %s", c, b)
+	}
+	get := func() map[string]any {
+		t.Helper()
+		c, b, _ := e.do("GET", "/secret/api/adblock", nil)
+		mustCode(t, 200, c, b)
+		var m map[string]any
+		_ = json.Unmarshal(b, &m)
+		return m
+	}
+	st := get()
+	if st["enabled"] != false || st["source"] != "loyalsoldier" || st["customCount"].(float64) != 0 {
+		t.Fatalf("initial state: %v", st)
+	}
+	if d := st["data"].(map[string]any); d["ads"].(float64) < 100 || d["updated"] != false {
+		t.Fatalf("installer data not described: %v", d)
+	}
+	// invalid lines are refused with the line number and nothing is saved
+	c, b, _ := e.do("POST", "/secret/api/adblock", map[string]any{"enabled": true, "custom": "ok.example.com\nnot a domain"})
+	if c != 400 || !strings.Contains(string(b), "line 2") {
+		t.Fatalf("bad list: %d %s", c, b)
+	}
+	if get()["enabled"] != false {
+		t.Fatal("a refused request must not change anything")
+	}
+	if c, _, _ := e.do("POST", "/secret/api/adblock", map[string]any{"source": "http://evil.example/x.dat"}); c != 400 {
+		t.Errorf("unknown source: %d", c)
+	}
+	if c, _, _ := e.do("POST", "/secret/api/adblock/update", map[string]any{"source": "http://evil.example/x.dat"}); c != 400 {
+		t.Errorf("update with an arbitrary source: %d", c)
+	}
+	// enabling with a custom list reaches the real Xray config and Xray accepts and runs it
+	c, b, _ = e.do("POST", "/secret/api/adblock", map[string]any{"enabled": true, "custom": "# mine\nAds.Example.org\nfull:x.example.com", "auto": true})
+	mustCode(t, 200, c, b)
+	st = get()
+	if st["enabled"] != true || st["customCount"].(float64) != 2 || st["auto"] != true {
+		t.Fatalf("state after save: %v", st)
+	}
+	cfg, err := os.ReadFile(filepath.Join(e.dir, "xray-config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"geosite:category-ads-all", "domain:ads.example.org", "full:x.example.com"} {
+		if !strings.Contains(string(cfg), want) {
+			t.Errorf("xray config lacks %q", want)
+		}
+	}
+	if !e.statusRunning() {
+		t.Fatal("xray did not start with the custom list")
+	}
+	// the dashboard switch (settings API) and this API agree
+	e.do("POST", "/secret/api/settings", map[string]string{"adblock": "0"})
+	if get()["enabled"] != false {
+		t.Fatal("settings and adblock endpoints disagree")
+	}
+	// reset with nothing to reset is a harmless no-op
+	if c, b, _ := e.do("POST", "/secret/api/adblock/reset", nil); c != 200 {
+		t.Fatalf("reset: %d %s", c, b)
 	}
 }

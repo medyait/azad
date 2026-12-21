@@ -20,6 +20,7 @@ jobs:
           curl -fsSL -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip
           mkdir -p /tmp/xray && unzip -q /tmp/xray.zip -d /tmp/xray && chmod +x /tmp/xray/xray
           echo "XRAY_TEST_BIN=/tmp/xray/xray" >> "$GITHUB_ENV"
+          echo "ADBLOCK_TEST_DAT=/tmp/xray/geosite.dat" >> "$GITHUB_ENV"
       - run: go vet ./...
       # Integration tests start real Xray instances that share the default API port.
       # Run packages serially to avoid cross-package port collisions.
