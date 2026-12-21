@@ -1,0 +1,317 @@
+diff -ruN a/CHANGELOG.md b/CHANGELOG.md
+--- a/CHANGELOG.md	2026-12-21 03:30:34.658563427 +0000
++++ b/CHANGELOG.md	2026-12-21 03:30:34.665102443 +0000
+@@ -8,8 +8,16 @@
+ - The panel root now serves the new UI (Preact + htm vendored in the binary: no CDN, no build step). It has a sidebar, dark/light theme, Persian (RTL) and English, toast and confirm dialogs instead of `alert`/`prompt`, and a dashboard with CPU, RAM, storage, load, network speed and online users. All URLs are relative, so it works under the random base path.
+ - The previous panel is still available at `legacy.html` (same login) for the pages that are not ported yet: inbounds, clients, plans, orders, WARP and settings.
+ 
++### Added
++- Ad blocker: a switch on the dashboard (`adblock` setting) routes `geosite:category-ads-all` domains to the blackhole outbound, so ads and trackers never use a client's traffic quota. Xray restarts when it changes.
++- Inbounds page in the new UI: summary cards, inbound table with expandable client rows, enable switches, traffic and expiry, add and edit client, delete, and a QR/link dialog.
++
++### Fixed
++- Dashboard charts are drawn as smooth curves with an area fill instead of jagged polylines.
++
+ ### Tests
+ - `TestPanelUIUnderBasePath` checks the page, its assets and the legacy page under a base path, and that nothing is served outside it.
++- `TestWithAdBlock` checks that the ad rule is inserted right after the bittorrent block.
+ 
+ ## [1.1.1] - 2026-12-19
+ 
+diff -ruN a/internal/web/ui/app.css b/internal/web/ui/app.css
+--- a/internal/web/ui/app.css	2026-12-21 03:30:34.658762431 +0000
++++ b/internal/web/ui/app.css	2026-12-21 03:30:34.664581421 +0000
+@@ -38,3 +38,12 @@
+ .spark{width:100%;height:36px;margin-top:8px;display:block}.chart{width:100%;height:150px;margin-top:8px;display:block}
+ .g2{display:grid;gap:12px;grid-template-columns:2fr 1fr;margin-top:12px}@media(max-width:900px){.g2{grid-template-columns:1fr}}
+ .bar{height:8px;border-radius:4px;background:var(--card2);margin-top:14px;overflow:hidden}.bar i{display:block;height:100%;background:var(--pri2)}
++select{background:var(--card2);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;width:100%}
++.sw{width:40px;height:22px;border-radius:11px;border:1px solid var(--bd);background:var(--card2);position:relative;cursor:pointer;padding:0;flex:none}
++.sw i{position:absolute;inset-block-start:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:var(--mut);transition:inset .15s,background .15s}
++.sw.on{background:var(--pri);border-color:var(--pri)}.sw.on i{inset-inline-start:20px;background:#fff}
++.tbl{width:100%;border-collapse:collapse}.tbl th{text-align:start;color:var(--mut);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}
++.tbl td{padding:8px 10px;border-bottom:1px solid var(--bd);vertical-align:middle}.tbl.in td{border-bottom:1px solid color-mix(in srgb,var(--bd) 60%,transparent)}
++.sub-row{background:var(--card2);padding:4px 10px!important}.scroll{overflow-x:auto}.btn.ghost{background:none;border-color:transparent}.btn.ghost:hover{border-color:var(--bd)}
++.bar.sm{height:5px;margin-top:5px}.qr{display:block;margin:0 auto 8px;width:200px;height:200px;background:#fff;border-radius:8px;padding:6px}
++a.btn{text-decoration:none;display:inline-block}.btn:disabled{opacity:.5;cursor:default}
+diff -ruN a/internal/web/ui/app.js b/internal/web/ui/app.js
+--- a/internal/web/ui/app.js	2026-12-21 03:30:34.658772929 +0000
++++ b/internal/web/ui/app.js	2026-12-21 03:30:34.664595169 +0000
+@@ -7,11 +7,11 @@
+  fa:{dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
+   net:'ارتباط با سرور برقرار نشد',cancel:'انصراف',ok:'تأیید',xray:'Xray',running:'در حال اجرا',stopped:'متوقف',inbounds:'اینباندها',clients:'کاربران',
+   active:'فعال',review:'سفارش در انتظار بررسی',up:'آپلود',down:'دانلود',restart:'ری‌استارت Xray',restartQ:'Xray ری‌استارت شود؟ اتصال کاربران چند ثانیه قطع میشود.',
+-  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',soon:'این بخش هنوز به UI جدید منتقل نشده.',legacy:'باز کردن پنل قدیمی',theme:'تم',lang:'English'},
++  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',soon:'این بخش هنوز به UI جدید منتقل نشده.',legacy:'باز کردن پنل قدیمی',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',nextPhase:'ساخت و ویرایش اینباند (با پریست) در مرحله‌ی بعد اضافه میشود؛ فعلاً از پنل قدیمی استفاده کن.',saved:'ذخیره شد',enabled:'فعال'},
+  en:{dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
+   net:'Could not reach the server',cancel:'Cancel',ok:'OK',xray:'Xray',running:'Running',stopped:'Stopped',inbounds:'Inbounds',clients:'Clients',
+   active:'active',review:'Orders awaiting review',up:'Upload',down:'Download',restart:'Restart Xray',restartQ:'Restart Xray? Clients disconnect for a few seconds.',
+-  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',soon:'This page has not been moved to the new UI yet.',legacy:'Open the old panel',theme:'Theme',lang:'فارسی'}};
++  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',soon:'This page has not been moved to the new UI yet.',legacy:'Open the old panel',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',nextPhase:'Creating and editing inbounds (with presets) arrives in the next step; use the old panel for now.',saved:'Saved',enabled:'Enabled'}};
+ const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
+ const applyPrefs=()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='fa'?'rtl':'ltr';r.dataset.theme=theme};
+ const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]};
+@@ -50,11 +50,23 @@
+ 
+ const fmtUp=n=>{const d=Math.floor(n/86400),h=Math.floor(n%86400/3600),m=Math.floor(n%3600/60);return d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m'};
+ const pc=(a,b)=>b?Math.min(100,a/b*100):0;
+-const Spark=({d,max})=>{const m=max||Math.max(1,...d);const p=d.map((v,i)=>(i/Math.max(1,d.length-1)*100).toFixed(1)+','+(30-Math.min(v,m)/m*28).toFixed(1)).join(' ');
+-  return html`<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points=${p} fill="none" stroke="var(--pri2)" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`};
+-const Meter=({k,v,sub,d})=>html`<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="sub">${sub}</div><${Spark} d=${d} max=${100}/></div>`;
+-const Lines=({h})=>{const m=Math.max(1,...h.map(p=>Math.max(p.nicRx,p.nicTx)));const L=(f,c)=>html`<polyline fill="none" stroke=${c} stroke-width="1.6" vector-effect="non-scaling-stroke" points=${h.map((p,i)=>(i/Math.max(1,h.length-1)*100).toFixed(1)+','+(58-p[f]/m*56).toFixed(1)).join(' ')}/>`;
+-  return html`<svg class="chart" viewBox="0 0 100 60" preserveAspectRatio="none">${h.length>1&&html`${L('nicRx','var(--pri2)')}${L('nicTx','var(--mut)')}`}</svg>`};
++// Smoothed curves (quadratic through midpoints, 3-point average) with a soft area fill: no sharp corners.
++const avg=d=>d.map((_,i)=>{const a=d.slice(Math.max(0,i-1),i+2);return a.reduce((x,y)=>x+y,0)/a.length});
++const curve=p=>{if(p.length<3)return 'M'+p.map(q=>q.join(',')).join('L');let d='M'+p[0].join(',');for(let i=1;i<p.length-1;i++)d+='Q'+p[i].join(',')+' '+(p[i][0]+p[i+1][0])/2+','+(p[i][1]+p[i+1][1])/2;return d+'L'+p[p.length-1].join(',')};
++const Area=({series,max,id,cls})=>{const H=60,mx=max||Math.max(1,...series.flatMap(x=>x.d));
++  return html`<svg class=${cls} viewBox="0 0 100 60" preserveAspectRatio="none"><defs><linearGradient id=${id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--pri2)" stop-opacity=".35"/><stop offset="1" stop-color="var(--pri2)" stop-opacity="0"/></linearGradient></defs>
++  ${series.map((x,k)=>{if(x.d.length<2)return null;const d=avg(x.d),p=d.map((v,i)=>[+(i/(d.length-1)*100).toFixed(2),+(H-3-Math.min(v,mx)/mx*(H-8)).toFixed(2)]),c=curve(p);
++    return html`<g key=${k}>${k===0&&html`<path d=${c+'L100,'+H+'L0,'+H+'Z'} fill=${'url(#'+id+')'} stroke="none"/>`}<path d=${c} fill="none" stroke=${x.c} stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></g>`})}</svg>`};
++const Meter=({k,v,sub,d,id})=>html`<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="sub">${sub}</div><${Area} series=${[{d,c:'var(--pri2)'}]} max=${100} id=${id} cls="spark"/></div>`;
++const Switch=({on,onClick})=>html`<button class=${'sw'+(on?' on':'')} role="switch" aria-checked=${on} onClick=${onClick}><i></i></button>`;
++
++function AdBlock(){
++  const [on,setOn]=useState(null);
++  useEffect(()=>{api('settings','GET',null,true).then(x=>setOn(x.adblock==='1')).catch(()=>{})},[]);
++  if(on===null)return null;
++  const flip=async()=>{try{await api('settings','POST',{adblock:on?'0':'1'});setOn(!on);toast(t(on?'adOff':'adOn'),'ok')}catch{}};
++  return html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div><div class="k">${t('ads')}</div><div class="sub">${t('adsHint')}</div></div><${Switch} on=${on} onClick=${flip}/></div></div>`;
++}
+ 
+ function Dashboard(){
+   const [s,setS]=useState(null),[l,setL]=useState(null),buf=useRef({cpu:[],mem:[]});
+@@ -65,14 +77,14 @@
+   const y=l.sys,b=buf.current;
+   const restart=async()=>{if(!await confirmBox(t('restartQ')))return;try{await api('xray/restart','POST');toast(t('restarted'),'ok');load()}catch{}};
+   return html`<div class="grid">
+-    <${Meter} k=${t('cpu')} v=${y.cpu.toFixed(1)+'%'} sub=${y.cores+' '+t('cores')} d=${b.cpu}/>
+-    <${Meter} k=${t('ram')} v=${pc(y.memUsed,y.memTotal).toFixed(1)+'%'} sub=${fmtB(y.memUsed)+' / '+fmtB(y.memTotal)} d=${b.mem}/>
++    <${Meter} k=${t('cpu')} v=${y.cpu.toFixed(1)+'%'} sub=${y.cores+' '+t('cores')} d=${b.cpu} id="gc"/>
++    <${Meter} k=${t('ram')} v=${pc(y.memUsed,y.memTotal).toFixed(1)+'%'} sub=${fmtB(y.memUsed)+' / '+fmtB(y.memTotal)} d=${b.mem} id="gr"/>
+     <div class="card"><div class="k">${t('disk')}</div><div class="v">${pc(y.diskUsed,y.diskTotal).toFixed(1)+'%'}</div>
+       <div class="sub">${fmtB(y.diskUsed)+' / '+fmtB(y.diskTotal)}</div><div class="bar"><i style=${'width:'+pc(y.diskUsed,y.diskTotal)+'%'}></i></div></div>
+     <${Stat} k=${t('load')} v=${y.load1.toFixed(2)} sub=${y.load5.toFixed(2)+' · '+y.load15.toFixed(2)}/>
+   </div>
+   <div class="g2"><div class="card"><div class="row" style="justify-content:space-between"><span class="k">${t('speed')}</span>
+-      <span class="sub">↓ ${fmtB(y.nicRx)}/s · ↑ ${fmtB(y.nicTx)}/s</span></div><${Lines} h=${l.history||[]}/></div>
++      <span class="sub">↓ ${fmtB(y.nicRx)}/s · ↑ ${fmtB(y.nicTx)}/s</span></div><${Area} series=${[{d:(l.history||[]).map(p=>p.nicRx),c:'var(--pri2)'},{d:(l.history||[]).map(p=>p.nicTx),c:'var(--mut)'}]} id="gs" cls="chart"/></div>
+     <div class="card"><div class="k">${t('online')}</div><div class="v">${l.onlineCount}</div>
+       <div class="sub">↓ ${fmtB(l.userDownBps)}/s · ↑ ${fmtB(l.userUpBps)}/s</div>
+       <div class="k" style="margin-top:14px">${t('uptime')}</div><div class="v">${fmtUp(y.uptime)}</div></div></div>
+@@ -82,11 +94,80 @@
+     <${Stat} k=${t('clients')} v=${s.clients} sub=${s.activeClients+' '+t('active')}/>
+     <${Stat} k=${t('review')} v=${s.ordersInReview}/>
+     <${Stat} k=${t('traffic')} v=${fmtB(s.up+s.down)} sub=${'↑ '+fmtB(s.up)+' · ↓ '+fmtB(s.down)}/>
+-  </div><div class="row" style="margin-top:14px"><button class="btn" onClick=${restart}>${t('restart')}</button></div>`;
++  </div><${AdBlock}/><div class="row" style="margin-top:14px"><button class="btn" onClick=${restart}>${t('restart')}</button></div>`;
++}
++
++// ---------- Inbounds ----------
++const GB=1073741824,nowS=()=>Date.now()/1000;
++const fmtExp=e=>e?new Date(e*1000).toISOString().slice(0,10):'∞';
++const lim=n=>n?fmtB(n):'∞';
++const used=c=>c.up+c.down;
++const alive=c=>c.enable&&(!c.expiry||c.expiry>nowS())&&(!c.totalBytes||used(c)<c.totalBytes);
++const copy=async x=>{try{await navigator.clipboard.writeText(x)}catch{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch{}a.remove()}toast(t('copied'),'ok')};
++async function blobUrl(path){const r=await fetch('api/'+path,{credentials:'same-origin',headers:{'X-Requested-With':'azad'}});if(!r.ok)throw new Error(r.status);return URL.createObjectURL(await r.blob())}
++const Bar=({c})=>html`<div class="bar sm"><i style=${'width:'+(c.totalBytes?Math.min(100,used(c)/c.totalBytes*100):0)+'%'}></i></div>`;
++
++function ClientModal({c,inbs,defInb,onClose,onSaved}){
++  const isNew=!c.id;
++  const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(c.totalBytes?+(c.totalBytes/GB).toFixed(2):0),
++        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):'');
++  const save=async()=>{
++    const totalBytes=Math.round((+gb||0)*GB);
++    try{
++      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true});
++      else await api('clients/'+c.id,'PUT',{...c,totalBytes,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
++      toast(t('saved'),'ok');onSaved();
++    }catch{}
++  };
++  return html`<${Modal} title=${isNew?t('addCl'):t('edit')+' · '+c.email} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" onClick=${save}>${t('save')}</button>`}>
++    ${isNew&&html`<label>${t('email')}</label><input value=${email} onInput=${e=>setEmail(e.target.value)}/><label>${t('inbound')}</label>
++      <select value=${inb} onChange=${e=>setInb(e.target.value)}>${inbs.map(i=>html`<option value=${i.id}>${i.remark} · ${i.port}</option>`)}</select>`}
++    <label>${t('gb')}</label><input type="number" min="0" step="any" value=${gb} onInput=${e=>setGb(e.target.value)}/>
++    ${isNew?html`<label>${t('days')}</label><input type="number" min="0" value=${days} onInput=${e=>setDays(e.target.value)}/>`
++           :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}<//>`;
++}
++
++function InfoModal({x,onClose}){
++  const [qr,setQr]=useState('');
++  useEffect(()=>{let u='';blobUrl('clients/'+x.c.id+'/qr').then(v=>{u=v;setQr(v)}).catch(()=>{});return()=>u&&URL.revokeObjectURL(u)},[]);
++  const Row=({k,v})=>html`<label>${k}</label><div class="row" style="flex-wrap:nowrap"><input readonly value=${v}/><button class="btn" onClick=${()=>copy(v)}>${t('copy')}</button></div>`;
++  return html`<${Modal} title=${x.c.email} onClose=${onClose}>${qr&&html`<img class="qr" src=${qr} alt="QR"/>`}<${Row} k=${t('link')} v=${x.link}/><${Row} k=${t('sub')} v=${x.sub}/><//>`;
++}
++
++function Inbounds(){
++  const [inb,setInb]=useState(null),[cl,setCl]=useState([]),[open,setOpen]=useState({}),[q,setQ]=useState(''),[edit,setEdit]=useState(null),[info,setInfo]=useState(null);
++  const load=()=>Promise.all([api('inbounds'),api('clients')]).then(([a,b])=>{setInb(a||[]);setCl(b||[])}).catch(()=>{});
++  useEffect(()=>{load()},[]);
++  if(!inb)return html`<div class="sub">…</div>`;
++  const of=id=>cl.filter(c=>c.inboundId===id),tot=cl.reduce((a,c)=>({u:a.u+c.up,d:a.d+c.down}),{u:0,d:0}),ql=q.trim().toLowerCase();
++  const rows=inb.filter(i=>!ql||(i.remark+' '+i.port).toLowerCase().includes(ql)||of(i.id).some(c=>c.email.toLowerCase().includes(ql)));
++  const run=async f=>{try{await f();load()}catch{}};
++  const delInb=async i=>{if(await confirmBox(t('delInbQ')))run(()=>api('inbounds/'+i.id,'DELETE'))};
++  const delCl=async c=>{if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
++  const show=c=>run(async()=>{const x=await api('clients/'+c.id+'/links');setInfo({c,...x})});
++  return html`<div class="grid" style="margin-bottom:12px">
++    <${Stat} k=${t('sent')} v=${'↑ '+fmtB(tot.u)+' / ↓ '+fmtB(tot.d)}/><${Stat} k=${t('usage')} v=${fmtB(tot.u+tot.d)}/><${Stat} k=${t('totInb')} v=${inb.length}/></div>
++  <div class="card"><div class="row" style="margin-bottom:12px"><a class="btn pri" href="legacy.html" title=${t('nextPhase')}>+ ${t('addInb')}</a>
++    <button class="btn" disabled=${!inb.length} onClick=${()=>setEdit({})}>+ ${t('addCl')}</button>
++    <input style="max-width:220px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/></div>
++  <div class="scroll"><table class="tbl"><thead><tr><th></th><th>ID</th><th>${t('enabled')}</th><th>${t('remark')}</th><th>${t('port')}</th><th>Protocol</th><th>${t('clientsC')}</th><th>${t('usage')}</th><th></th></tr></thead><tbody>
++  ${rows.map(i=>{const cs=of(i.id),on=open[i.id];return html`<tr key=${'a'+i.id}>
++    <td><button class="btn ghost" onClick=${()=>setOpen({...open,[i.id]:!on})}>${on?'▾':'▸'}</button></td><td>${i.id}</td>
++    <td><${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/></td><td>${i.remark}</td><td>${i.port}</td>
++    <td><span class="tag">${i.protocol}</span> <span class="tag ok">${i.network}</span> <span class="tag">${i.security}</span></td>
++    <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+used(c),0))}</td>
++    <td><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button></td></tr>
++    ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan="8" class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
++      <td><${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/></td>
++      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}</td><td style="min-width:150px">${fmtB(used(c))} / ${lim(c.totalBytes)}<${Bar} c=${c}/></td>
++      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
++  </tbody></table></div></div>
++  ${edit&&html`<${ClientModal} c=${edit} inbs=${inb} defInb=${inb[0]&&inb[0].id} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}
++  ${info&&html`<${InfoModal} x=${info} onClose=${()=>setInfo(null)}/>`}`;
+ }
+ 
+ const Soon=()=>html`<div class="card"><p>${t('soon')}</p><a class="btn" href="legacy.html">${t('legacy')}</a></div>`;
+-const PAGES={dash:Dashboard,inb:Soon,plan:Soon,ord:Soon,warp:Soon,set:Soon};
++const PAGES={dash:Dashboard,inb:Inbounds,plan:Soon,ord:Soon,warp:Soon,set:Soon};
+ const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=useState(g());useEffect(()=>{const f=()=>setH(g());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);return PAGES[h]?h:'dash'};
+ 
+ function Shell({rerender}){
+diff -ruN a/internal/web/web.go b/internal/web/web.go
+--- a/internal/web/web.go	2026-12-21 03:30:34.658859674 +0000
++++ b/internal/web/web.go	2026-12-21 03:30:34.664263812 +0000
+@@ -181,7 +181,7 @@
+ func (s *Server) panelMux() http.Handler {
+ 	mux := http.NewServeMux()
+ 	// Every URL in the pages below is relative on purpose: the panel lives under a random base path.
+-	const uiCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
++	const uiCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'"
+ 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+ 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+ 		w.Header().Set("Content-Security-Policy", uiCSP)
+@@ -795,7 +795,7 @@
+ // ---------- settings ----------
+ 
+ var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
+-	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text"}
++	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock"}
+ 
+ var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
+ 
+@@ -818,6 +818,7 @@
+ 		return
+ 	}
+ 	restart := false
++	adOld := s.St.Setting("adblock") == "1"
+ 	for _, k := range editable {
+ 		v, ok := in[k]
+ 		if !ok {
+@@ -846,6 +847,10 @@
+ 				fail(w, 400, errors.New("invalid subscription path; use letters, numbers, slash, dash or underscore"))
+ 				return
+ 			}
++		case "adblock":
++			if v != "1" {
++				v = "0"
++			}
+ 		case "web_base":
+ 			v = normBase(v)
+ 		case "cert_file", "key_file":
+@@ -866,6 +871,12 @@
+ 			}
+ 		}
+ 	}
++	if v, ok := in["adblock"]; ok && (strings.TrimSpace(v) == "1") != adOld {
++		if err := s.X.Restart(); err != nil {
++			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
++			return
++		}
++	}
+ 	if u := strings.TrimSpace(in["username"]); u != "" && u != s.St.Setting("username") {
+ 		_ = s.St.SetSetting("username", u)
+ 		_ = s.St.SetSetting("session_secret", auth.RandString(48))
+diff -ruN a/internal/xray/xray.go b/internal/xray/xray.go
+--- a/internal/xray/xray.go	2026-12-21 03:30:34.659080447 +0000
++++ b/internal/xray/xray.go	2026-12-21 03:30:34.664985582 +0000
+@@ -127,7 +127,43 @@
+ 	return st, nil
+ }
+ 
++// BuildConfig renders the full Xray config from the database, applying the optional ad blocker.
+ func (m *Manager) BuildConfig() ([]byte, error) {
++	b, err := m.buildBase()
++	if err != nil || m.St.Setting("adblock") != "1" {
++		return b, err
++	}
++	return withAdBlock(b)
++}
++
++// withAdBlock routes well-known ad and tracker domains (geosite:category-ads-all, shipped with Xray)
++// to the blackhole outbound. It is inserted right after the leading private-network and bittorrent
++// blocks so it also wins over any rule appended after them (for example WARP routes).
++func withAdBlock(cfg []byte) ([]byte, error) {
++	var doc map[string]any
++	if err := json.Unmarshal(cfg, &doc); err != nil {
++		return nil, err
++	}
++	rt, ok := doc["routing"].(map[string]any)
++	if !ok {
++		return cfg, nil
++	}
++	rules, _ := rt["rules"].([]any)
++	at := 0
++	for i, r := range rules {
++		if rm, ok := r.(map[string]any); ok {
++			if _, isProto := rm["protocol"]; isProto {
++				at = i + 1
++			}
++		}
++	}
++	rule := map[string]any{"type": "field", "domain": []string{"geosite:category-ads-all"}, "outboundTag": "block"}
++	out := append(append(append([]any{}, rules[:at]...), rule), rules[at:]...)
++	rt["rules"] = out
++	return json.MarshalIndent(doc, "", "  ")
++}
++
++func (m *Manager) buildBase() ([]byte, error) {
+ 	inbs, err := m.St.Inbounds()
+ 	if err != nil {
+ 		return nil, err
+diff -ruN a/internal/xray/xray_test.go b/internal/xray/xray_test.go
+--- a/internal/xray/xray_test.go	2026-12-21 03:30:34.659093599 +0000
++++ b/internal/xray/xray_test.go	2026-12-21 03:30:34.664960127 +0000
+@@ -262,3 +262,30 @@
+ 		t.Fatalf("unexpected WARP routes: %#v", routed)
+ 	}
+ }
++
++func TestWithAdBlock(t *testing.T) {
++	base, err := Build([]store.Inbound{{ID: 1, Port: 20001, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}}, nil, "", "", time.Now().Unix())
++	if err != nil {
++		t.Fatal(err)
++	}
++	out, err := withAdBlock(base)
++	if err != nil {
++		t.Fatal(err)
++	}
++	var doc struct {
++		Routing struct {
++			Rules []struct {
++				Protocol    []string `json:"protocol"`
++				Domain      []string `json:"domain"`
++				OutboundTag string   `json:"outboundTag"`
++			} `json:"rules"`
++		} `json:"routing"`
++	}
++	if err := json.Unmarshal(out, &doc); err != nil {
++		t.Fatal(err)
++	}
++	r := doc.Routing.Rules
++	if len(r) < 4 || len(r[2].Protocol) == 0 || len(r[3].Domain) != 1 || r[3].Domain[0] != "geosite:category-ads-all" || r[3].OutboundTag != "block" {
++		t.Fatalf("ad rule must directly follow the bittorrent block: %+v", r)
++	}
++}
