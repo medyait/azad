@@ -1,0 +1,294 @@
+#!/usr/bin/env bash
+# Azad — medyait · designed by Saeed
+# azad management tool (installed as /usr/bin/azad). Run without arguments for the menu.
+set -Eeuo pipefail
+
+INSTALL_DIR=/usr/local/azad
+DATA_DIR=/etc/azad
+CERT_DIR=$DATA_DIR/cert
+SERVICE=azad
+BIN="$INSTALL_DIR/azad"
+export AZAD_DIR=$DATA_DIR
+
+red() { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+grn() { printf '\033[32m%s\033[0m\n' "$*"; }
+ylw() { printf '\033[33m%s\033[0m\n' "$*"; }
+cyn() { printf '\033[36m%s\033[0m\n' "$*"; }
+mag() { printf '\033[35m%s\033[0m\n' "$*"; }
+blu() { printf '\033[34m%s\033[0m\n' "$*"; }
+
+panel_link() {
+  local u; u=$("$BIN" setting -show 2>/dev/null | sed -n 's/^url[[:space:]]*:[[:space:]]*//p' | head -1)
+  [ -n "$u" ] || u='(domain/IP not configured)'
+  printf '\033[44;33m  PANEL: %s  \033[0m\n' "$u"
+}
+
+draw_table() {
+  local color=$1 title=$2; shift 2
+  printf '\n%b╔══════════════════════════════════════════════════════════════════════╗%b\n' "$color" '\033[0m'
+  printf '%b║ %-68s ║%b\n' "$color" "$title" '\033[0m'
+  printf '%b╠══════════════════════════════════╦══════════════════════════════════╣%b\n' "$color" '\033[0m'
+  local row left right
+  for row in "$@"; do IFS='|' read -r left right <<< "$row"; printf '%b║%b %-32.32s %b║%b %-32.32s %b║%b\n' "$color" '\033[0m' "$left" "$color" '\033[0m' "$right" "$color" '\033[0m'; done
+  printf '%b╚══════════════════════════════════╩══════════════════════════════════╝%b\n' "$color" '\033[0m'
+}
+die() { red "ERROR: $*"; exit 1; }
+need_root() { [ "$(id -u)" -eq 0 ] || die "run as root"; }
+repo() { cat "$INSTALL_DIR/repo" 2>/dev/null || die "repo not recorded; reinstall with install.sh"; }
+
+cmd_backup() {  # backup [FILE]   (set AZAD_BACKUP_PASS to encrypt with AES-256)
+  local out=${1:-"azad-backup-$(date +%Y%m%d-%H%M%S).db.gz"}
+  "$BIN" backup -o "$out" >/dev/null
+  if [ -n "${AZAD_BACKUP_PASS:-}" ]; then
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:AZAD_BACKUP_PASS -in "$out" -out "$out.enc"
+    rm -f "$out"; out="$out.enc"
+  fi
+  chmod 600 "$out"; echo "$out"
+}
+
+cmd_restore() {  # restore FILE
+  need_root
+  local f=${1:-}; [ -f "$f" ] || die "usage: azad restore FILE"
+  local tmp=""
+  case "$f" in
+    *.enc)
+      [ -n "${AZAD_BACKUP_PASS:-}" ] || die "encrypted backup: export AZAD_BACKUP_PASS first"
+      tmp=$(mktemp); trap 'rm -f "$tmp"' RETURN
+      openssl enc -d -aes-256-cbc -pbkdf2 -pass env:AZAD_BACKUP_PASS -in "$f" -out "$tmp" || die "wrong password or corrupt file"
+      f=$tmp;;
+  esac
+  mkdir -p "$DATA_DIR/backups"
+  "$BIN" backup -o "$DATA_DIR/backups/before-restore-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null 2>&1 || true
+  systemctl stop "$SERVICE"
+  "$BIN" restore -f "$f"
+  systemctl start "$SERVICE"
+  grn "restored and started"
+}
+
+cmd_migrate() {  # migrate user@host [--ssh-port N] [--domain NAME]
+  need_root
+  local target=${1:-}; shift || true
+  [ -n "$target" ] || die "usage: azad migrate user@new-server [--ssh-port 22] [--domain NAME] [--email ADDR]"
+  local sshp=22 domain="" email=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --ssh-port) sshp=$2; shift 2;; --domain) domain=$2; shift 2;; --email) email=$2; shift 2;;
+      *) die "unknown option $1";;
+    esac
+  done
+  local snap; snap=$(mktemp -d); trap 'rm -rf "$snap"' RETURN
+  local f="$snap/azad-migrate.db.gz"
+  "$BIN" backup -o "$f" >/dev/null
+  local SSH=(ssh -p "$sshp" -o StrictHostKeyChecking=accept-new) 
+  echo "==> Copying backup to $target"
+  scp -P "$sshp" -o StrictHostKeyChecking=accept-new "$f" "$target:/root/azad-migrate.db.gz"
+  echo "==> Installing + restoring on $target"
+  # shellcheck disable=SC2029
+  "${SSH[@]}" "$target" "AZAD_REPO=$(repo) bash <(curl -fsSL https://raw.githubusercontent.com/$(repo)/main/install.sh) --restore /root/azad-migrate.db.gz ${domain:+--domain $domain} ${email:+--email $email}; shred -u /root/azad-migrate.db.gz 2>/dev/null || rm -f /root/azad-migrate.db.gz"
+  grn "Migration finished."
+  ylw "Next: point your DNS (or customers' sub domain) to the new server, test the panel, then stop the old one: systemctl disable --now $SERVICE"
+  ylw "Users keep their links as long as the domain stays the same."
+}
+
+cmd_ssl() {  # ssl --domain D [--email E] [--cf-token T | env CF_TOKEN] [--renew] [--no-restart]
+  need_root
+  local domain="" email="" restart=1 cftoken="${CF_TOKEN:-}"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --domain) domain=$2; shift 2;; --email) email=$2; shift 2;; --no-restart) restart=0; shift;;
+      --cf-token) cftoken=$2; shift 2;;
+      --renew) "$HOME/.acme.sh/acme.sh" --cron; return;;
+      *) die "unknown option $1";;
+    esac
+  done
+  [ -n "$domain" ] || die "usage: azad ssl --domain example.com [--email you@example.com]"
+  [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || die "invalid domain"
+  local myip dnsip LISTEN_V6=0
+  myip=$(curl -4fsS --max-time 8 https://api.ipify.org 2>/dev/null || true)
+  if [ -z "$cftoken" ]; then
+    # HTTP-01 mode: DNS must point straight at this server (Cloudflare proxy OFF / grey cloud while issuing).
+    dnsip=$(getent ahostsv4 "$domain" | awk 'NR==1{print $1}')
+    [ -n "$dnsip" ] || die "$domain does not resolve. Create an A record pointing to ${myip:-this server} first."
+    if [ -n "$myip" ] && [ "$dnsip" != "$myip" ]; then
+      die "$domain resolves to $dnsip but this server is $myip. If the domain is behind Cloudflare's proxy (orange cloud), either turn it grey while issuing, or use DNS validation: export CF_TOKEN=... and rerun."
+    fi
+    local who; who=$(ss -ltnp 2>/dev/null | awk '$4 ~ /:80$/' | head -3)
+    if [ -n "$who" ]; then
+      red "port 80 is already used by:"; echo "$who" >&2
+      die "stop that service first (e.g. systemctl stop nginx apache2), then retry"
+    fi
+    # Let's Encrypt prefers IPv6: a stale AAAA record that does not point here makes validation fail.
+    local aaaa; aaaa=$(getent ahostsv6 "$domain" 2>/dev/null | awk '$1 !~ /^::[fF]{4}:/ {print $1; exit}')  # skip IPv4-mapped (::ffff:a.b.c.d) answers: they are NOT real AAAA records
+    if [ -n "$aaaa" ]; then
+      local my6; my6=$(curl -6fsS --max-time 6 https://api64.ipify.org 2>/dev/null || true)
+      if [ -n "$my6" ] && [ "$aaaa" = "$my6" ]; then
+        LISTEN_V6=1
+      else
+        die "$domain has an AAAA (IPv6) record ($aaaa) that does not point to this server. Delete the AAAA record at your DNS provider (or point it here), wait a few minutes and retry."
+      fi
+    fi
+  fi
+  if [ ! -x "$HOME/.acme.sh/acme.sh" ]; then
+    curl -fsSL https://get.acme.sh | sh -s "email=${email:-admin@$domain}" >/dev/null
+  fi
+  local acme="$HOME/.acme.sh/acme.sh"
+  "$acme" --set-default-ca --server letsencrypt >/dev/null
+  local acmelog="$DATA_DIR/acme.log"
+  local issue_args=(--standalone --httpport 80)
+  [ "$LISTEN_V6" -eq 0 ] || issue_args+=(--listen-v6)
+  if [ -n "$cftoken" ]; then export CF_Token="$cftoken"; issue_args=(--dns dns_cf); fi
+  "$acme" --issue -d "$domain" "${issue_args[@]}" --keylength ec-256 --log "$acmelog" || {
+    # exit code 2 = "not due for renewal yet" — fine if the cert already exists
+    if [ ! -s "$HOME/.acme.sh/${domain}_ecc/fullchain.cer" ]; then
+      red "---- last lines of $acmelog ----"; tail -n 25 "$acmelog" >&2 || true
+      ylw "Common causes: (1) port 80 blocked by the cloud firewall / Security Group / provider panel, or by iptables on the server (run: azad doctor);"
+      ylw "(2) DNS A record not pointing here yet, or a wrong AAAA record; (3) Let's Encrypt rate limit after several failed tries (wait ~1 hour)."
+      die "certificate issue failed"
+    fi
+  }
+  mkdir -p "$CERT_DIR"; chmod 700 "$CERT_DIR"
+  "$acme" --install-cert -d "$domain" --ecc --fullchain-file "$CERT_DIR/fullchain.pem" --key-file "$CERT_DIR/privkey.pem" \
+    --reloadcmd "systemctl restart $SERVICE" >/dev/null
+  chmod 600 "$CERT_DIR/privkey.pem"
+  "$BIN" setting -domain "$domain" -cert "$CERT_DIR/fullchain.pem" -key "$CERT_DIR/privkey.pem" >/dev/null
+  grn "SSL ready for $domain (auto-renewal via acme.sh cron)"
+  if [ "$restart" -eq 1 ]; then systemctl restart "$SERVICE"; fi
+}
+
+cmd_warp_install() {
+  need_root
+  command -v curl >/dev/null || die "curl is required"
+  if ! command -v jq >/dev/null; then
+    if command -v apt-get >/dev/null; then apt-get update -y >/dev/null && apt-get install -y jq >/dev/null
+    elif command -v dnf >/dev/null; then dnf install -y jq >/dev/null
+    elif command -v yum >/dev/null; then yum install -y jq >/dev/null
+    else die "jq is required to verify the wgcf release"; fi
+  fi
+  local arch asset api digest tmp
+  case "$(uname -m)" in x86_64|amd64) arch=amd64;; aarch64|arm64) arch=arm64;; *) die "unsupported architecture for wgcf";; esac
+  asset="wgcf_2.3.1_linux_${arch}"
+  api=$(curl -fsSL https://api.github.com/repos/ViRb3/wgcf/releases/tags/v2.3.1) || die "could not read wgcf release metadata"
+  digest=$(printf '%s' "$api" | jq -r --arg n "$asset" '.assets[] | select(.name==$n) | .digest // empty' | head -1)
+  [[ "$digest" =~ ^sha256:[0-9a-fA-F]{64}$ ]] || die "GitHub did not provide a SHA-256 digest for $asset; refusing an unverified binary"
+  tmp=$(mktemp); trap 'rm -f "$tmp"' RETURN
+  curl -fL --retry 3 -o "$tmp" "https://github.com/ViRb3/wgcf/releases/download/v2.3.1/$asset" || die "wgcf download failed"
+  printf '%s  %s\n' "${digest#sha256:}" "$tmp" | sha256sum -c - >/dev/null || die "wgcf checksum mismatch"
+  install -m 0755 "$tmp" "$INSTALL_DIR/bin/wgcf"
+  grn "wgcf 2.3.1 installed and checksum verified"
+}
+
+cmd_warp_menu() {
+  if [ ! -x "$INSTALL_DIR/bin/wgcf" ]; then
+    ylw "wgcf is not installed."
+    read -r -p "Install verified wgcf binary now? [y/N] " a
+    [ "${a,,}" = y ] && cmd_warp_install || return 0
+  fi
+  if [ -f "$DATA_DIR/warp/wgcf-profile.conf" ]; then
+    grn "WARP profile exists: $DATA_DIR/warp/wgcf-profile.conf"
+    (cd "$DATA_DIR/warp" && "$INSTALL_DIR/bin/wgcf" status) || true
+  else
+    ylw "No WARP profile yet. Open the admin panel → Cloudflare WARP → Create account."
+  fi
+  panel_link
+}
+
+cmd_doctor() {
+  echo "== service";  systemctl is-active "$SERVICE" || true
+  echo "== recent panel log"; journalctl -u "$SERVICE" -n 25 --no-pager 2>/dev/null || true
+  echo "== xray binary"; ls -l "$INSTALL_DIR/bin/xray" 2>&1; "$INSTALL_DIR/bin/xray" version 2>&1 | head -1 || true
+  echo "== xray config test"
+  if [ -f "$DATA_DIR/xray-config.json" ]; then
+    XRAY_LOCATION_ASSET="$INSTALL_DIR/bin" "$INSTALL_DIR/bin/xray" run -test -c "$DATA_DIR/xray-config.json" 2>&1 | tail -8 || true
+  else
+    ylw "no $DATA_DIR/xray-config.json yet (the panel could not even generate/validate a config; see the log above)"
+  fi
+  echo "== xray log"; tail -n 15 "$DATA_DIR/xray.log" 2>/dev/null || echo "(no xray.log: Xray was never started)"
+  echo "== listening ports"; ss -ltnp 2>/dev/null | grep -E 'azad|xray|:80 ' || echo "(nothing from azad/xray)"
+  echo "== settings"; "$BIN" setting -show || true
+  local d; d=$("$BIN" setting -show 2>/dev/null | awk -F': *' '/^domain/ {print $2}')
+  if [ -n "$d" ] && [[ "$d" =~ [A-Za-z] ]]; then
+    echo "== DNS for $d"
+    echo "A    : $(getent ahostsv4 "$d" | awk 'NR==1{print $1}')    (this server: $(curl -4fsS --max-time 6 https://api.ipify.org 2>/dev/null))"
+    echo "AAAA : $(getent ahostsv6 "$d" | awk '$1 !~ /^::[fF]{4}:/ {print $1; exit}')    (should be empty unless it points here)"
+  fi
+  echo "== firewall on this server"
+  command -v ufw >/dev/null && ufw status 2>/dev/null | head -8
+  iptables -S INPUT 2>/dev/null | grep -E 'REJECT|DROP|dport (80|443)' | head -8 || true
+  ylw "Port 80 also has to be open in the CLOUD firewall (AWS Security Group / provider panel) — it cannot be checked from inside the server."
+  ylw "Send this whole output when asking for help (it contains no passwords)."
+}
+
+cmd_update() {
+  need_root
+  # shellcheck disable=SC2068
+  AZAD_REPO="$(repo)" bash <(curl -fsSL "https://raw.githubusercontent.com/$(repo)/main/install.sh") --update $@
+}
+
+cmd_uninstall() {
+  need_root
+  read -r -p "Remove azad and Xray? [y/N] " a; [ "${a,,}" = y ] || exit 0
+  systemctl disable --now "$SERVICE" 2>/dev/null || true
+  rm -f /etc/systemd/system/azad.service /usr/bin/azad; systemctl daemon-reload
+  rm -rf "$INSTALL_DIR"
+  read -r -p "Also DELETE all data (users, orders, keys) in $DATA_DIR? [y/N] " b
+  if [ "${b,,}" = y ]; then rm -rf "$DATA_DIR"; else ylw "data kept in $DATA_DIR"; fi
+  grn "uninstalled"
+}
+
+menu() {
+  while true; do
+    echo
+    grn "                 AZAD — SERVER CONTROL CENTER"
+    draw_table '\033[36m' "SERVICE / PANEL" \
+      "1) Service status|2) Restart service" \
+      "3) Stop service|4) Show panel URL" \
+      "10) View service logs|5) Reset admin credentials"
+    draw_table '\033[35m' "BACKUP / RECOVERY / MIGRATION" \
+      "6) Create backup|7) Restore backup" \
+      "8) Migrate to another server|"
+    draw_table '\033[34m' "NETWORK / SECURITY" \
+      "9) Setup or renew SSL|14) Cloudflare WARP manager" \
+      "13) Diagnose server|"
+    draw_table '\033[33m' "MAINTENANCE / SYSTEM" \
+      "11) Update AZAD|12) Uninstall AZAD" \
+      "0) Exit|"
+    read -r -p "Select an option: " c
+    case "$c" in
+      1) systemctl status "$SERVICE" --no-pager | head -12;;
+      2) need_root; systemctl restart "$SERVICE"; grn "restarted";;
+      3) need_root; systemctl stop "$SERVICE"; ylw "stopped";;
+      4) panel_link;;
+      5) read -r -p "new username (blank = keep): " u; read -r -s -p "new password (min 8): " p; echo
+         args=(); [ -z "$u" ] || args+=(-username "$u"); [ -z "$p" ] || args+=(-password "$p")
+         [ ${#args[@]} -eq 0 ] || { "$BIN" setting "${args[@]}" >/dev/null; need_root; systemctl restart "$SERVICE"; grn "updated"; };;
+      6) cmd_backup;;
+      7) read -r -p "backup file: " f; cmd_restore "$f";;
+      8) read -r -p "target (user@host): " t; read -r -p "domain on new server (blank = none): " d; cmd_migrate "$t" ${d:+--domain "$d"};;
+      9) read -r -p "domain: " d; read -r -p "email (optional): " e; cmd_ssl --domain "$d" ${e:+--email "$e"};;
+      10) journalctl -u "$SERVICE" -n 80 --no-pager;;
+      11) cmd_update;;
+      12) cmd_uninstall; exit 0;;
+      13) cmd_doctor;;
+      14) cmd_warp_menu;;
+      0) exit 0;;
+      *) ylw "Invalid option";;
+    esac
+  done
+}
+
+case "${1:-menu}" in
+  menu) menu;;
+  start|stop|restart|status|enable|disable) need_root; systemctl "$1" "$SERVICE";;
+  log|logs) journalctl -u "$SERVICE" -f;;
+  setting) shift; "$BIN" setting "$@"; ylw "restart to apply port/path/cert changes: azad restart";;
+  backup) shift; cmd_backup "$@";;
+  restore) shift; cmd_restore "$@";;
+  migrate) shift; cmd_migrate "$@";;
+  ssl) shift; cmd_ssl "$@";;
+  update) shift; cmd_update "$@";;
+  uninstall) cmd_uninstall;;
+  warp) shift; case "${1:-menu}" in install) cmd_warp_install;; *) cmd_warp_menu;; esac;;
+  doctor) cmd_doctor;;
+  version) "$BIN" version;;
+  *) echo "usage: azad [start|stop|restart|status|log|setting|backup|restore|migrate|ssl|doctor|update|uninstall|warp|version]"; exit 2;;
+esac

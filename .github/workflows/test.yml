@@ -1,0 +1,26 @@
+# Full test suite (real SQLite + real Xray + real traffic). Kept separate from "release" on purpose:
+# a flaky network test must never block publishing a new version.
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: go mod tidy
+      - name: Download Xray-core for the integration tests
+        run: |
+          curl -fsSL -o /tmp/xray.zip https://github.com/XTLS/Xray-core/releases/latest/download/Xray-linux-64.zip
+          mkdir -p /tmp/xray && unzip -q /tmp/xray.zip -d /tmp/xray && chmod +x /tmp/xray/xray
+          echo "XRAY_TEST_BIN=/tmp/xray/xray" >> "$GITHUB_ENV"
+      - run: go vet ./...
+      # Integration tests start real Xray instances that share the default API port.
+      # Run packages serially to avoid cross-package port collisions.
+      - run: go test -p 1 ./... -count=1

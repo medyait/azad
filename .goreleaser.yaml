@@ -1,0 +1,22 @@
+version: 2
+project_name: azad
+before:
+  hooks: [go mod tidy]
+builds:
+  - id: azad
+    main: ./cmd/azad
+    binary: azad
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    ldflags: ["-s -w -X main.version={{.Version}}"]
+archives:
+  - id: default
+    formats: [tar.gz]
+    name_template: "azad_{{ .Os }}_{{ .Arch }}"
+    wrap_in_directory: false
+    files: [azad.sh, azad.service]
+checksum:
+  name_template: checksums.txt
+changelog:
+  disable: true

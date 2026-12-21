@@ -1,0 +1,290 @@
+// Azad — medyait · designed by Saeed
+
+// Package service holds the business logic shared by the web panel and the Telegram bot,
+// so "buy in bot" and "create in panel" always run exactly the same code path.
+package service
+
+import (
+	"errors"
+	"fmt"
+	"html"
+	"log"
+	"os"
+	"strings"
+	"time"
+
+	"azad/internal/auth"
+	"azad/internal/qr"
+	"azad/internal/store"
+	"azad/internal/xray"
+)
+
+var ErrNotPending = errors.New("order is not awaiting approval (already processed?)")
+
+type Service struct {
+	St *store.Store
+	X  *xray.Manager
+	// Notify sends an HTML-formatted message to a Telegram chat (set by main; may be nil).
+	Notify func(chatID int64, text string)
+	// NotifyPhoto sends a PNG image (used for the QR code of a new subscription; may be nil).
+	NotifyPhoto func(chatID int64, png []byte, caption string)
+}
+
+func fileExists(p string) bool {
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// TLSEnabled reports whether the panel serves HTTPS (certificate + key files exist).
+func (s *Service) TLSEnabled() bool {
+	return fileExists(s.St.Setting("cert_file")) && fileExists(s.St.Setting("key_file"))
+}
+
+// SubURL returns the public subscription URL for a sub id.
+func (s *Service) SubURL(subID string) string {
+	host := s.St.Setting("server_domain")
+	if host == "" {
+		path := strings.Trim(s.St.Setting("sub_path"), "/")
+		if path == "" {
+			path = "sub"
+		}
+		return "/" + path + "/" + subID
+	}
+	scheme := "http"
+	if s.TLSEnabled() {
+		scheme = "https"
+	}
+	port := s.St.Setting("sub_port")
+	if port == "" {
+		port = s.St.Setting("web_port")
+	}
+	path := strings.Trim(s.St.Setting("sub_path"), "/")
+	if path == "" {
+		path = "sub"
+	}
+	return fmt.Sprintf("%s://%s:%s/%s/%s", scheme, host, port, path, subID)
+}
+
+// SubQR renders the subscription URL as a PNG QR code. It needs an absolute URL (server_domain set).
+func (s *Service) SubQR(subID string) ([]byte, error) {
+	u := s.SubURL(subID)
+	if !strings.HasPrefix(u, "http") {
+		return nil, errors.New("set server_domain in settings so links are absolute")
+	}
+	return qr.PNG(u, 512)
+}
+
+// ---------- clients ----------
+
+func (s *Service) CreateClient(c *store.Client) error {
+	inb, err := s.St.Inbound(c.InboundID)
+	if err != nil {
+		return errors.New("inbound not found")
+	}
+	if c.UUID == "" {
+		c.UUID = auth.UUID()
+	}
+	if c.SubID == "" {
+		c.SubID = auth.RandString(16)
+	}
+	if c.Email == "" {
+		c.Email = "u" + auth.RandString(8)
+	}
+	c.CreatedAt = time.Now().Unix()
+	if err := s.St.InsertClient(c); err != nil {
+		return err
+	}
+	// The sale/creation is already durable; a sync problem is logged and healed by the watchdog job.
+	if inb.Enable && xray.Eligible(*c, time.Now().Unix()) {
+		if err := s.X.AddUser(inb, *c); err != nil {
+			if err := s.X.Restart(); err != nil {
+				log.Printf("xray sync after create failed: %v", err)
+			}
+		}
+	}
+	return nil
+}
+
+func (s *Service) removeLive(c store.Client) {
+	inb, err := s.St.Inbound(c.InboundID)
+	if err != nil {
+		return
+	}
+	if err := s.X.RemoveUser(inb, c.Email); err != nil {
+		if err := s.X.Restart(); err != nil {
+			log.Printf("xray sync after remove failed: %v", err)
+		}
+	}
+}
+
+// DisableClient turns a client off (quota/expiry/admin) and drops it from the running core.
+func (s *Service) DisableClient(c store.Client) error {
+	c.Enable = false
+	if err := s.St.SaveClient(c); err != nil {
+		return err
+	}
+	s.removeLive(c)
+	return nil
+}
+
+func (s *Service) DeleteClient(id int64) error {
+	c, err := s.St.Client(id)
+	if err != nil {
+		return err
+	}
+	if err := s.St.DeleteClient(id); err != nil {
+		return err
+	}
+	s.removeLive(c)
+	return nil
+}
+
+// ---------- orders ----------
+
+func (s *Service) defaultInbound() (int64, error) {
+	if id := int64(s.St.SettingInt("default_inbound_id", 0)); id > 0 {
+		if i, err := s.St.Inbound(id); err == nil && i.Enable {
+			return id, nil
+		}
+	}
+	inbs, err := s.St.Inbounds()
+	if err != nil {
+		return 0, err
+	}
+	for _, i := range inbs {
+		if i.Enable {
+			return i.ID, nil
+		}
+	}
+	return 0, errors.New("no enabled inbound exists; create one in the panel first")
+}
+
+// DeliveredMessage is the HTML message sent to the buyer after approval.
+func (s *Service) DeliveredMessage(c store.Client, planName string, renewed bool) string {
+	title := "✅ سرویس شما آماده شد"
+	if renewed {
+		title = "✅ سرویس شما تمدید شد"
+	}
+	exp := "نامحدود"
+	if c.Expiry > 0 {
+		exp = time.Unix(c.Expiry, 0).Format("2006-01-02")
+	}
+	vol := "نامحدود"
+	if c.TotalBytes > 0 {
+		vol = fmt.Sprintf("%.0f گیگابایت", float64(c.TotalBytes)/(1<<30))
+	}
+	return fmt.Sprintf("%s\n\nپلن: %s\nحجم: %s\nانقضا: %s\n\nلینک اشتراک (کپی و در برنامه اضافه کنید):\n<code>%s</code>\n\nبرنامه‌های پیشنهادی: v2rayNG، Hiddify، Streisand",
+		title, html.EscapeString(planName), vol, exp, html.EscapeString(s.SubURL(c.SubID)))
+}
+
+// ApproveOrder delivers (or renews) the service for an order. It is idempotent: only one caller wins.
+func (s *Service) ApproveOrder(id int64) (store.Client, error) {
+	var zero store.Client
+	o, err := s.St.Order(id)
+	if err != nil {
+		return zero, err
+	}
+	ok, err := s.St.Transition(id, []string{"pending", "review"}, "processing")
+	if err != nil {
+		return zero, err
+	}
+	if !ok {
+		return zero, ErrNotPending
+	}
+	revert := func(e error) (store.Client, error) {
+		_, _ = s.St.Transition(id, []string{"processing"}, "review")
+		return zero, e
+	}
+	plan, err := s.St.Plan(o.PlanID)
+	if err != nil {
+		return revert(errors.New("plan no longer exists"))
+	}
+
+	var c store.Client
+	renewed := o.ClientID != 0
+	if renewed {
+		c, err = s.St.Client(o.ClientID)
+		if err != nil {
+			return revert(errors.New("client to renew not found"))
+		}
+		c.Up, c.Down = 0, 0
+		c.TotalBytes = plan.TotalGB << 30
+		c.Expiry = 0
+		if plan.Days > 0 {
+			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
+		}
+		wasEnabled := c.Enable
+		c.Enable = true
+		if err := s.St.SaveClient(c); err != nil {
+			return revert(err)
+		}
+		inb, ierr := s.St.Inbound(c.InboundID)
+		if ierr == nil && inb.Enable && !wasEnabled {
+			if err := s.X.AddUser(inb, c); err != nil {
+				if err := s.X.Restart(); err != nil {
+					log.Printf("xray sync after renew failed: %v", err)
+				}
+			}
+		}
+	} else {
+		inbID, err := s.defaultInbound()
+		if err != nil {
+			return revert(err)
+		}
+		c = store.Client{
+			InboundID: inbID, Email: fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5)),
+			Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername, TotalBytes: plan.TotalGB << 30,
+		}
+		if plan.Days > 0 {
+			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
+		}
+		if err := s.CreateClient(&c); err != nil {
+			return revert(err)
+		}
+	}
+	if err := s.St.FinishOrder(id, c.ID); err != nil {
+		log.Printf("order %d delivered but status update failed: %v", id, err)
+	}
+	if s.Notify != nil && o.TgUserID != 0 {
+		s.Notify(o.TgUserID, s.DeliveredMessage(c, o.PlanName, renewed))
+	}
+	if s.NotifyPhoto != nil && o.TgUserID != 0 {
+		if png, err := s.SubQR(c.SubID); err == nil {
+			s.NotifyPhoto(o.TgUserID, png, "QR کد اشتراک — با برنامه اسکن کنید")
+		}
+	}
+	return c, nil
+}
+
+func (s *Service) RejectOrder(id int64) error {
+	o, err := s.St.Order(id)
+	if err != nil {
+		return err
+	}
+	ok, err := s.St.Transition(id, []string{"pending", "review"}, "rejected")
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotPending
+	}
+	if s.Notify != nil && o.TgUserID != 0 {
+		s.Notify(o.TgUserID, "❌ پرداخت شما تأیید نشد. اگر اشتباهی رخ داده با پشتیبانی تماس بگیرید.")
+	}
+	return nil
+}
+
+// AdminIDs parses the bot_admin_ids setting.
+func (s *Service) AdminIDs() []int64 {
+	var out []int64
+	for _, p := range strings.FieldsFunc(s.St.Setting("bot_admin_ids"), func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+		var n int64
+		if _, err := fmt.Sscan(p, &n); err == nil && n != 0 {
+			out = append(out, n)
+		}
+	}
+	return out
+}

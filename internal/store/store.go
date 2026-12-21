@@ -1,0 +1,608 @@
+// Azad — medyait · designed by Saeed
+
+// Package store: SQLite persistence for settings, inbounds, clients, plans and orders.
+package store
+
+import (
+	"compress/gzip"
+	"database/sql"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+type Store struct {
+	DB   *sql.DB
+	Path string
+}
+
+type Inbound struct {
+	ID          int64  `json:"id"`
+	Remark      string `json:"remark"`
+	Port        int    `json:"port"`
+	Protocol    string `json:"protocol"` // vless | vmess | trojan
+	Network     string `json:"network"`  // tcp | ws | grpc
+	Security    string `json:"security"` // none | tls | reality
+	Host        string `json:"host"`     // ws Host header / tls SNI
+	Path        string `json:"path"`     // ws path / grpc serviceName
+	RealityDest string `json:"realityDest"`
+	RealitySNI  string `json:"realitySni"`
+	RealityPriv string `json:"realityPrivateKey"`
+	RealityPub  string `json:"realityPublicKey"`
+	RealitySID  string `json:"realityShortId"`
+	Fingerprint string `json:"fingerprint"`
+	Enable      bool   `json:"enable"`
+}
+
+type Client struct {
+	ID         int64  `json:"id"`
+	InboundID  int64  `json:"inboundId"`
+	Email      string `json:"email"`
+	UUID       string `json:"uuid"`
+	TotalBytes int64  `json:"totalBytes"` // 0 = unlimited
+	Up         int64  `json:"up"`
+	Down       int64  `json:"down"`
+	Expiry     int64  `json:"expiry"` // unix seconds, 0 = never
+	Enable     bool   `json:"enable"`
+	SubID      string `json:"subId"`
+	TgUserID   int64  `json:"tgUserId"`
+	Note       string `json:"note"`
+	CreatedAt  int64  `json:"createdAt"`
+}
+
+type Plan struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	TotalGB int64  `json:"totalGb"` // 0 = unlimited
+	Days    int    `json:"days"`    // 0 = no expiry
+	Price   int64  `json:"price"`
+	Active  bool   `json:"active"`
+}
+
+type Order struct {
+	ID         int64  `json:"id"`
+	TgUserID   int64  `json:"tgUserId"`
+	TgUsername string `json:"tgUsername"`
+	PlanID     int64  `json:"planId"`
+	PlanName   string `json:"planName"`
+	Amount     int64  `json:"amount"`
+	Status     string `json:"status"`   // pending | review | processing | delivered | rejected | cancelled
+	ClientID   int64  `json:"clientId"` // set for renewals up-front, for new orders after delivery
+	ReceiptMsg int64  `json:"receiptMsg"`
+	CreatedAt  int64  `json:"createdAt"`
+}
+
+var schema = []string{
+	`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`,
+	`CREATE TABLE IF NOT EXISTS inbounds(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, remark TEXT NOT NULL DEFAULT '',
+		port INTEGER NOT NULL UNIQUE, protocol TEXT NOT NULL, network TEXT NOT NULL DEFAULT 'tcp',
+		security TEXT NOT NULL DEFAULT 'none', host TEXT NOT NULL DEFAULT '', path TEXT NOT NULL DEFAULT '',
+		reality_dest TEXT NOT NULL DEFAULT '', reality_sni TEXT NOT NULL DEFAULT '',
+		reality_priv TEXT NOT NULL DEFAULT '', reality_pub TEXT NOT NULL DEFAULT '',
+		reality_sid TEXT NOT NULL DEFAULT '', fingerprint TEXT NOT NULL DEFAULT 'chrome', enable INTEGER NOT NULL DEFAULT 1)`,
+	`CREATE TABLE IF NOT EXISTS clients(
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		inbound_id INTEGER NOT NULL REFERENCES inbounds(id) ON DELETE CASCADE,
+		email TEXT NOT NULL UNIQUE, uuid TEXT NOT NULL,
+		total_bytes INTEGER NOT NULL DEFAULT 0, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
+		expiry INTEGER NOT NULL DEFAULT 0, enable INTEGER NOT NULL DEFAULT 1, sub_id TEXT NOT NULL,
+		tg_user_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL DEFAULT 0)`,
+	`CREATE INDEX IF NOT EXISTS idx_clients_sub ON clients(sub_id)`,
+	`CREATE INDEX IF NOT EXISTS idx_clients_tg ON clients(tg_user_id)`,
+	`CREATE TABLE IF NOT EXISTS plans(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, total_gb INTEGER NOT NULL DEFAULT 0,
+		days INTEGER NOT NULL DEFAULT 30, price INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1)`,
+	`CREATE TABLE IF NOT EXISTS orders(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, tg_user_id INTEGER NOT NULL, tg_username TEXT NOT NULL DEFAULT '',
+		plan_id INTEGER NOT NULL, plan_name TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL DEFAULT 0,
+		status TEXT NOT NULL, client_id INTEGER NOT NULL DEFAULT 0, receipt_msg INTEGER NOT NULL DEFAULT 0,
+		created_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS support_tickets(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, tg_user_id INTEGER NOT NULL,
+		username TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
+		created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
+	`CREATE INDEX IF NOT EXISTS idx_support_user_status ON support_tickets(tg_user_id,status)`,
+}
+
+func Open(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1) // never run a query while iterating rows
+	for _, q := range schema {
+		if _, err := db.Exec(q); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate: %w", err)
+		}
+	}
+	// Additive migration: preserve existing inbound records and client relationships.
+	if err := ensureColumn(db, "inbounds", "fingerprint", "TEXT NOT NULL DEFAULT 'chrome'"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate fingerprint: %w", err)
+	}
+	_ = os.Chmod(path, 0o600)
+	return &Store{DB: db, Path: path}, nil
+}
+
+func ensureColumn(db *sql.DB, table, column, definition string) error {
+	rows, err := db.Query("PRAGMA table_info(" + table + ")")
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt any
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == column {
+			found = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	if found {
+		return nil
+	}
+	_, err = db.Exec("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition)
+	return err
+}
+
+func (s *Store) Close() error { return s.DB.Close() }
+
+// ---------- support ----------
+
+// OpenSupport returns the user's current open ticket or creates one.
+func (s *Store) OpenSupport(tg int64, username string) (int64, error) {
+	var id int64
+	err := s.DB.QueryRow("SELECT id FROM support_tickets WHERE tg_user_id=? AND status='open' ORDER BY id DESC LIMIT 1", tg).Scan(&id)
+	if err == nil {
+		_, _ = s.DB.Exec("UPDATE support_tickets SET username=?,updated_at=? WHERE id=?", username, time.Now().Unix(), id)
+		return id, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	now := time.Now().Unix()
+	res, err := s.DB.Exec("INSERT INTO support_tickets(tg_user_id,username,status,created_at,updated_at) VALUES(?,?,'open',?,?)", tg, username, now, now)
+	if err != nil {
+		return 0, err
+	}
+	return res.LastInsertId()
+}
+
+func (s *Store) OpenSupportForUser(tg int64) (id int64, err error) {
+	err = s.DB.QueryRow("SELECT id FROM support_tickets WHERE tg_user_id=? AND status='open' ORDER BY id DESC LIMIT 1", tg).Scan(&id)
+	return
+}
+
+func (s *Store) SupportTicket(id int64) (tg int64, status string, err error) {
+	err = s.DB.QueryRow("SELECT tg_user_id,status FROM support_tickets WHERE id=?", id).Scan(&tg, &status)
+	return
+}
+
+func (s *Store) CloseSupport(id int64) error {
+	res, err := s.DB.Exec("UPDATE support_tickets SET status='closed',updated_at=? WHERE id=? AND status='open'", time.Now().Unix(), id)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return errors.New("open support ticket not found")
+	}
+	return nil
+}
+
+// ---------- settings ----------
+
+func (s *Store) Setting(key string) string {
+	var v string
+	_ = s.DB.QueryRow("SELECT value FROM settings WHERE key=?", key).Scan(&v)
+	return v
+}
+
+func (s *Store) SettingInt(key string, def int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(s.Setting(key)))
+	if err != nil {
+		return def
+	}
+	return n
+}
+
+func (s *Store) SetSetting(key, val string) error {
+	_, err := s.DB.Exec("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", key, val)
+	return err
+}
+
+func (s *Store) AllSettings() (map[string]string, error) {
+	rows, err := s.DB.Query("SELECT key,value FROM settings")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	m := map[string]string{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		m[k] = v
+	}
+	return m, rows.Err()
+}
+
+// ---------- inbounds ----------
+
+type scanner interface{ Scan(...any) error }
+
+const inboundCols = "id,remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable"
+
+func scanInbound(sc scanner) (Inbound, error) {
+	var i Inbound
+	err := sc.Scan(&i.ID, &i.Remark, &i.Port, &i.Protocol, &i.Network, &i.Security, &i.Host, &i.Path,
+		&i.RealityDest, &i.RealitySNI, &i.RealityPriv, &i.RealityPub, &i.RealitySID, &i.Fingerprint, &i.Enable)
+	return i, err
+}
+
+func (s *Store) Inbounds() ([]Inbound, error) {
+	rows, err := s.DB.Query("SELECT " + inboundCols + " FROM inbounds ORDER BY id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Inbound{}
+	for rows.Next() {
+		i, err := scanInbound(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Inbound(id int64) (Inbound, error) {
+	return scanInbound(s.DB.QueryRow("SELECT "+inboundCols+" FROM inbounds WHERE id=?", id))
+}
+
+func (s *Store) SaveInbound(i *Inbound) error {
+	if i.ID == 0 {
+		res, err := s.DB.Exec(`INSERT INTO inbounds(remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path,
+			i.RealityDest, i.RealitySNI, i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable)
+		if err != nil {
+			return err
+		}
+		i.ID, _ = res.LastInsertId()
+		return nil
+	}
+	res, err := s.DB.Exec(`UPDATE inbounds SET remark=?,port=?,protocol=?,network=?,security=?,host=?,path=?,reality_dest=?,reality_sni=?,reality_priv=?,reality_pub=?,reality_sid=?,fingerprint=?,enable=? WHERE id=?`,
+		i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path, i.RealityDest, i.RealitySNI,
+		i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.ID)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errors.New("inbound not found")
+	}
+	return nil
+}
+
+func (s *Store) DeleteInbound(id int64) error {
+	var clients int
+	if err := s.DB.QueryRow("SELECT count(*) FROM clients WHERE inbound_id=?", id).Scan(&clients); err != nil {
+		return err
+	}
+	if clients > 0 {
+		return fmt.Errorf("cannot delete inbound %d: %d client(s) are attached; move or remove clients first", id, clients)
+	}
+	res, err := s.DB.Exec("DELETE FROM inbounds WHERE id=?", id)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return errors.New("inbound not found")
+	}
+	return nil
+}
+
+// ---------- clients ----------
+
+const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at"
+
+func scanClient(sc scanner) (Client, error) {
+	var c Client
+	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
+		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt)
+	return c, err
+}
+
+// Clients lists clients; where must be a trusted constant SQL fragment.
+func (s *Store) Clients(where string, args ...any) ([]Client, error) {
+	q := "SELECT " + clientCols + " FROM clients"
+	if where != "" {
+		q += " WHERE " + where
+	}
+	rows, err := s.DB.Query(q+" ORDER BY id", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Client{}
+	for rows.Next() {
+		c, err := scanClient(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Client(id int64) (Client, error) {
+	return scanClient(s.DB.QueryRow("SELECT "+clientCols+" FROM clients WHERE id=?", id))
+}
+
+func (s *Store) InsertClient(c *Client) error {
+	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
+		c.SubID, c.TgUserID, c.Note, c.CreatedAt)
+	if err != nil {
+		return err
+	}
+	c.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (s *Store) SaveClient(c Client) error {
+	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=? WHERE id=?`,
+		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.ID)
+	return err
+}
+
+func (s *Store) DeleteClient(id int64) error {
+	_, err := s.DB.Exec("DELETE FROM clients WHERE id=?", id)
+	return err
+}
+
+func (s *Store) AddUsage(email string, up, down int64) error {
+	_, err := s.DB.Exec("UPDATE clients SET up=up+?, down=down+? WHERE email=?", up, down, email)
+	return err
+}
+
+// ---------- plans ----------
+
+func (s *Store) Plans(onlyActive bool) ([]Plan, error) {
+	q := "SELECT id,name,total_gb,days,price,active FROM plans"
+	if onlyActive {
+		q += " WHERE active=1"
+	}
+	rows, err := s.DB.Query(q + " ORDER BY price, id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Plan{}
+	for rows.Next() {
+		var p Plan
+		if err := rows.Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Plan(id int64) (Plan, error) {
+	var p Plan
+	err := s.DB.QueryRow("SELECT id,name,total_gb,days,price,active FROM plans WHERE id=?", id).
+		Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active)
+	return p, err
+}
+
+func (s *Store) SavePlan(p *Plan) error {
+	if p.ID == 0 {
+		res, err := s.DB.Exec("INSERT INTO plans(name,total_gb,days,price,active) VALUES(?,?,?,?,?)", p.Name, p.TotalGB, p.Days, p.Price, p.Active)
+		if err != nil {
+			return err
+		}
+		p.ID, _ = res.LastInsertId()
+		return nil
+	}
+	_, err := s.DB.Exec("UPDATE plans SET name=?,total_gb=?,days=?,price=?,active=? WHERE id=?", p.Name, p.TotalGB, p.Days, p.Price, p.Active, p.ID)
+	return err
+}
+
+func (s *Store) DeletePlan(id int64) error {
+	_, err := s.DB.Exec("DELETE FROM plans WHERE id=?", id)
+	return err
+}
+
+// ---------- orders ----------
+
+const orderCols = "id,tg_user_id,tg_username,plan_id,plan_name,amount,status,client_id,receipt_msg,created_at"
+
+func scanOrder(sc scanner) (Order, error) {
+	var o Order
+	err := sc.Scan(&o.ID, &o.TgUserID, &o.TgUsername, &o.PlanID, &o.PlanName, &o.Amount, &o.Status, &o.ClientID, &o.ReceiptMsg, &o.CreatedAt)
+	return o, err
+}
+
+func (s *Store) InsertOrder(o *Order) error {
+	o.CreatedAt = time.Now().Unix()
+	res, err := s.DB.Exec(`INSERT INTO orders(tg_user_id,tg_username,plan_id,plan_name,amount,status,client_id,receipt_msg,created_at)
+		VALUES(?,?,?,?,?,?,?,?,?)`, o.TgUserID, o.TgUsername, o.PlanID, o.PlanName, o.Amount, o.Status, o.ClientID, o.ReceiptMsg, o.CreatedAt)
+	if err != nil {
+		return err
+	}
+	o.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (s *Store) Order(id int64) (Order, error) {
+	return scanOrder(s.DB.QueryRow("SELECT "+orderCols+" FROM orders WHERE id=?", id))
+}
+
+func (s *Store) Orders(limit int) ([]Order, error) {
+	rows, err := s.DB.Query("SELECT "+orderCols+" FROM orders ORDER BY id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Order{}
+	for rows.Next() {
+		o, err := scanOrder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, o)
+	}
+	return out, rows.Err()
+}
+
+// LatestPendingOrder returns the user's newest order still waiting for a receipt.
+func (s *Store) LatestPendingOrder(tg int64) (Order, error) {
+	return scanOrder(s.DB.QueryRow("SELECT "+orderCols+" FROM orders WHERE tg_user_id=? AND status='pending' ORDER BY id DESC LIMIT 1", tg))
+}
+
+// CancelPending cancels all of a user's orders that are still waiting for a receipt.
+func (s *Store) CancelPending(tg int64) error {
+	_, err := s.DB.Exec("UPDATE orders SET status='cancelled' WHERE tg_user_id=? AND status='pending'", tg)
+	return err
+}
+
+// Transition atomically moves an order from one of the given states to a new one.
+// It reports whether a row was changed, which makes approvals idempotent.
+func (s *Store) Transition(id int64, from []string, to string) (bool, error) {
+	ph := strings.TrimSuffix(strings.Repeat("?,", len(from)), ",")
+	args := []any{to, id}
+	for _, f := range from {
+		args = append(args, f)
+	}
+	res, err := s.DB.Exec("UPDATE orders SET status=? WHERE id=? AND status IN ("+ph+")", args...)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n == 1, nil
+}
+
+func (s *Store) SetReceipt(id, msg int64) error {
+	_, err := s.DB.Exec("UPDATE orders SET receipt_msg=?, status='review' WHERE id=? AND status='pending'", msg, id)
+	return err
+}
+
+func (s *Store) FinishOrder(id, clientID int64) error {
+	_, err := s.DB.Exec("UPDATE orders SET client_id=?, status='delivered' WHERE id=?", clientID, id)
+	return err
+}
+
+// ---------- backup / restore ----------
+
+// BackupGz writes a consistent gzip-compressed snapshot of the database to w.
+func (s *Store) BackupGz(w io.Writer) error {
+	tmp := filepath.Join(filepath.Dir(s.Path), fmt.Sprintf(".snap-%d.db", time.Now().UnixNano()))
+	defer os.Remove(tmp)
+	if _, err := s.DB.Exec("VACUUM INTO '" + strings.ReplaceAll(tmp, "'", "''") + "'"); err != nil {
+		return err
+	}
+	f, err := os.Open(tmp)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	zw := gzip.NewWriter(w)
+	if _, err := io.Copy(zw, f); err != nil {
+		return err
+	}
+	return zw.Close()
+}
+
+// BackupFile writes BackupGz output to a file (mode 0600).
+func (s *Store) BackupFile(path string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := s.BackupGz(f); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// RestoreGz replaces the database at dbPath with the snapshot in gzFile after validating it.
+// The panel service must be stopped while this runs.
+func RestoreGz(dbPath, gzFile string) error {
+	in, err := os.Open(gzFile)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	zr, err := gzip.NewReader(in)
+	if err != nil {
+		return fmt.Errorf("not a gzip backup: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		return err
+	}
+	tmp := dbPath + ".restore"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, zr); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	out.Close()
+	// validate: must open and contain our tables
+	chk, err := Open(tmp)
+	if err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("backup is not a valid database: %w", err)
+	}
+	var n int
+	err = chk.DB.QueryRow("SELECT count(*) FROM settings").Scan(&n)
+	chk.Close()
+	if err != nil || n == 0 {
+		os.Remove(tmp)
+		return errors.New("backup has no settings table content; refusing to restore")
+	}
+	for _, suf := range []string{"-wal", "-shm"} {
+		os.Remove(dbPath + suf)
+		os.Remove(tmp + suf)
+	}
+	return os.Rename(tmp, dbPath)
+}

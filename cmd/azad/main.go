@@ -1,0 +1,235 @@
+// Azad — medyait · designed by Saeed
+
+// azad: x-ui-style Xray management panel with an integrated Telegram sales bot.
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"azad/internal/auth"
+	"azad/internal/bot"
+	"azad/internal/brand"
+	"azad/internal/job"
+	"azad/internal/live"
+	"azad/internal/service"
+	"azad/internal/store"
+	"azad/internal/web"
+	"azad/internal/xray"
+)
+
+var version = "dev"
+
+func env(k, def string) string {
+	if v := os.Getenv(k); v != "" {
+		return v
+	}
+	return def
+}
+
+func main() {
+	dir := env("AZAD_DIR", "/etc/azad")
+	cmd := "run"
+	args := []string{}
+	if len(os.Args) > 1 {
+		cmd, args = os.Args[1], os.Args[2:]
+	}
+	switch cmd {
+	case "run":
+		run(dir)
+	case "setting":
+		settingCmd(dir, args)
+	case "backup":
+		backupCmd(dir, args)
+	case "restore":
+		restoreCmd(dir, args)
+	case "version", "-v", "--version":
+		fmt.Println(version)
+	default:
+		fmt.Fprintf(os.Stderr, "usage: azad [run|setting|backup|restore|version]\n")
+		os.Exit(2)
+	}
+}
+
+func dbPath(dir string) string { return filepath.Join(dir, "azad.db") }
+
+func mustOpen(dir string) *store.Store {
+	st, err := store.Open(dbPath(dir))
+	if err != nil {
+		log.Fatalf("open database: %v", err)
+	}
+	return st
+}
+
+// ensureDefaults fills missing settings. On the very first run it creates random credentials.
+func ensureDefaults(st *store.Store, announce bool) {
+	set := func(k, v string) {
+		if st.Setting(k) == "" {
+			_ = st.SetSetting(k, v)
+		}
+	}
+	set("web_port", "2053")
+	set("sub_port", "2083")
+	set("sub_path", "/sub")
+	set("web_base", "/"+auth.RandString(10))
+	set("session_secret", auth.RandString(48))
+	if st.Setting("username") == "" || st.Setting("password_hash") == "" {
+		u, p := auth.RandString(8), auth.RandString(14)
+		_ = st.SetSetting("username", u)
+		_ = st.SetSetting("password_hash", auth.HashPassword(p))
+		if announce {
+			fmt.Printf("FIRST RUN — panel credentials (shown once):\n  username: %s\n  password: %s\n", u, p)
+		}
+	}
+}
+
+func panelURL(st *store.Store) string {
+	scheme := "http"
+	if fileOK(st.Setting("cert_file")) && fileOK(st.Setting("key_file")) {
+		scheme = "https"
+	}
+	host := st.Setting("server_domain")
+	if host == "" {
+		host = "<server-ip>"
+	}
+	return fmt.Sprintf("%s://%s:%s%s/", scheme, host, st.Setting("web_port"), st.Setting("web_base"))
+}
+
+func fileOK(p string) bool {
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func run(dir string) {
+	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
+	st := mustOpen(dir)
+	defer st.Close()
+	ensureDefaults(st, true)
+
+	bin := env("XRAY_BIN", "/usr/local/azad/bin/xray")
+	xm := xray.New(st, bin, dir)
+	svc := &service.Service{St: st, X: xm}
+	bt := bot.New(st, svc)
+	svc.Notify = bt.Send
+	svc.NotifyPhoto = bt.SendPhoto
+	tr := live.New(xm, 3*time.Second)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := xm.Restart(); err != nil {
+		log.Printf("xray start failed (binary: %s): %v", bin, err)
+	}
+	go bt.Run(ctx)
+	go tr.Run(ctx)
+	go job.Run(ctx, st, svc, xm, bt, tr, dir)
+
+	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Version: version, Exit: stop}
+	log.Printf("Azad %s by medyait (designed by Saeed) — %s — open %s", version, brand.SloganEN, panelURL(st))
+	if err := srv.Run(ctx); err != nil {
+		log.Printf("web server: %v", err)
+	}
+	tr.Flush(st) // do not lose the last seconds of traffic accounting
+	xm.Stop()
+	time.Sleep(200 * time.Millisecond)
+}
+
+func settingCmd(dir string, args []string) {
+	fs := flag.NewFlagSet("setting", flag.ExitOnError)
+	show := fs.Bool("show", false, "show current panel settings")
+	user := fs.String("username", "", "set admin username")
+	pass := fs.String("password", "", "set admin password (min 8 chars)")
+	port := fs.String("port", "", "set panel port")
+	subPort := fs.String("sub-port", "", "set public subscription port")
+	subPath := fs.String("sub-path", "", "set public subscription path, e.g. /s/abc")
+	base := fs.String("base", "", "set panel base path, e.g. /abc123 (use 'random' to generate)")
+	domain := fs.String("domain", "", "set server domain or IP used in links")
+	cert := fs.String("cert", "", "TLS certificate (fullchain) file")
+	key := fs.String("key", "", "TLS private key file")
+	token := fs.String("bot-token", "", "Telegram bot token")
+	admins := fs.String("admin-ids", "", "Telegram admin IDs, comma separated")
+	_ = fs.Parse(args)
+
+	st := mustOpen(dir)
+	defer st.Close()
+	ensureDefaults(st, false)
+	if *user != "" {
+		_ = st.SetSetting("username", *user)
+	}
+	if *pass != "" {
+		if len(*pass) < 8 {
+			log.Fatal("password must be at least 8 characters")
+		}
+		_ = st.SetSetting("password_hash", auth.HashPassword(*pass))
+		_ = st.SetSetting("session_secret", auth.RandString(48))
+	}
+	if *port != "" {
+		_ = st.SetSetting("web_port", *port)
+	}
+	if *subPort != "" {
+		_ = st.SetSetting("sub_port", *subPort)
+	}
+	if *subPath != "" {
+		b := "/" + strings.Trim(*subPath, "/")
+		if b == "/" || strings.Contains(b, "//") || strings.Contains(b, "..") || strings.ContainsAny(b, "{}?#\\ ") {
+			log.Fatal("invalid -sub-path; use letters, numbers, slash, dash or underscore")
+		}
+		_ = st.SetSetting("sub_path", b)
+	}
+	if *base != "" {
+		b := strings.Trim(*base, "/")
+		if *base == "random" {
+			b = auth.RandString(10)
+		}
+		_ = st.SetSetting("web_base", "/"+b)
+	}
+	for k, v := range map[string]string{"server_domain": *domain, "cert_file": *cert, "key_file": *key, "bot_token": *token, "bot_admin_ids": *admins} {
+		if v != "" {
+			_ = st.SetSetting(k, v)
+		}
+	}
+	if *show || len(args) == 0 {
+		fmt.Printf("username : %s\npanel port: %s\nsubscription port: %s\nsubscription path: %s\nbase path: %s\ndomain   : %s\nTLS      : %v\nurl      : %s\n",
+			st.Setting("username"), st.Setting("web_port"), st.Setting("sub_port"), st.Setting("sub_path"), st.Setting("web_base"), st.Setting("server_domain"),
+			fileOK(st.Setting("cert_file")) && fileOK(st.Setting("key_file")), panelURL(st))
+	}
+}
+
+func backupCmd(dir string, args []string) {
+	fs := flag.NewFlagSet("backup", flag.ExitOnError)
+	out := fs.String("o", "", "output file (default: ./azad-backup-DATE.db.gz)")
+	_ = fs.Parse(args)
+	if *out == "" {
+		*out = "azad-backup-" + time.Now().Format("20060102-150405") + ".db.gz"
+	}
+	st := mustOpen(dir)
+	defer st.Close()
+	if err := st.BackupFile(*out); err != nil {
+		log.Fatalf("backup failed: %v", err)
+	}
+	fmt.Println(*out)
+}
+
+func restoreCmd(dir string, args []string) {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	file := fs.String("f", "", "backup file (.db.gz) to restore")
+	_ = fs.Parse(args)
+	if *file == "" {
+		log.Fatal("usage: azad restore -f FILE   (stop the service first)")
+	}
+	if err := store.RestoreGz(dbPath(dir), *file); err != nil {
+		log.Fatalf("restore failed: %v", err)
+	}
+	fmt.Println("restored. start the service again.")
+}

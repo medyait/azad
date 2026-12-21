@@ -1,0 +1,291 @@
+// Azad — medyait · designed by Saeed
+
+package xray
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"math/big"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"azad/internal/store"
+	warpconfig "azad/internal/warp"
+)
+
+func selfSigned(t *testing.T, dir string) (string, string) {
+	t.Helper()
+	k, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	tpl := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "example.com"},
+		DNSNames: []string{"example.com"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kb, _ := x509.MarshalECPrivateKey(k)
+	cp, kp := filepath.Join(dir, "c.pem"), filepath.Join(dir, "k.pem")
+	_ = os.WriteFile(cp, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o600)
+	_ = os.WriteFile(kp, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: kb}), 0o600)
+	return cp, kp
+}
+
+func TestEligible(t *testing.T) {
+	now := int64(1000)
+	cases := []struct {
+		c    store.Client
+		want bool
+	}{
+		{store.Client{Enable: true}, true},
+		{store.Client{Enable: false}, false},
+		{store.Client{Enable: true, Expiry: 999}, false},
+		{store.Client{Enable: true, Expiry: 1001}, true},
+		{store.Client{Enable: true, TotalBytes: 10, Up: 5, Down: 5}, false},
+		{store.Client{Enable: true, TotalBytes: 10, Up: 5, Down: 4}, true},
+	}
+	for i, c := range cases {
+		if got := Eligible(c.c, now); got != c.want {
+			t.Errorf("case %d: got %v want %v", i, got, c.want)
+		}
+	}
+}
+
+func TestLinks(t *testing.T) {
+	c := store.Client{UUID: "11111111-2222-4333-8444-555555555555"}
+	l := Link(store.Inbound{Port: 443, Protocol: "vless", Network: "tcp", Security: "reality", RealityPub: "PUB", RealitySNI: "a.com", RealitySID: "ab"}, c, "h.example", "r")
+	l = Link(store.Inbound{Port: 443, Protocol: "vless", Network: "tcp", Security: "reality", RealityPub: "PUB", RealitySNI: "a.com", RealitySID: "ab", Fingerprint: "firefox"}, c, "h.example", "r")
+	for _, want := range []string{"vless://" + c.UUID + "@h.example:443?", "security=reality", "pbk=PUB", "fp=firefox", "flow=xtls-rprx-vision", "#r"} {
+		if !strings.Contains(l, want) {
+			t.Errorf("link %q missing %q", l, want)
+		}
+	}
+	if v := Link(store.Inbound{Port: 1, Protocol: "vmess", Network: "ws", Security: "tls", Host: "x.com", Path: "/p"}, c, "h", "r"); !strings.HasPrefix(v, "vmess://") {
+		t.Errorf("bad vmess link %q", v)
+	}
+}
+
+// Needs a real Xray: XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -run Live -v
+func TestLive(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip("XRAY_TEST_BIN not set")
+	}
+	dir := t.TempDir()
+	cert, key := selfSigned(t, dir)
+	priv, pub, err := GenRealityKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbs := []store.Inbound{
+		{ID: 1, Port: 20443, Protocol: "vless", Network: "tcp", Security: "reality", RealityDest: "www.microsoft.com:443", RealitySNI: "www.microsoft.com", RealityPriv: priv, RealityPub: pub, RealitySID: GenShortID(), Enable: true},
+		{ID: 2, Port: 20444, Protocol: "vless", Network: "ws", Security: "tls", Host: "example.com", Path: "/ws", Enable: true},
+		{ID: 3, Port: 20445, Protocol: "vmess", Network: "grpc", Security: "tls", Path: "svc", Enable: true},
+		{ID: 4, Port: 20446, Protocol: "trojan", Network: "tcp", Security: "tls", Enable: true},
+		{ID: 5, Port: 20447, Protocol: "vless", Network: "grpc", Security: "reality", Path: "g", RealityDest: "www.microsoft.com:443", RealitySNI: "www.microsoft.com", RealityPriv: priv, RealityPub: pub, RealitySID: "ab12", Enable: true},
+		{ID: 6, Port: 20448, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true},
+	}
+	var clients []store.Client
+	for _, i := range inbs {
+		clients = append(clients, store.Client{ID: i.ID, InboundID: i.ID, Email: "u" + string(rune('0'+i.ID)), UUID: "11111111-2222-4333-8444-55555555555" + string(rune('0'+i.ID)), Enable: true})
+	}
+	cfg, err := Build(inbs, clients, cert, key, time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Manager{Bin: bin, Dir: dir, APIAddr: "127.0.0.1:10085"}
+	path := filepath.Join(dir, "xray-config.json")
+	_ = os.WriteFile(path, cfg, 0o600)
+	if out, err := m.runCmd(20*time.Second, false, "run", "-test", "-c", path); err != nil {
+		t.Fatalf("xray rejected config: %v\n%s\n%s", err, out, cfg)
+	}
+	t.Log("config accepted by xray -test")
+
+	if err := m.startLocked(path); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	time.Sleep(2 * time.Second)
+	if !m.Running() {
+		b, _ := os.ReadFile(filepath.Join(dir, "xray.log"))
+		t.Fatalf("xray exited: %s", b)
+	}
+	// live add / stats / remove
+	nc := store.Client{ID: 99, InboundID: 1, Email: "live@x", UUID: "99999999-2222-4333-8444-555555555555", Enable: true}
+	if err := m.AddUser(inbs[0], nc); err != nil {
+		t.Fatalf("AddUser (reality/vless): %v", err)
+	}
+	if err := m.AddUser(inbs[1], store.Client{Email: "live2@x", UUID: "99999999-2222-4333-8444-555555555556", Enable: true}); err != nil {
+		t.Fatalf("AddUser (ws): %v", err)
+	}
+	if err := m.AddUser(inbs[3], store.Client{Email: "live3@x", UUID: "pw", Enable: true}); err != nil {
+		t.Fatalf("AddUser (trojan): %v", err)
+	}
+	// adu exits 0 even on failure; AddUser must still report an unknown inbound and a duplicate email.
+	if err := m.AddUser(store.Inbound{ID: 999, Port: 20999, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}, nc); err == nil {
+		t.Fatal("AddUser on a missing inbound must return an error")
+	}
+	if err := m.AddUser(inbs[0], nc); err == nil {
+		t.Fatal("AddUser with a duplicate email must return an error")
+	}
+	raw, err := m.runCmd(10*time.Second, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", "user>>>")
+	t.Logf("raw statsquery output: %s", raw)
+	if err != nil {
+		t.Fatalf("statsquery: %v", err)
+	}
+	st, err := m.QueryStats()
+	if err != nil {
+		t.Fatalf("QueryStats: %v", err)
+	}
+	t.Logf("parsed stats: %v", st)
+	if err := m.RemoveUser(inbs[0], "live@x"); err != nil {
+		t.Fatalf("RemoveUser: %v", err)
+	}
+	if err := m.RemoveUser(inbs[0], "live@x"); err == nil {
+		t.Log("note: removing a missing user did not error")
+	}
+}
+
+// End-to-end: a second Xray acts as client, traffic flows through our generated server config,
+// and QueryStats must report (and then reset) the per-user counters.
+func TestLiveTraffic(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip("XRAY_TEST_BIN not set")
+	}
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("curl not available")
+	}
+	dir := t.TempDir()
+	uuid := "aaaaaaaa-2222-4333-8444-555555555555"
+	inbs := []store.Inbound{{ID: 6, Port: 20448, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true}}
+	cfg, err := Build(inbs, []store.Client{{ID: 1, InboundID: 6, Email: "traffic@x", UUID: uuid, Enable: true}}, "", "", time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &Manager{Bin: bin, Dir: dir, APIAddr: "127.0.0.1:10085"}
+	sp := filepath.Join(dir, "server.json")
+	_ = os.WriteFile(sp, cfg, 0o600)
+	if err := m.startLocked(sp); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+
+	client := `{"inbounds":[{"listen":"127.0.0.1","port":20800,"protocol":"socks","settings":{"udp":false}}],
+	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20448,"users":[{"id":"` + uuid + `","security":"auto"}]}]},
+	"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
+	cp := filepath.Join(dir, "client.json")
+	_ = os.WriteFile(cp, []byte(client), 0o600)
+	cc := exec.Command(bin, "run", "-c", cp)
+	cc.Env = m.env()
+	if err := cc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cc.Process.Kill(); _ = cc.Wait() }()
+	time.Sleep(2 * time.Second)
+
+	// 127.0.0.1 destination is blocked by our geoip:private rule — the request must fail,
+	// but the bytes sent through the user's connection are still accounted.
+	out, err := exec.Command("curl", "-s", "-m", "6", "--socks5-hostname", "127.0.0.1:20800", "http://127.0.0.1:9/").CombinedOutput()
+	t.Logf("curl through proxy to a private IP (expected to fail/blocked): err=%v out=%q", err, out)
+	if err == nil {
+		t.Error("private-IP destination was reachable through the proxy; geoip:private block rule is not effective")
+	}
+	time.Sleep(1 * time.Second)
+
+	st, err := m.QueryStats()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("stats: %v", st)
+	v, ok := st["traffic@x"]
+	if !ok || v[0]+v[1] == 0 {
+		t.Fatalf("expected traffic for traffic@x, got %v", st)
+	}
+	st2, _ := m.QueryStats()
+	if v2 := st2["traffic@x"]; v2[0]+v2[1] != 0 {
+		t.Errorf("counters were not reset by -reset: %v", st2)
+	}
+}
+
+func TestBuildWithWarpRoutes(t *testing.T) {
+	profile, err := warpconfig.Parse([]byte(`[Interface]
+PrivateKey = private
+Address = 172.16.0.2/32
+DNS = 1.1.1.1
+[Peer]
+PublicKey = public
+AllowedIPs = 0.0.0.0/0, ::/0
+Endpoint = engage.cloudflareclient.com:2408
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbs := []store.Inbound{{ID: 1, Port: 20001, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}, {ID: 2, Port: 20002, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}}
+	cfg, err := BuildWithWarpRoutes(inbs, nil, "", "", time.Now().Unix(), &profile, map[int64]bool{2: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(cfg, &got); err != nil {
+		t.Fatal(err)
+	}
+	outs := got["outbounds"].([]any)
+	found := false
+	for _, raw := range outs {
+		o := raw.(map[string]any)
+		if o["tag"] == "warp" && o["protocol"] == "wireguard" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("WARP WireGuard outbound missing")
+	}
+	rules := got["routing"].(map[string]any)["rules"].([]any)
+	routed := map[string]bool{}
+	for _, raw := range rules {
+		r := raw.(map[string]any)
+		if r["outboundTag"] == "warp" {
+			for _, tag := range r["inboundTag"].([]any) {
+				routed[tag.(string)] = true
+			}
+		}
+	}
+	if !routed["in-2"] || routed["in-1"] {
+		t.Fatalf("unexpected WARP routes: %#v", routed)
+	}
+}
+
+func TestWithAdBlock(t *testing.T) {
+	base, err := Build([]store.Inbound{{ID: 1, Port: 20001, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}}, nil, "", "", time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := withAdBlock(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Routing struct {
+			Rules []struct {
+				Protocol    []string `json:"protocol"`
+				Domain      []string `json:"domain"`
+				OutboundTag string   `json:"outboundTag"`
+			} `json:"rules"`
+		} `json:"routing"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	r := doc.Routing.Rules
+	if len(r) < 4 || len(r[2].Protocol) == 0 || len(r[3].Domain) != 1 || r[3].Domain[0] != "geosite:category-ads-all" || r[3].OutboundTag != "block" {
+		t.Fatalf("ad rule must directly follow the bittorrent block: %+v", r)
+	}
+}

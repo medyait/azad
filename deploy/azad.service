@@ -1,0 +1,20 @@
+[Unit]
+Description=azad service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=AZAD_DIR=/etc/azad
+Environment=XRAY_BIN=/usr/local/azad/bin/xray
+ExecStart=/usr/local/azad/azad run
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+# The panel needs to bind ports and run Xray; it does not need to write outside its data dir.
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/etc/azad
+
+[Install]
+WantedBy=multi-user.target

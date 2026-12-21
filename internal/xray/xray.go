@@ -1,0 +1,501 @@
+// Azad — medyait · designed by Saeed
+
+// Package xray: generates Xray-core config from the database, supervises the process,
+// reads traffic stats and adds/removes users live via the Xray API (CLI based, no gRPC deps).
+package xray
+
+import (
+	"context"
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"azad/internal/store"
+	warpconfig "azad/internal/warp"
+)
+
+const apiPort = 10085
+
+func Tag(id int64) string { return fmt.Sprintf("in-%d", id) }
+
+// Eligible reports whether a client may currently connect.
+func Eligible(c store.Client, now int64) bool {
+	if !c.Enable {
+		return false
+	}
+	if c.Expiry > 0 && c.Expiry <= now {
+		return false
+	}
+	if c.TotalBytes > 0 && c.Up+c.Down >= c.TotalBytes {
+		return false
+	}
+	return true
+}
+
+type Manager struct {
+	St      *store.Store
+	Bin     string
+	Dir     string
+	APIAddr string
+
+	mu   sync.Mutex
+	emu  sync.Mutex
+	lerr string
+	cmd  *exec.Cmd
+	done chan struct{}
+}
+
+func New(st *store.Store, bin, dir string) *Manager {
+	return &Manager{St: st, Bin: bin, Dir: dir, APIAddr: fmt.Sprintf("127.0.0.1:%d", apiPort)}
+}
+
+func (m *Manager) env() []string {
+	return append(os.Environ(), "XRAY_LOCATION_ASSET="+filepath.Dir(m.Bin))
+}
+
+func (m *Manager) runCmd(timeout time.Duration, stdoutOnly bool, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, m.Bin, args...)
+	cmd.Env = m.env()
+	if stdoutOnly {
+		return cmd.Output()
+	}
+	return cmd.CombinedOutput()
+}
+
+// ---------- config ----------
+
+func clientSettings(i store.Inbound, cs []store.Client) []map[string]any {
+	out := make([]map[string]any, 0, len(cs))
+	for _, c := range cs {
+		switch i.Protocol {
+		case "vless":
+			m := map[string]any{"id": c.UUID, "email": c.Email}
+			if i.Security == "reality" && i.Network == "tcp" {
+				m["flow"] = "xtls-rprx-vision"
+			}
+			out = append(out, m)
+		case "vmess":
+			out = append(out, map[string]any{"id": c.UUID, "email": c.Email, "alterId": 0})
+		case "trojan":
+			out = append(out, map[string]any{"password": c.UUID, "email": c.Email})
+		}
+	}
+	return out
+}
+
+func streamSettings(i store.Inbound, cert, key string) (map[string]any, error) {
+	st := map[string]any{"network": i.Network, "security": i.Security}
+	switch i.Network {
+	case "ws":
+		ws := map[string]any{"path": i.Path}
+		if i.Host != "" {
+			ws["headers"] = map[string]any{"Host": i.Host}
+		}
+		st["wsSettings"] = ws
+	case "grpc":
+		st["grpcSettings"] = map[string]any{"serviceName": i.Path}
+	}
+	switch i.Security {
+	case "reality":
+		st["realitySettings"] = map[string]any{
+			"show": false, "dest": i.RealityDest, "xver": 0,
+			"serverNames": []string{i.RealitySNI}, "privateKey": i.RealityPriv, "shortIds": []string{i.RealitySID},
+		}
+	case "tls":
+		if cert == "" || key == "" {
+			return nil, fmt.Errorf("inbound %q uses TLS but no certificate is configured", i.Remark)
+		}
+		tls := map[string]any{"certificates": []any{map[string]any{"certificateFile": cert, "keyFile": key}}}
+		if i.Host != "" {
+			tls["serverName"] = i.Host
+		}
+		st["tlsSettings"] = tls
+	}
+	return st, nil
+}
+
+// BuildConfig renders the full Xray config from the database, applying the optional ad blocker.
+func (m *Manager) BuildConfig() ([]byte, error) {
+	b, err := m.buildBase()
+	if err != nil || m.St.Setting("adblock") != "1" {
+		return b, err
+	}
+	return withAdBlock(b)
+}
+
+// withAdBlock routes well-known ad and tracker domains (geosite:category-ads-all, shipped with Xray)
+// to the blackhole outbound. It is inserted right after the leading private-network and bittorrent
+// blocks so it also wins over any rule appended after them (for example WARP routes).
+func withAdBlock(cfg []byte) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(cfg, &doc); err != nil {
+		return nil, err
+	}
+	rt, ok := doc["routing"].(map[string]any)
+	if !ok {
+		return cfg, nil
+	}
+	rules, _ := rt["rules"].([]any)
+	at := 0
+	for i, r := range rules {
+		if rm, ok := r.(map[string]any); ok {
+			if _, isProto := rm["protocol"]; isProto {
+				at = i + 1
+			}
+		}
+	}
+	rule := map[string]any{"type": "field", "domain": []string{"geosite:category-ads-all"}, "outboundTag": "block"}
+	out := append(append(append([]any{}, rules[:at]...), rule), rules[at:]...)
+	rt["rules"] = out
+	return json.MarshalIndent(doc, "", "  ")
+}
+
+func (m *Manager) buildBase() ([]byte, error) {
+	inbs, err := m.St.Inbounds()
+	if err != nil {
+		return nil, err
+	}
+	clients, err := m.St.Clients("")
+	if err != nil {
+		return nil, err
+	}
+	if m.St.Setting("warp_xray_enabled") == "1" {
+		dataDir := os.Getenv("AZAD_DIR")
+		if dataDir == "" {
+			dataDir = "/etc/azad"
+		}
+		profilePath := filepath.Join(dataDir, "warp", "wgcf-profile.conf")
+		profile, err := warpconfig.LoadWithAccount(profilePath, filepath.Join(dataDir, "warp", "wgcf-account.toml"))
+		if err != nil {
+			return nil, fmt.Errorf("WARP is enabled but its profile cannot be loaded: %w", err)
+		}
+		routes := map[int64]bool{}
+		for _, raw := range strings.Split(m.St.Setting("warp_inbound_ids"), ",") {
+			if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
+				routes[id] = true
+			}
+		}
+		return BuildWithWarpRoutes(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix(), &profile, routes)
+	}
+	return Build(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix())
+}
+
+// Build is the pure config generator (no I/O), kept separate so it can be unit-tested.
+func Build(inbs []store.Inbound, clients []store.Client, cert, key string, now int64) ([]byte, error) {
+	return BuildWithWarp(inbs, clients, cert, key, now, nil)
+}
+
+// BuildWithWarp optionally adds the Cloudflare WARP WireGuard outbound and routes each
+// enabled inbound through it. Private-network and bittorrent blocks remain higher priority.
+func BuildWithWarp(inbs []store.Inbound, clients []store.Client, cert, key string, now int64, warpProfile *warpconfig.Profile) ([]byte, error) {
+	routes := map[int64]bool{}
+	for _, i := range inbs {
+		if i.Enable {
+			routes[i.ID] = true
+		}
+	}
+	return BuildWithWarpRoutes(inbs, clients, cert, key, now, warpProfile, routes)
+}
+
+func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key string, now int64, warpProfile *warpconfig.Profile, routes map[int64]bool) ([]byte, error) {
+	byInb := map[int64][]store.Client{}
+	for _, c := range clients {
+		if Eligible(c, now) {
+			byInb[c.InboundID] = append(byInb[c.InboundID], c)
+		}
+	}
+	ins := []any{map[string]any{
+		"tag": "api", "listen": "127.0.0.1", "port": apiPort, "protocol": "dokodemo-door",
+		"settings": map[string]any{"address": "127.0.0.1"},
+	}}
+	for _, i := range inbs {
+		if !i.Enable {
+			continue
+		}
+		ss, err := streamSettings(i, cert, key)
+		if err != nil {
+			return nil, err
+		}
+		settings := map[string]any{"clients": clientSettings(i, byInb[i.ID])}
+		if i.Protocol == "vless" {
+			settings["decryption"] = "none"
+		}
+		ins = append(ins, map[string]any{
+			"tag": Tag(i.ID), "listen": "0.0.0.0", "port": i.Port, "protocol": i.Protocol,
+			"settings": settings, "streamSettings": ss,
+			"sniffing": map[string]any{"enabled": true, "destOverride": []string{"http", "tls", "quic"}},
+		})
+	}
+	cfg := map[string]any{
+		"log":   map[string]any{"loglevel": "warning"},
+		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService"}},
+		"stats": map[string]any{},
+		"policy": map[string]any{"levels": map[string]any{"0": map[string]any{
+			"statsUserUplink": true, "statsUserDownlink": true, "statsUserOnline": true}}},
+		"inbounds": ins,
+		"outbounds": []any{
+			map[string]any{"protocol": "freedom", "tag": "direct"},
+			map[string]any{"protocol": "blackhole", "tag": "block"},
+		},
+		"routing": map[string]any{"rules": []any{
+			map[string]any{"type": "field", "inboundTag": []string{"api"}, "outboundTag": "api"},
+			// Never let users reach the server's own network (e.g. cloud metadata at 169.254.169.254).
+			map[string]any{"type": "field", "ip": []string{"geoip:private"}, "outboundTag": "block"},
+			map[string]any{"type": "field", "protocol": []string{"bittorrent"}, "outboundTag": "block"},
+		}},
+	}
+	if warpProfile != nil {
+		outbounds := cfg["outbounds"].([]any)
+		cfg["outbounds"] = append(outbounds, warpProfile.XrayOutbound("warp"))
+		rules := cfg["routing"].(map[string]any)["rules"].([]any)
+		for _, i := range inbs {
+			if i.Enable && routes[i.ID] {
+				rules = append(rules, map[string]any{"type": "field", "inboundTag": []string{Tag(i.ID)}, "outboundTag": "warp"})
+			}
+		}
+		cfg["routing"].(map[string]any)["rules"] = rules
+	}
+	return json.MarshalIndent(cfg, "", "  ")
+}
+
+// ---------- process ----------
+
+// LastError returns why the last (re)start failed, or "" if it succeeded.
+func (m *Manager) LastError() string {
+	m.emu.Lock()
+	defer m.emu.Unlock()
+	return m.lerr
+}
+
+// Restart rebuilds the config, validates it with `xray run -test`, then (re)starts the core.
+func (m *Manager) Restart() error {
+	err := m.restart()
+	m.emu.Lock()
+	m.lerr = ""
+	if err != nil {
+		m.lerr = err.Error()
+	}
+	m.emu.Unlock()
+	return err
+}
+
+func (m *Manager) restart() error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cfg, err := m.BuildConfig()
+	if err != nil {
+		return err
+	}
+	path, err := m.installConfig(cfg)
+	if err != nil {
+		return err
+	}
+	m.stopLocked()
+	return m.startLocked(path)
+}
+
+// installConfig validates cfg with `xray run -test` and atomically installs it as xray-config.json.
+// NOTE: Xray picks the config parser from the file extension, so the temp file must also end in .json.
+func (m *Manager) installConfig(cfg []byte) (string, error) {
+	path := filepath.Join(m.Dir, "xray-config.json")
+	tmp := filepath.Join(m.Dir, "xray-config.new.json")
+	if err := os.WriteFile(tmp, cfg, 0o600); err != nil {
+		return "", err
+	}
+	if out, err := m.runCmd(15*time.Second, false, "run", "-test", "-c", tmp); err != nil {
+		os.Remove(tmp)
+		return "", fmt.Errorf("xray rejected the config: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+func (m *Manager) startLocked(cfgPath string) error {
+	logf, err := os.OpenFile(filepath.Join(m.Dir, "xray.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(m.Bin, "run", "-c", cfgPath)
+	cmd.Env = m.env()
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		logf.Close()
+		return err
+	}
+	done := make(chan struct{})
+	m.cmd, m.done = cmd, done
+	go func() { _ = cmd.Wait(); logf.Close(); close(done) }()
+	return nil
+}
+
+func (m *Manager) stopLocked() {
+	if m.cmd == nil {
+		return
+	}
+	_ = m.cmd.Process.Signal(os.Interrupt)
+	select {
+	case <-m.done:
+	case <-time.After(5 * time.Second):
+		_ = m.cmd.Process.Kill()
+		<-m.done
+	}
+	m.cmd = nil
+}
+
+func (m *Manager) Stop() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.stopLocked()
+}
+
+func (m *Manager) Running() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.cmd == nil {
+		return false
+	}
+	select {
+	case <-m.done:
+		return false
+	default:
+		return true
+	}
+}
+
+// ---------- live user management & stats ----------
+
+// AddUser adds a client to a running inbound without restarting the core.
+func (m *Manager) AddUser(i store.Inbound, c store.Client) error {
+	if !m.Running() {
+		return errors.New("xray not running")
+	}
+	// `xray api adu` builds a full inbound config from this document before it touches the user
+	// manager, so it needs "port" (and "decryption":"none" for VLESS) or it builds nothing.
+	settings := map[string]any{"clients": clientSettings(i, []store.Client{c})}
+	if i.Protocol == "vless" {
+		settings["decryption"] = "none"
+	}
+	doc := map[string]any{"inbounds": []any{map[string]any{
+		"tag": Tag(i.ID), "port": i.Port, "protocol": i.Protocol,
+		"settings": settings,
+	}}}
+	b, _ := json.Marshal(doc)
+	f, err := os.CreateTemp(m.Dir, "adu-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, _ = f.Write(b)
+	f.Close()
+	out, err := m.runCmd(10*time.Second, false, "api", "adu", "--server="+m.APIAddr, f.Name())
+	if err != nil {
+		return fmt.Errorf("adu: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	// adu exits 0 even when it fails (bad config, unknown tag, duplicate email); the only
+	// reliable success signal is its own summary line.
+	if !strings.Contains(string(out), "Added 1 user(s)") {
+		return fmt.Errorf("adu: user was not added: %s", strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// RemoveUser removes a client from a running inbound without restarting the core.
+func (m *Manager) RemoveUser(i store.Inbound, email string) error {
+	if !m.Running() {
+		return errors.New("xray not running")
+	}
+	out, err := m.runCmd(10*time.Second, false, "api", "rmu", "--server="+m.APIAddr, "-tag="+Tag(i.ID), email)
+	if err != nil {
+		return fmt.Errorf("rmu: %v: %s", err, strings.TrimSpace(string(out)))
+	}
+	// rmu also exits 0 on failure. A user that is already gone is fine; an unknown inbound
+	// ("handler not found") or any other failure is not, so the caller can fall back to a restart.
+	res := string(out)
+	if strings.Contains(res, "Removed 1 user(s)") {
+		return nil
+	}
+	if strings.Contains(res, "not found") && !strings.Contains(res, "handler not found") {
+		return nil
+	}
+	return fmt.Errorf("rmu: user was not removed: %s", strings.TrimSpace(res))
+}
+
+type flex int64
+
+func (f *flex) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "" || s == "null" {
+		*f = 0
+		return nil
+	}
+	n, err := strconv.ParseInt(s, 10, 64)
+	*f = flex(n)
+	return err
+}
+
+// QueryStats returns per-user [up, down] byte deltas since the last call (counters are reset).
+func (m *Manager) QueryStats() (map[string][2]int64, error) {
+	if !m.Running() {
+		return nil, errors.New("xray not running")
+	}
+	out, err := m.runCmd(15*time.Second, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", "user>>>", "-reset")
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Stat []struct {
+			Name  string `json:"name"`
+			Value flex   `json:"value"`
+		} `json:"stat"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil {
+		return nil, fmt.Errorf("parse stats: %w", err)
+	}
+	res := map[string][2]int64{}
+	for _, s := range r.Stat {
+		p := strings.Split(s.Name, ">>>") // user>>>EMAIL>>>traffic>>>uplink
+		if len(p) != 4 || p[0] != "user" {
+			continue
+		}
+		v := res[p[1]]
+		if p[3] == "uplink" {
+			v[0] += int64(s.Value)
+		} else if p[3] == "downlink" {
+			v[1] += int64(s.Value)
+		}
+		res[p[1]] = v
+	}
+	return res, nil
+}
+
+// ---------- keys ----------
+
+func GenRealityKeys() (priv, pub string, err error) {
+	k, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		return "", "", err
+	}
+	enc := base64.RawURLEncoding
+	return enc.EncodeToString(k.Bytes()), enc.EncodeToString(k.PublicKey().Bytes()), nil
+}
+
+func GenShortID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

@@ -1,0 +1,1253 @@
+// Azad — medyait · designed by Saeed
+
+// Package web: admin panel (JSON API + embedded single-page UI) and the public /sub/{id} endpoint.
+package web
+
+import (
+	"context"
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"azad/internal/auth"
+	"azad/internal/brand"
+	"azad/internal/live"
+	"azad/internal/qr"
+	"azad/internal/service"
+	"azad/internal/store"
+	warpconfig "azad/internal/warp"
+	"azad/internal/xray"
+)
+
+//go:embed index.html
+var indexHTML []byte
+
+// legacyHTML is the previous single-file panel, kept at /legacy.html until every page is ported.
+//
+//go:embed legacy.html
+var legacyHTML []byte
+
+//go:embed ui
+var uiFS embed.FS
+
+const cookieName = "az_session"
+
+type Server struct {
+	St      *store.Store
+	Svc     *service.Service
+	X       *xray.Manager
+	Live    *live.Tracker
+	Version string
+	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
+	Exit func()
+
+	lim limiter
+}
+
+// ---------- login rate limiting ----------
+
+type limiter struct {
+	mu   sync.Mutex
+	fail map[string][]time.Time
+}
+
+func (l *limiter) blocked(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cut := time.Now().Add(-5 * time.Minute)
+	var keep []time.Time
+	for _, t := range l.fail[ip] {
+		if t.After(cut) {
+			keep = append(keep, t)
+		}
+	}
+	if l.fail == nil {
+		l.fail = map[string][]time.Time{}
+	}
+	l.fail[ip] = keep
+	return len(keep) >= 5
+}
+
+func (l *limiter) hit(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.fail == nil {
+		l.fail = map[string][]time.Time{}
+	}
+	l.fail[ip] = append(l.fail[ip], time.Now())
+}
+
+func clientIP(r *http.Request) string {
+	h, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return h
+}
+
+// ---------- helpers ----------
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, code int, err error) {
+	msg := err.Error()
+	if code >= 500 {
+		log.Printf("api error: %v", err)
+	}
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		fail(w, 400, errors.New("invalid JSON body"))
+		return false
+	}
+	return true
+}
+
+func pathID(r *http.Request) int64 {
+	n, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return n
+}
+
+func normBase(b string) string {
+	b = strings.Trim(strings.TrimSpace(b), "/")
+	if b == "" {
+		return ""
+	}
+	return "/" + b
+}
+
+// ---------- auth middleware ----------
+
+func (s *Server) authed(r *http.Request) bool {
+	ck, err := r.Cookie(cookieName)
+	if err != nil {
+		return false
+	}
+	user, ok := auth.ParseToken(s.St.Setting("session_secret"), ck.Value)
+	return ok && user == s.St.Setting("username")
+}
+
+// csrfOK: state-changing requests must carry a custom header (cannot be sent cross-site without CORS).
+func csrfOK(r *http.Request) bool {
+	return r.Method == http.MethodGet || r.Header.Get("X-Requested-With") == "azad"
+}
+
+func (s *Server) guard(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !csrfOK(r) {
+			fail(w, 403, errors.New("missing X-Requested-With header"))
+			return
+		}
+		if !s.authed(r) {
+			fail(w, 401, errors.New("unauthorized"))
+			return
+		}
+		h(w, r)
+	}
+}
+
+func secure(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("Cache-Control", "no-store")
+		h.ServeHTTP(w, r)
+	})
+}
+
+// ---------- routing & run ----------
+
+func (s *Server) panelMux() http.Handler {
+	mux := http.NewServeMux()
+	// Every URL in the pages below is relative on purpose: the panel lives under a random base path.
+	const uiCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'"
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", uiCSP)
+		_, _ = w.Write(indexHTML)
+	})
+	mux.HandleFunc("GET /legacy.html", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+		_, _ = w.Write(legacyHTML)
+	})
+	if sub, err := fs.Sub(uiFS, "ui"); err == nil {
+		ui := http.StripPrefix("/ui/", http.FileServer(http.FS(sub)))
+		mux.HandleFunc("GET /ui/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Security-Policy", uiCSP)
+			ui.ServeHTTP(w, r)
+		})
+	}
+	mux.HandleFunc("GET /logo.svg", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/svg+xml")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(brand.LogoSVG)
+	})
+	mux.HandleFunc("POST /api/login", s.login)
+	g := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guard(h)) }
+	g("POST /api/logout", s.logout)
+	g("GET /api/status", s.status)
+	g("GET /api/inbounds", s.listInbounds)
+	g("POST /api/inbounds", s.saveInbound)
+	g("PUT /api/inbounds/{id}", s.saveInbound)
+	g("DELETE /api/inbounds/{id}", s.deleteInbound)
+	g("GET /api/clients", s.listClients)
+	g("POST /api/clients", s.createClient)
+	g("PUT /api/clients/{id}", s.updateClient)
+	g("DELETE /api/clients/{id}", s.deleteClient)
+	g("POST /api/clients/{id}/reset", s.resetClient)
+	g("GET /api/clients/{id}/links", s.clientLinks)
+	g("GET /api/clients/{id}/qr", s.clientQR)
+	g("GET /api/live", s.liveSnap)
+	g("GET /api/plans", s.listPlans)
+	g("POST /api/plans", s.savePlan)
+	g("PUT /api/plans/{id}", s.savePlan)
+	g("DELETE /api/plans/{id}", s.deletePlan)
+	g("GET /api/orders", s.listOrders)
+	g("POST /api/orders/{id}/approve", s.approveOrder)
+	g("POST /api/orders/{id}/reject", s.rejectOrder)
+	g("GET /api/settings", s.getSettings)
+	g("POST /api/settings", s.postSettings)
+	g("GET /api/backup", s.backup)
+	g("POST /api/xray/restart", s.restartXray)
+	g("GET /api/warp", s.getWarp)
+	g("POST /api/warp/provision", s.provisionWarp)
+	g("POST /api/warp/xray", s.setWarpXray)
+	g("POST /api/warp/routes", s.setWarpRoutes)
+	g("POST /api/warp/system", s.setWarpSystem)
+	g("POST /api/panel/restart", s.restartPanel)
+	return mux
+}
+
+// subPath returns a normalized public subscription prefix (without a trailing slash).
+func (s *Server) subPath() string {
+	p := strings.Trim(s.St.Setting("sub_path"), "/")
+	if p == "" {
+		p = "sub"
+	}
+	return "/" + p
+}
+
+func (s *Server) panelHandler() http.Handler {
+	base := normBase(s.St.Setting("web_base"))
+	root := http.NewServeMux()
+	if base == "" {
+		root.Handle("/", s.panelMux())
+	} else {
+		root.Handle(base+"/", http.StripPrefix(base, s.panelMux()))
+	}
+	return secure(root)
+}
+
+func (s *Server) SubscriptionHandler() http.Handler {
+	root := http.NewServeMux()
+	p := s.subPath()
+	root.HandleFunc("GET "+p+"/{id}", s.sub)
+	root.HandleFunc("GET "+p+"/{id}/qr.png", s.subQR)
+	return secure(root)
+}
+
+// Handler keeps a combined handler for tests and compatibility; production uses separate listeners.
+func (s *Server) Handler() http.Handler {
+	root := http.NewServeMux()
+	root.Handle("/", s.panelHandler())
+	root.Handle(s.subPath()+"/", s.SubscriptionHandler())
+	return root
+}
+
+func (s *Server) Run(ctx context.Context) error {
+	panelPort := s.St.SettingInt("web_port", 2053)
+	subPort := s.St.SettingInt("sub_port", 2083)
+	if subPort == panelPort {
+		return fmt.Errorf("panel port and subscription port must be different")
+	}
+	base := normBase(s.St.Setting("web_base"))
+	makeServer := func(port int, h http.Handler) *http.Server {
+		return &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
+	}
+	panelSrv := makeServer(panelPort, s.panelHandler())
+	subSrv := makeServer(subPort, s.SubscriptionHandler())
+	shutdown := func() {
+		sc, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = panelSrv.Shutdown(sc)
+		_ = subSrv.Shutdown(sc)
+	}
+	go func() { <-ctx.Done(); shutdown() }()
+	serve := func(name string, srv *http.Server) chan error {
+		ch := make(chan error, 1)
+		go func() {
+			var err error
+			if s.Svc.TLSEnabled() {
+				err = srv.ListenAndServeTLS(s.St.Setting("cert_file"), s.St.Setting("key_file"))
+			} else {
+				err = srv.ListenAndServe()
+			}
+			if errors.Is(err, http.ErrServerClosed) {
+				err = nil
+			}
+			if err != nil {
+				ch <- fmt.Errorf("%s: %w", name, err)
+			} else {
+				ch <- nil
+			}
+		}()
+		return ch
+	}
+	log.Printf("panel listening on %s://0.0.0.0:%d%s/", map[bool]string{true: "https", false: "http"}[s.Svc.TLSEnabled()], panelPort, base)
+	log.Printf("subscriptions listening on %s://0.0.0.0:%d%s/{id}", map[bool]string{true: "https", false: "http"}[s.Svc.TLSEnabled()], subPort, s.subPath())
+	pch, sch := serve("panel", panelSrv), serve("subscriptions", subSrv)
+	select {
+	case err := <-pch:
+		shutdown()
+		return err
+	case err := <-sch:
+		shutdown()
+		return err
+	case <-ctx.Done():
+		shutdown()
+		return nil
+	}
+}
+
+// ---------- auth handlers ----------
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	if !csrfOK(r) {
+		fail(w, 403, errors.New("bad request"))
+		return
+	}
+	ip := clientIP(r)
+	if s.lim.blocked(ip) {
+		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
+		return
+	}
+	var req struct{ Username, Password string }
+	if !readJSON(w, r, &req) {
+		return
+	}
+	okUser := req.Username == s.St.Setting("username")
+	okPass := auth.CheckPassword(req.Password, s.St.Setting("password_hash"))
+	if !okUser || !okPass {
+		s.lim.hit(ip)
+		time.Sleep(500 * time.Millisecond)
+		fail(w, 401, errors.New("wrong username or password"))
+		return
+	}
+	tok := auth.NewToken(s.St.Setting("session_secret"), req.Username, 24*time.Hour)
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true, Secure: s.Svc.TLSEnabled(),
+		SameSite: http.SameSiteStrictMode, MaxAge: 86400})
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	var nIn, nCl, nActive, nOrd int
+	_ = s.St.DB.QueryRow("SELECT count(*) FROM inbounds").Scan(&nIn)
+	_ = s.St.DB.QueryRow("SELECT count(*) FROM clients").Scan(&nCl)
+	_ = s.St.DB.QueryRow("SELECT count(*) FROM clients WHERE enable=1").Scan(&nActive)
+	_ = s.St.DB.QueryRow("SELECT count(*) FROM orders WHERE status='review'").Scan(&nOrd)
+	var up, down int64
+	_ = s.St.DB.QueryRow("SELECT coalesce(sum(up),0), coalesce(sum(down),0) FROM clients").Scan(&up, &down)
+	writeJSON(w, 200, map[string]any{
+		"xrayRunning": s.X.Running(), "xrayError": s.X.LastError(), "inbounds": nIn, "clients": nCl, "activeClients": nActive,
+		"ordersInReview": nOrd, "up": up, "down": down, "version": s.Version, "tls": s.Svc.TLSEnabled(),
+	})
+}
+
+// ---------- inbounds ----------
+
+func (s *Server) normalizeInbound(i *store.Inbound) error {
+	i.Protocol = strings.ToLower(i.Protocol)
+	i.Network = strings.ToLower(i.Network)
+	i.Security = strings.ToLower(i.Security)
+	if i.Network == "" {
+		i.Network = "tcp"
+	}
+	if i.Security == "" {
+		i.Security = "none"
+	}
+	switch i.Protocol {
+	case "vless", "vmess", "trojan":
+	default:
+		return errors.New("protocol must be vless, vmess or trojan")
+	}
+	switch i.Network {
+	case "tcp", "ws", "grpc":
+	default:
+		return errors.New("network must be tcp, ws or grpc")
+	}
+	switch i.Security {
+	case "none", "tls", "reality":
+	default:
+		return errors.New("security must be none, tls or reality")
+	}
+	if i.Port < 1 || i.Port > 65535 || i.Port == 10085 || (i.Port == s.St.SettingInt("web_port", 2053) || i.Port == s.St.SettingInt("sub_port", 2083)) {
+		return errors.New("invalid or reserved port")
+	}
+	if i.Remark == "" {
+		i.Remark = fmt.Sprintf("%s-%d", i.Protocol, i.Port)
+	}
+	if i.Network == "ws" && i.Path == "" {
+		i.Path = "/" + auth.RandString(8)
+	}
+	if i.Network == "grpc" && i.Path == "" {
+		i.Path = auth.RandString(8)
+	}
+	if i.Network == "ws" && !strings.HasPrefix(i.Path, "/") {
+		i.Path = "/" + i.Path
+	}
+	if i.Fingerprint == "" {
+		i.Fingerprint = "chrome"
+	}
+	switch i.Fingerprint {
+	case "chrome", "firefox", "safari", "edge", "random", "ios", "android", "360", "qq":
+	default:
+		return errors.New("unsupported TLS fingerprint")
+	}
+	switch i.Security {
+	case "reality":
+		if i.Protocol != "vless" || (i.Network != "tcp" && i.Network != "grpc") {
+			return errors.New("reality requires vless over tcp or grpc")
+		}
+		if i.RealityDest == "" {
+			i.RealityDest = "www.microsoft.com:443"
+		}
+		if i.RealitySNI == "" {
+			i.RealitySNI = strings.Split(i.RealityDest, ":")[0]
+		}
+		if i.RealityPriv == "" || i.RealityPub == "" {
+			priv, pub, err := xray.GenRealityKeys()
+			if err != nil {
+				return err
+			}
+			i.RealityPriv, i.RealityPub = priv, pub
+		}
+		if i.RealitySID == "" {
+			i.RealitySID = xray.GenShortID()
+		}
+	case "tls":
+		if !s.Svc.TLSEnabled() {
+			return errors.New("TLS needs a certificate: set a domain with SSL first (installer or settings)")
+		}
+	}
+	return nil
+}
+
+func (s *Server) listInbounds(w http.ResponseWriter, r *http.Request) {
+	v, err := s.St.Inbounds()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
+	var i store.Inbound
+	if !readJSON(w, r, &i) {
+		return
+	}
+	i.ID = pathID(r) // 0 on POST
+	if err := s.normalizeInbound(&i); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := s.St.SaveInbound(&i); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			fail(w, 409, errors.New("this port is already used by another inbound"))
+			return
+		}
+		fail(w, 500, err)
+		return
+	}
+	if err := s.X.Restart(); err != nil {
+		fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+		return
+	}
+	writeJSON(w, 200, i)
+}
+
+func (s *Server) deleteInbound(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.DeleteInbound(pathID(r)); err != nil {
+		if strings.Contains(err.Error(), "client(s) are attached") || strings.Contains(err.Error(), "not found") {
+			fail(w, 409, err)
+		} else {
+			fail(w, 500, err)
+		}
+		return
+	}
+	if err := s.X.Restart(); err != nil {
+		log.Printf("restart after inbound delete: %v", err)
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// ---------- clients ----------
+
+func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
+	v, err := s.St.Clients("")
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
+	var c store.Client
+	if !readJSON(w, r, &c) {
+		return
+	}
+	c.ID, c.Up, c.Down = 0, 0, 0
+	if c.TotalBytes < 0 || c.Expiry < 0 {
+		fail(w, 400, errors.New("negative values are not allowed"))
+		return
+	}
+	if err := s.Svc.CreateClient(&c); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			fail(w, 409, errors.New("email already exists"))
+			return
+		}
+		fail(w, 400, err)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
+	cur, err := s.St.Client(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	var in store.Client
+	if !readJSON(w, r, &in) {
+		return
+	}
+	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
+	if in.SubID != "" {
+		cur.SubID = in.SubID
+	}
+	if in.InboundID != 0 {
+		cur.InboundID = in.InboundID
+	}
+	if err := s.St.SaveClient(cur); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if err := s.X.Restart(); err != nil {
+		fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+		return
+	}
+	writeJSON(w, 200, cur)
+}
+
+func (s *Server) deleteClient(w http.ResponseWriter, r *http.Request) {
+	if err := s.Svc.DeleteClient(pathID(r)); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
+	c, err := s.St.Client(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	c.Up, c.Down = 0, 0
+	if err := s.St.SaveClient(c); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if err := s.X.Restart(); err != nil {
+		log.Printf("restart after reset: %v", err)
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) hostFor(r *http.Request) string {
+	if h := s.St.Setting("server_domain"); h != "" {
+		return h
+	}
+	h, _, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		return r.Host
+	}
+	return h
+}
+
+// absSub returns the public subscription URL; falls back to the address the request came in on.
+func (s *Server) absSub(r *http.Request, subID string) string {
+	if u := s.Svc.SubURL(subID); strings.HasPrefix(u, "http") {
+		return u
+	}
+	scheme := "http"
+	if r.TLS != nil {
+		scheme = "https"
+	}
+	host := s.hostFor(r)
+	port := s.St.SettingInt("sub_port", s.St.SettingInt("web_port", 2053))
+	return scheme + "://" + net.JoinHostPort(host, strconv.Itoa(port)) + s.subPath() + "/" + subID
+}
+
+func pngResponse(w http.ResponseWriter, text string) {
+	b, err := qr.PNG(text, 512)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(b)
+}
+
+// clientQR renders a client's subscription URL (?kind=sub, default) or direct link (?kind=link) as a QR PNG.
+func (s *Server) clientQR(w http.ResponseWriter, r *http.Request) {
+	c, err := s.St.Client(pathID(r))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	text := s.absSub(r, c.SubID)
+	if r.URL.Query().Get("kind") == "link" {
+		inb, err := s.St.Inbound(c.InboundID)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		text = xray.Link(inb, c, s.hostFor(r), inb.Remark+"-"+c.Email)
+	}
+	pngResponse(w, text)
+}
+
+// subQR is public (the sub id is an unguessable secret, same as the subscription itself).
+func (s *Server) subQR(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	cs, err := s.St.Clients("sub_id=?", id)
+	if err != nil || len(cs) == 0 || len(id) < 8 {
+		http.NotFound(w, r)
+		return
+	}
+	pngResponse(w, s.absSub(r, id))
+}
+
+func (s *Server) liveSnap(w http.ResponseWriter, r *http.Request) {
+	s.Live.Touch()
+	writeJSON(w, 200, s.Live.Snapshot())
+}
+
+func (s *Server) clientLinks(w http.ResponseWriter, r *http.Request) {
+	c, err := s.St.Client(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	inb, err := s.St.Inbound(c.InboundID)
+	if err != nil {
+		fail(w, 404, errors.New("inbound not found"))
+		return
+	}
+	writeJSON(w, 200, map[string]string{
+		"link": xray.Link(inb, c, s.hostFor(r), inb.Remark+"-"+c.Email), "sub": s.absSub(r, c.SubID),
+	})
+}
+
+// ---------- subscription (public, unguessable id) ----------
+
+func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if len(id) < 8 {
+		http.NotFound(w, r)
+		return
+	}
+	cs, err := s.St.Clients("sub_id=?", id)
+	if err != nil || len(cs) == 0 {
+		http.NotFound(w, r)
+		return
+	}
+	if wantsLanding(r) {
+		s.landing(w, r, cs)
+		return
+	}
+	host := s.hostFor(r)
+	now := time.Now().Unix()
+	var lines []string
+	var up, down, total, expire int64
+	for _, c := range cs {
+		up += c.Up
+		down += c.Down
+		total += c.TotalBytes
+		if c.Expiry > 0 && (expire == 0 || c.Expiry < expire) {
+			expire = c.Expiry
+		}
+		if !xray.Eligible(c, now) {
+			continue
+		}
+		inb, err := s.St.Inbound(c.InboundID)
+		if err != nil || !inb.Enable {
+			continue
+		}
+		lines = append(lines, xray.Link(inb, c, host, inb.Remark+"-"+c.Email))
+	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Subscription-Userinfo", fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", up, down, total, expire))
+	w.Header().Set("Profile-Update-Interval", "12")
+	_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(lines, "\n")))))
+}
+
+// ---------- plans & orders ----------
+
+func (s *Server) listPlans(w http.ResponseWriter, r *http.Request) {
+	v, err := s.St.Plans(false)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *Server) savePlan(w http.ResponseWriter, r *http.Request) {
+	var p store.Plan
+	if !readJSON(w, r, &p) {
+		return
+	}
+	p.ID = pathID(r)
+	if strings.TrimSpace(p.Name) == "" || p.TotalGB < 0 || p.Days < 0 || p.Price < 0 {
+		fail(w, 400, errors.New("invalid plan"))
+		return
+	}
+	if err := s.St.SavePlan(&p); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, p)
+}
+
+func (s *Server) deletePlan(w http.ResponseWriter, r *http.Request) {
+	if err := s.St.DeletePlan(pathID(r)); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
+	v, err := s.St.Orders(200)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, v)
+}
+
+func (s *Server) approveOrder(w http.ResponseWriter, r *http.Request) {
+	c, err := s.Svc.ApproveOrder(pathID(r))
+	if err != nil {
+		code := 500
+		if errors.Is(err, service.ErrNotPending) {
+			code = 409
+		}
+		fail(w, code, err)
+		return
+	}
+	writeJSON(w, 200, c)
+}
+
+func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
+	if err := s.Svc.RejectOrder(pathID(r)); err != nil {
+		code := 500
+		if errors.Is(err, service.ErrNotPending) {
+			code = 409
+		}
+		fail(w, code, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// ---------- settings ----------
+
+var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
+	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock"}
+
+var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	all, err := s.St.AllSettings()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	out := map[string]string{"username": all["username"]}
+	for _, k := range editable {
+		out[k] = all[k]
+	}
+	writeJSON(w, 200, out)
+}
+
+func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
+	var in map[string]string
+	if !readJSON(w, r, &in) {
+		return
+	}
+	restart := false
+	adOld := s.St.Setting("adblock") == "1"
+	for _, k := range editable {
+		v, ok := in[k]
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		switch k {
+		case "web_port", "sub_port":
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 65535 || n == 10085 {
+				fail(w, 400, errors.New("invalid port"))
+				return
+			}
+			otherKey := "web_port"
+			if k == "web_port" {
+				otherKey = "sub_port"
+			}
+			other := s.St.SettingInt(otherKey, 0)
+			if other > 0 && other == n {
+				fail(w, 400, errors.New("panel and subscription ports must be different"))
+				return
+			}
+		case "sub_path":
+			v = "/" + strings.Trim(v, "/")
+			if v == "/" || strings.Contains(v, "//") || strings.Contains(v, "..") || strings.ContainsAny(v, "{}?#\\ ") {
+				fail(w, 400, errors.New("invalid subscription path; use letters, numbers, slash, dash or underscore"))
+				return
+			}
+		case "adblock":
+			if v != "1" {
+				v = "0"
+			}
+		case "web_base":
+			v = normBase(v)
+		case "cert_file", "key_file":
+			if v != "" {
+				if _, err := os.Stat(v); err != nil {
+					fail(w, 400, fmt.Errorf("file not found: %s", v))
+					return
+				}
+			}
+		}
+		if s.St.Setting(k) != v {
+			if err := s.St.SetSetting(k, v); err != nil {
+				fail(w, 500, err)
+				return
+			}
+			if needsPanelRestart[k] {
+				restart = true
+			}
+		}
+	}
+	if v, ok := in["adblock"]; ok && (strings.TrimSpace(v) == "1") != adOld {
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+			return
+		}
+	}
+	if u := strings.TrimSpace(in["username"]); u != "" && u != s.St.Setting("username") {
+		_ = s.St.SetSetting("username", u)
+		_ = s.St.SetSetting("session_secret", auth.RandString(48))
+		restart = true
+	}
+	if p := in["password"]; p != "" {
+		if len(p) < 8 {
+			fail(w, 400, errors.New("password must be at least 8 characters"))
+			return
+		}
+		_ = s.St.SetSetting("password_hash", auth.HashPassword(p))
+		_ = s.St.SetSetting("session_secret", auth.RandString(48)) // invalidates all sessions
+	}
+	writeJSON(w, 200, map[string]bool{"restartRequired": restart})
+}
+
+// ---------- Cloudflare WARP ----------
+
+func (s *Server) warpDir() string         { return filepath.Join(filepath.Dir(s.St.Path), "warp") }
+func (s *Server) warpProfilePath() string { return filepath.Join(s.warpDir(), "wgcf-profile.conf") }
+
+func (s *Server) getWarp(w http.ResponseWriter, r *http.Request) {
+	_, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml"))
+	configured := err == nil
+	_, statErr := os.Stat(s.warpProfilePath())
+	if statErr != nil && !os.IsNotExist(statErr) {
+		fail(w, 500, statErr)
+		return
+	}
+	_, wgQuickErr := exec.LookPath("wg-quick")
+	_, wgBinErr := exec.LookPath("wg")
+	systemAvailable := wgQuickErr == nil && wgBinErr == nil
+	systemUp := false
+	if _, err := exec.LookPath("wg"); err == nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		out, e := exec.CommandContext(ctx, "wg", "show", "azad-warp").CombinedOutput()
+		systemUp = e == nil && len(out) > 0
+	}
+	inbs, _ := s.St.Inbounds()
+	selected := map[int64]bool{}
+	for _, raw := range strings.Split(s.St.Setting("warp_inbound_ids"), ",") {
+		if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
+			selected[id] = true
+		}
+	}
+	writeJSON(w, 200, map[string]any{"configured": configured, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
+}
+
+func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
+	if _, err := os.Stat(s.warpProfilePath()); err == nil {
+		fail(w, 409, errors.New("WARP profile already exists; remove it from the server before creating a new account"))
+		return
+	}
+	bin, err := exec.LookPath("wgcf")
+	if err != nil {
+		if exe, e := os.Executable(); e == nil {
+			candidate := filepath.Join(filepath.Dir(exe), "bin", "wgcf")
+			if st, se := os.Stat(candidate); se == nil && st.Mode().IsRegular() {
+				bin = candidate
+				err = nil
+			}
+		}
+	}
+	if err != nil {
+		candidate := "/usr/local/azad/bin/wgcf"
+		if st, e := os.Stat(candidate); e == nil && st.Mode().IsRegular() {
+			bin = candidate
+			err = nil
+		}
+	}
+	if err != nil {
+		fail(w, 503, errors.New("wgcf is not installed; run: azad warp install"))
+		return
+	}
+	if err := os.MkdirAll(s.warpDir(), 0700); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	accountPath := filepath.Join(s.warpDir(), "wgcf-account.toml")
+	commands := [][]string{{"generate", "--keepalive"}}
+	if _, err := os.Stat(accountPath); os.IsNotExist(err) {
+		commands = append([][]string{{"register"}}, commands...)
+	}
+	for _, args := range commands {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = s.warpDir()
+		cmd.Env = append(os.Environ(), "HOME="+s.warpDir())
+		if args[0] == "register" {
+			cmd.Stdin = strings.NewReader("y\n")
+		}
+		out, e := cmd.CombinedOutput()
+		if e != nil {
+			fail(w, 502, fmt.Errorf("wgcf %s failed: %s", strings.Join(args, " "), strings.TrimSpace(string(out))))
+			return
+		}
+	}
+	p, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml"))
+	if err != nil {
+		fail(w, 502, err)
+		return
+	}
+	if err := os.Chmod(s.warpProfilePath(), 0600); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if err := os.Chmod(filepath.Join(s.warpDir(), "wgcf-account.toml"), 0600); err != nil && !os.IsNotExist(err) {
+		fail(w, 500, err)
+		return
+	}
+	_ = p
+	writeJSON(w, 200, map[string]any{"ok": true, "configured": true})
+}
+
+func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool `json:"enabled"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Enabled {
+		if _, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml")); err != nil {
+			fail(w, 400, errors.New("create a WARP account first"))
+			return
+		}
+		selected := map[int64]bool{}
+		for _, raw := range strings.Split(s.St.Setting("warp_inbound_ids"), ",") {
+			if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
+				selected[id] = true
+			}
+		}
+		inbs, err := s.St.Inbounds()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		activeRoute := false
+		for _, ib := range inbs {
+			if ib.Enable && selected[ib.ID] {
+				activeRoute = true
+				break
+			}
+		}
+		if !activeRoute {
+			fail(w, 400, errors.New("select at least one enabled inbound for WARP first"))
+			return
+		}
+	}
+	v := "0"
+	if in.Enabled {
+		v = "1"
+	}
+	if err := s.St.SetSetting("warp_xray_enabled", v); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if err := s.X.Restart(); err != nil {
+		_ = s.St.SetSetting("warp_xray_enabled", map[bool]string{true: "0", false: "1"}[in.Enabled])
+		_ = s.X.Restart()
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true, "enabled": in.Enabled})
+}
+
+func (s *Server) setWarpRoutes(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		IDs []int64 `json:"ids"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	inbs, err := s.St.Inbounds()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	allowed := map[int64]bool{}
+	for _, ib := range inbs {
+		if ib.Enable {
+			allowed[ib.ID] = true
+		}
+	}
+	seen := map[int64]bool{}
+	values := make([]string, 0, len(in.IDs))
+	for _, id := range in.IDs {
+		if !allowed[id] {
+			fail(w, 400, fmt.Errorf("inbound %d is missing or disabled", id))
+			return
+		}
+		if !seen[id] {
+			seen[id] = true
+			values = append(values, strconv.FormatInt(id, 10))
+		}
+	}
+	old := s.St.Setting("warp_inbound_ids")
+	if err := s.St.SetSetting("warp_inbound_ids", strings.Join(values, ",")); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if s.St.Setting("warp_xray_enabled") == "1" {
+		if err := s.X.Restart(); err != nil {
+			_ = s.St.SetSetting("warp_inbound_ids", old)
+			_ = s.X.Restart()
+			fail(w, 500, err)
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func warpSystemUp() bool {
+	wg, err := exec.LookPath("wg")
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, wg, "show", "azad-warp").CombinedOutput()
+	return err == nil && len(out) > 0
+}
+
+func applyWarpSystemRoutes(routes []string, add bool) error {
+	if len(routes) == 0 {
+		return nil
+	}
+	ipBin, err := exec.LookPath("ip")
+	if err != nil {
+		return errors.New("iproute2 (ip command) is required for system WARP routes")
+	}
+	for _, route := range routes {
+		ip, _, err := net.ParseCIDR(route)
+		if err != nil {
+			return err
+		}
+		args := []string{"route", "replace", route, "dev", "azad-warp"}
+		if !add {
+			args[1] = "del"
+		}
+		if ip.To4() == nil {
+			args = append([]string{"-6"}, args...)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		out, runErr := exec.CommandContext(ctx, ipBin, args...).CombinedOutput()
+		cancel()
+		if runErr != nil && add {
+			return fmt.Errorf("ip %s failed for %s: %s", strings.Join(args, " "), route, strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
+}
+
+func (s *Server) setWarpSystem(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled bool     `json:"enabled"`
+		Routes  []string `json:"routes"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	p, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml"))
+	if err != nil {
+		fail(w, 400, errors.New("create a WARP account first"))
+		return
+	}
+	wgQuick, err := exec.LookPath("wg-quick")
+	if err != nil {
+		fail(w, 503, errors.New("wireguard-tools is not installed"))
+		return
+	}
+	if err := os.MkdirAll(s.warpDir(), 0700); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	conf := filepath.Join(s.warpDir(), "azad-warp.conf")
+	if err := os.WriteFile(conf, []byte(p.SystemConfig()), 0600); err != nil {
+		fail(w, 500, err)
+		return
+	}
+
+	oldRoutes, _ := warpconfig.NormalizeRoutes(strings.Split(s.St.Setting("warp_system_routes"), ","))
+	routes := oldRoutes
+	if in.Routes != nil {
+		routes, err = warpconfig.NormalizeRoutes(in.Routes)
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+	}
+	wasUp := warpSystemUp()
+	startedNow := false
+	if in.Enabled && !wasUp {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		out, upErr := exec.CommandContext(ctx, wgQuick, "up", conf).CombinedOutput()
+		cancel()
+		if upErr != nil {
+			fail(w, 502, fmt.Errorf("wg-quick up failed: %s", strings.TrimSpace(string(out))))
+			return
+		}
+		startedNow = true
+	}
+	if wasUp {
+		_ = applyWarpSystemRoutes(oldRoutes, false)
+	}
+	if in.Enabled {
+		if err := applyWarpSystemRoutes(routes, true); err != nil {
+			_ = applyWarpSystemRoutes(routes, false)
+			_ = applyWarpSystemRoutes(oldRoutes, true)
+			if startedNow {
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				_, _ = exec.CommandContext(ctx, wgQuick, "down", conf).CombinedOutput()
+				cancel()
+			}
+			fail(w, 502, err)
+			return
+		}
+	} else if wasUp {
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+		out, downErr := exec.CommandContext(ctx, wgQuick, "down", conf).CombinedOutput()
+		cancel()
+		if downErr != nil {
+			_ = applyWarpSystemRoutes(oldRoutes, true)
+			fail(w, 502, fmt.Errorf("wg-quick down failed: %s", strings.TrimSpace(string(out))))
+			return
+		}
+	}
+	if err := s.St.SetSetting("warp_system_routes", strings.Join(routes, ",")); err != nil {
+		if in.Enabled {
+			_ = applyWarpSystemRoutes(routes, false)
+			_ = applyWarpSystemRoutes(oldRoutes, true)
+			if startedNow {
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				_, _ = exec.CommandContext(ctx, wgQuick, "down", conf).CombinedOutput()
+				cancel()
+			}
+		} else if wasUp {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			_, _ = exec.CommandContext(ctx, wgQuick, "up", conf).CombinedOutput()
+			cancel()
+			_ = applyWarpSystemRoutes(oldRoutes, true)
+		}
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true, "enabled": in.Enabled})
+}
+
+// ---------- operations ----------
+
+func (s *Server) backup(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", `attachment; filename="azad-backup-`+time.Now().Format("20060102-150405")+`.db.gz"`)
+	if err := s.St.BackupGz(w); err != nil {
+		log.Printf("backup: %v", err)
+	}
+}
+
+func (s *Server) restartXray(w http.ResponseWriter, r *http.Request) {
+	if err := s.X.Restart(); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) restartPanel(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]bool{"ok": true})
+	if s.Exit != nil {
+		go func() { time.Sleep(500 * time.Millisecond); s.Exit() }()
+	}
+}

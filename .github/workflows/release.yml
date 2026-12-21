@@ -1,0 +1,25 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - name: Verify release metadata
+        run: |
+          test "$(cat VERSION)" = "${GITHUB_REF_NAME#v}"
+          ! grep -Rni --exclude='*.png' --exclude='*.webp' --exclude-dir=.git --exclude='release.yml' 'Saeed Nia' .
+      # go.sum is generated here, so you do not need Go installed locally.
+      - run: go mod tidy
+      - run: go vet ./...
+      # --skip=validate: go.sum was just generated, so the git tree is "dirty" for goreleaser.
+      - uses: goreleaser/goreleaser-action@v6
+        with: { args: release --clean --skip=validate }
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
