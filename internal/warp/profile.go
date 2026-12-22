@@ -3,6 +3,7 @@ package warp
 
 import (
 	"bufio"
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -219,4 +220,35 @@ func (p Profile) SystemConfig() string {
 		fmt.Fprintf(&b, "PersistentKeepalive = %d\n", p.Keepalive)
 	}
 	return b.String()
+}
+
+// Lookup4 returns the IPv4 addresses of a host. It is a variable so tests can replace it.
+var Lookup4 = func(ctx context.Context, host string) ([]string, error) {
+	return net.DefaultResolver.LookupHost(ctx, host)
+}
+
+// PinIPv4 replaces a host name in the endpoint by one of its IPv4 addresses.
+//
+// engage.cloudflareclient.com has both A and AAAA records. Xray's WireGuard outbound may pick the AAAA
+// one, and on a server without an IPv6 route ("sendto: network is unreachable", typical on AWS) the
+// handshake then never completes, so the tunnel is dead whichever account is used. IPv4 works everywhere.
+func (p Profile) PinIPv4(ctx context.Context) (Profile, error) {
+	host, port, err := net.SplitHostPort(p.Endpoint)
+	if err != nil {
+		return p, err
+	}
+	if net.ParseIP(host) != nil {
+		return p, nil
+	}
+	ips, err := Lookup4(ctx, host)
+	if err != nil {
+		return p, err
+	}
+	for _, s := range ips {
+		if ip := net.ParseIP(s); ip != nil && ip.To4() != nil {
+			p.Endpoint = net.JoinHostPort(ip.String(), port)
+			return p, nil
+		}
+	}
+	return p, fmt.Errorf("%s has no IPv4 address", host)
 }

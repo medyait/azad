@@ -228,6 +228,7 @@ func (m *Manager) buildBase() ([]byte, error) {
 				routes[id] = true
 			}
 		}
+		profile = m.pinWarp(profile)
 		return BuildWithWarpRoutes(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix(), &profile, routes)
 	}
 	return Build(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix())

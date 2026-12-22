@@ -1334,6 +1334,7 @@ func (s *Server) setWarpSystem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	conf := filepath.Join(s.warpDir(), "azad-warp.conf")
+	p = s.X.PinWarp(p)
 	if err := os.WriteFile(conf, []byte(p.SystemConfig()), 0600); err != nil {
 		fail(w, 500, err)
 		return

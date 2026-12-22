@@ -33,6 +33,7 @@ type WarpReport struct {
 	DNS         string   `json:"dns,omitempty"` // ok, or why a domain name could not be fetched through the tunnel
 	Endpoint    string   `json:"endpoint,omitempty"`
 	EndpointIPs []string `json:"endpointIps,omitempty"`
+	Via         string   `json:"via,omitempty"` // the IPv4 address actually used for the endpoint
 	Log         string   `json:"log,omitempty"`
 	Ms          int64    `json:"ms"`
 }
@@ -58,7 +59,11 @@ func (m *Manager) TestWarp(ctx context.Context, p warpconfig.Profile) WarpReport
 		}
 		rep.EndpointIPs = ips
 	}
-	rep = m.probe(ctx, p.XrayOutbound("warp"), traceTargets, rep)
+	pinned := m.pinWarp(p)
+	if pinned.Endpoint != p.Endpoint {
+		rep.Via = pinned.Endpoint
+	}
+	rep = m.probe(ctx, pinned.XrayOutbound("warp"), traceTargets, rep)
 	if rep.OK && rep.Warp != "on" && rep.Warp != "plus" {
 		rep.OK, rep.Step = false, "tunnel"
 		rep.Error = fmt.Sprintf("traffic got out, but Cloudflare says it did not use WARP (warp=%s)", rep.Warp)
@@ -236,3 +241,31 @@ func (m *Manager) probe(ctx context.Context, outbound map[string]any, targets []
 	rep.OK = true
 	return rep
 }
+
+// pinWarp makes the WARP endpoint an IPv4 address (see Profile.PinIPv4). When the name cannot be
+// resolved right now it falls back to the address that worked last time, if there is one.
+func (m *Manager) pinWarp(p warpconfig.Profile) warpconfig.Profile {
+	host, _, err := net.SplitHostPort(p.Endpoint)
+	if err != nil {
+		return p
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	q, err := p.PinIPv4(ctx)
+	key := "warp_ep4_" + host
+	if err == nil {
+		if m.St != nil && q.Endpoint != p.Endpoint && m.St.Setting(key) != q.Endpoint {
+			_ = m.St.SetSetting(key, q.Endpoint)
+		}
+		return q
+	}
+	if m.St != nil {
+		if cached := m.St.Setting(key); cached != "" {
+			p.Endpoint = cached
+		}
+	}
+	return p
+}
+
+// PinWarp is pinWarp for other packages (the system tunnel config).
+func (m *Manager) PinWarp(p warpconfig.Profile) warpconfig.Profile { return m.pinWarp(p) }

@@ -170,3 +170,33 @@ func TestFetchClientIDErrors(t *testing.T) {
 		t.Fatal("missing device_id/access_token must fail")
 	}
 }
+
+func TestPinIPv4(t *testing.T) {
+	old := Lookup4
+	defer func() { Lookup4 = old }()
+	p := Profile{Endpoint: "engage.cloudflareclient.com:2408"}
+	// the reported server: the name has an AAAA record too, and IPv6 is unreachable there
+	Lookup4 = func(context.Context, string) ([]string, error) {
+		return []string{"2606:4700:d0::a29f:c001", "162.159.192.1"}, nil
+	}
+	got, err := p.PinIPv4(context.Background())
+	if err != nil || got.Endpoint != "162.159.192.1:2408" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if p.Endpoint != "engage.cloudflareclient.com:2408" {
+		t.Fatal("the original profile must not change")
+	}
+	// an address stays as it is, without any lookup
+	Lookup4 = func(context.Context, string) ([]string, error) { t.Fatal("no lookup for an address"); return nil, nil }
+	if got, err := (Profile{Endpoint: "[2606:4700:d0::1]:2408"}).PinIPv4(context.Background()); err != nil || got.Endpoint != "[2606:4700:d0::1]:2408" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	Lookup4 = func(context.Context, string) ([]string, error) { return []string{"2606:4700:d0::1"}, nil }
+	if got, err := p.PinIPv4(context.Background()); err == nil || got.Endpoint != p.Endpoint {
+		t.Fatalf("only IPv6: want an error and the original endpoint, got %+v %v", got, err)
+	}
+	Lookup4 = func(context.Context, string) ([]string, error) { return nil, errors.New("dns down") }
+	if _, err := p.PinIPv4(context.Background()); err == nil {
+		t.Fatal("a failed lookup must be reported")
+	}
+}

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -12,6 +13,7 @@ import (
 
 	"azad/internal/store"
 	"azad/internal/tgapp"
+	warpconfig "azad/internal/warp"
 )
 
 func TestAdminListAndConnectionTest(t *testing.T) {
@@ -202,5 +204,53 @@ func TestWarpTestEndpoint(t *testing.T) {
 	_ = json.Unmarshal(b, &rep)
 	if rep.OK || rep.Step != "endpoint" || !strings.Contains(rep.Error, "no-such-host.invalid") || rep.Endpoint != "no-such-host.invalid:2408" {
 		t.Fatalf("an endpoint that cannot be resolved must be reported as such: %s", b)
+	}
+}
+
+// The reported failure: the WARP endpoint name also has an IPv6 address, the server has no IPv6 route,
+// and the core's handshake never completed. The config must carry an IPv4 address, not the name.
+func TestWarpEndpointIsPinnedToIPv4(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	old := warpconfig.Lookup4
+	warpconfig.Lookup4 = func(_ context.Context, host string) ([]string, error) {
+		return []string{"2606:4700:d0::a29f:c001", "127.0.0.9"}, nil
+	}
+	defer func() { warpconfig.Lookup4 = old }()
+
+	dir := filepath.Join(e.dir, "warp")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	key := "gNoDO8SXaZVRsn6mXSyIL2tIFe17YVgGnS4rGoDBcF0="
+	pub := "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo="
+	profile := "[Interface]\nPrivateKey = " + key + "\nAddress = 172.16.0.2/32\nMTU = 1280\n\n[Peer]\nPublicKey = " + pub + "\nAllowedIPs = 0.0.0.0/0\nEndpoint = engage.example.test:2408\n"
+	_ = os.WriteFile(filepath.Join(dir, "wgcf-profile.conf"), []byte(profile), 0600)
+	_ = os.WriteFile(filepath.Join(dir, "wgcf-account.toml"), []byte("access_token = 't'\ndevice_id = 'd'\nclient_id = 'qBoV'\n"), 0600)
+
+	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20641, "protocol": "vless", "network": "tcp", "security": "none"})
+	mustCode(t, 200, c, b)
+	var inb store.Inbound
+	_ = json.Unmarshal(b, &inb)
+	c, b, _ = e.do("POST", "/secret/api/warp/routes", map[string]any{"ids": []int64{inb.ID}})
+	mustCode(t, 200, c, b)
+	c, b, _ = e.do("POST", "/secret/api/warp/xray", map[string]any{"enabled": true})
+	mustCode(t, 200, c, b)
+
+	cfg, err := os.ReadFile(filepath.Join(e.dir, "xray-config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cfg), "127.0.0.9:2408") || strings.Contains(string(cfg), "engage.example.test") {
+		t.Fatalf("the running config must use the IPv4 address:\n%s", cfg)
+	}
+	// and the next restart still works when the name cannot be resolved: the last good address is reused
+	warpconfig.Lookup4 = func(context.Context, string) ([]string, error) { return nil, errors.New("dns down") }
+	if err := e.svc.X.Restart(); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = os.ReadFile(filepath.Join(e.dir, "xray-config.json"))
+	if !strings.Contains(string(cfg), "127.0.0.9:2408") {
+		t.Fatalf("the last good address must be reused when DNS fails:\n%s", cfg)
 	}
 }
