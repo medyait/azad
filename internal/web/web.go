@@ -52,7 +52,8 @@ type Server struct {
 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
 	Exit func()
 
-	lim limiter
+	lim   limiter
+	trust trustCache
 }
 
 // ---------- login rate limiting ----------
@@ -86,14 +87,6 @@ func (l *limiter) hit(ip string) {
 		l.fail = map[string][]time.Time{}
 	}
 	l.fail[ip] = append(l.fail[ip], time.Now())
-}
-
-func clientIP(r *http.Request) string {
-	h, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	return h
 }
 
 // ---------- helpers ----------
@@ -348,7 +341,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, errors.New("bad request"))
 		return
 	}
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if s.lim.blocked(ip) {
 		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
 		return
@@ -779,7 +772,7 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 	}
 	host := s.hostFor(r)
 	now := time.Now().Unix()
-	s.St.NoteSubFetch(id, clientIP(r), r.UserAgent(), now)
+	s.St.NoteSubFetch(id, s.clientIP(r), r.UserAgent(), now)
 	var lines []string
 	var up, down, total, expire int64
 	for _, c := range cs {
@@ -878,7 +871,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled"}
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -939,6 +932,13 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		case "bot_admin_ids":
 			nv, err := service.CheckAdminSetting(v)
+			if err != nil {
+				fail(w, 400, err)
+				return
+			}
+			v = nv
+		case "trusted_proxies":
+			nv, err := CheckTrustedSetting(v)
 			if err != nil {
 				fail(w, 400, err)
 				return

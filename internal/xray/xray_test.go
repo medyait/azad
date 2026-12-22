@@ -154,7 +154,7 @@ func TestLive(t *testing.T) {
 }
 
 // End-to-end: a second Xray acts as client, traffic flows through our generated server config,
-// and QueryStats must report (and then reset) the per-user counters.
+// and QueryStats must report the per-user traffic once (as a delta, without resetting the core).
 func TestLiveTraffic(t *testing.T) {
 	bin := os.Getenv("XRAY_TEST_BIN")
 	if bin == "" {
@@ -211,7 +211,26 @@ func TestLiveTraffic(t *testing.T) {
 	}
 	st2, _ := m.QueryStats()
 	if v2 := st2["traffic@x"]; v2[0]+v2[1] != 0 {
-		t.Errorf("counters were not reset by -reset: %v", st2)
+		t.Errorf("the same bytes were reported twice: %v", st2)
+	}
+	// The core's own counters are not reset any more: the absolute value is still there.
+	abs, err := m.readAbs(10 * time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := abs["traffic@x"]; a[0]+a[1] < v[0]+v[1] {
+		t.Errorf("core counters went down after QueryStats (reset still in use?): abs=%v first=%v", abs, v)
+	}
+
+	// Traffic that arrives after the last sample must survive a stop/restart: Stop reads the counters first.
+	_, _ = exec.Command("curl", "-s", "-m", "6", "--socks5-hostname", "127.0.0.1:20800", "http://127.0.0.1:9/").CombinedOutput()
+	time.Sleep(1 * time.Second)
+	m.Stop()
+	m.smu.Lock()
+	carried := m.carry["traffic@x"]
+	m.smu.Unlock()
+	if carried[0]+carried[1] == 0 {
+		t.Errorf("traffic since the last sample was lost when the core stopped: carry=%v", m.carry)
 	}
 }
 

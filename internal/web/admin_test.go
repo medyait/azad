@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http/cookiejar"
 	"os"
 	"path/filepath"
 	"strings"
@@ -252,5 +253,57 @@ func TestWarpEndpointIsPinnedToIPv4(t *testing.T) {
 	cfg, _ = os.ReadFile(filepath.Join(e.dir, "xray-config.json"))
 	if !strings.Contains(string(cfg), "127.0.0.9:2408") {
 		t.Fatalf("the last good address must be reused when DNS fails:\n%s", cfg)
+	}
+}
+
+// Behind a trusted proxy, failed logins are counted per visitor, not per proxy; from anyone else the
+// header means nothing.
+func TestLoginLimitUsesTheRealClientBehindATrustedProxy(t *testing.T) {
+	e := newEnv(t)
+	bad := func(ip string) int {
+		h := []string{}
+		if ip != "" {
+			h = []string{"CF-Connecting-IP", ip}
+		}
+		c, _, _ := e.do("POST", "/secret/api/login", map[string]string{"username": "admin", "password": "wrong"}, h...)
+		return c
+	}
+	// Not trusted: 127.0.0.1 is the client whatever the header says, so rotating the header does not help.
+	for i := 0; i < 5; i++ {
+		if c := bad("203.0.113." + string(rune('1'+i))); c != 401 {
+			t.Fatalf("attempt %d: %d", i, c)
+		}
+	}
+	if c := bad("203.0.113.99"); c != 429 {
+		t.Fatalf("a spoofed header got around the limit: %d", c)
+	}
+
+	// Trusted: the test client is 127.0.0.1, which is now a proxy. Fresh limiter state.
+	e2 := newEnv(t)
+	e2.login() // establishes a session for the settings call
+	if c, b, _ := e2.do("POST", "/secret/api/settings", map[string]string{"trusted_proxies": "127.0.0.1, nonsense"}); c != 400 {
+		t.Fatalf("invalid list accepted: %d %s", c, b)
+	}
+	if c, b, _ := e2.do("POST", "/secret/api/settings", map[string]string{"trusted_proxies": "127.0.0.1"}); c != 200 {
+		t.Fatalf("save: %d %s", c, b)
+	}
+	if got := e2.st.Setting("trusted_proxies"); got != "127.0.0.1/32" {
+		t.Fatalf("stored %q", got)
+	}
+	e2.cl.Jar, _ = cookiejar.New(nil) // log out
+	badFrom := func(ip string) int {
+		c, _, _ := e2.do("POST", "/secret/api/login", map[string]string{"username": "admin", "password": "wrong"}, "CF-Connecting-IP", ip)
+		return c
+	}
+	for i := 0; i < 5; i++ {
+		if c := badFrom("198.51.100.1"); c != 401 {
+			t.Fatalf("attempt %d: %d", i, c)
+		}
+	}
+	if c := badFrom("198.51.100.1"); c != 429 {
+		t.Fatalf("visitor A should be blocked: %d", c)
+	}
+	if c := badFrom("198.51.100.2"); c != 401 {
+		t.Fatalf("visitor B must not be blocked by A's failures: %d", c)
 	}
 }

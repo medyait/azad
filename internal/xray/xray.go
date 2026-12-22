@@ -57,6 +57,10 @@ type Manager struct {
 	lerr   string
 	cmd    *exec.Cmd
 	done   chan struct{}
+
+	smu   sync.Mutex          // guards prev and carry
+	prev  map[string][2]int64 // absolute counters at the last successful read (this core's lifetime)
+	carry map[string][2]int64 // traffic read from a core just before it was stopped, not yet handed out
 }
 
 func New(st *store.Store, bin, dir string) *Manager {
@@ -384,6 +388,9 @@ func (m *Manager) startLocked(cfgPath string) error {
 	}
 	done := make(chan struct{})
 	m.cmd, m.done = cmd, done
+	m.smu.Lock()
+	m.prev = nil // a new core counts from zero
+	m.smu.Unlock()
 	go func() { _ = cmd.Wait(); logf.Close(); close(done) }()
 	// cmd.Start only means the process exists. A config that passes `-test` can still make the core exit
 	// at once (a busy port, a WireGuard outbound that cannot start), so wait a moment and say why it died.
@@ -416,6 +423,7 @@ func (m *Manager) stopLocked() {
 	if m.cmd == nil {
 		return
 	}
+	m.finalStats()
 	_ = m.cmd.Process.Signal(os.Interrupt)
 	select {
 	case <-m.done:
@@ -517,12 +525,89 @@ func (f *flex) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// QueryStats returns per-user [up, down] byte deltas since the last call (counters are reset).
+// QueryStats returns per-user [up, down] byte deltas since the last successful call.
+//
+// It reads the core's absolute counters and keeps the previous reading, instead of asking the core to
+// reset them. With a reset, a read whose answer was lost (timeout, parse error, panel killed before the
+// bytes reached the database) took that traffic with it. Here a failed read changes nothing, and the next
+// one returns everything since the last good reading.
+//
+// A counter that went down means the core was restarted (or the counter was recreated): its value is then
+// all new traffic. Traffic read from the old core just before a restart (finalStats) is added once.
 func (m *Manager) QueryStats() (map[string][2]int64, error) {
 	if !m.Running() {
 		return nil, errors.New("xray not running")
 	}
-	out, err := m.runCmd(15*time.Second, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", "user>>>", "-reset")
+	cur, err := m.readAbs(15 * time.Second)
+	if err != nil {
+		return nil, err
+	}
+	m.smu.Lock()
+	defer m.smu.Unlock()
+	return m.takeLocked(cur), nil
+}
+
+// takeLocked turns absolute counters into deltas and stores them as the new reference.
+func (m *Manager) takeLocked(cur map[string][2]int64) map[string][2]int64 {
+	out := map[string][2]int64{}
+	for email, c := range cur {
+		p := m.prev[email] // zero when unknown: a user first seen on this core
+		var d [2]int64
+		for k := 0; k < 2; k++ {
+			d[k] = c[k] - p[k]
+			if d[k] < 0 {
+				d[k] = c[k]
+			}
+		}
+		if d[0] != 0 || d[1] != 0 {
+			out[email] = d
+		}
+	}
+	for email, c := range m.carry {
+		o := out[email]
+		o[0] += c[0]
+		o[1] += c[1]
+		out[email] = o
+	}
+	m.carry = nil
+	if m.prev == nil {
+		m.prev = map[string][2]int64{}
+	}
+	for email, c := range cur { // users missing from this reading keep their old reference
+		m.prev[email] = c
+	}
+	return out
+}
+
+// finalStats reads the counters of the core that is about to stop, so the traffic since the last sample is
+// not lost on every restart. The caller holds m.mu.
+func (m *Manager) finalStats() {
+	select {
+	case <-m.done:
+		return // already dead
+	default:
+	}
+	cur, err := m.readAbs(3 * time.Second)
+	if err != nil {
+		return
+	}
+	m.smu.Lock()
+	defer m.smu.Unlock()
+	d := m.takeLocked(cur)
+	if m.carry == nil {
+		m.carry = map[string][2]int64{}
+	}
+	for email, v := range d {
+		c := m.carry[email]
+		c[0] += v[0]
+		c[1] += v[1]
+		m.carry[email] = c
+	}
+}
+
+// readAbs returns the core's absolute per-user [up, down] counters.
+func (m *Manager) readAbs(timeout time.Duration) (map[string][2]int64, error) {
+	out, err := m.runCmd(timeout, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", "user>>>")
 	if err != nil {
 		return nil, err
 	}
