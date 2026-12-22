@@ -1,0 +1,177 @@
+package web
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"azad/internal/store"
+	"azad/internal/tgapp"
+)
+
+func TestAdminListAndConnectionTest(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	// typed on a Persian keyboard: Persian digits and comma, plus a @username
+	c, b, _ := e.do("POST", "/secret/api/settings", map[string]string{"bot_admin_ids": "۱۲۳،@Foo_bar"})
+	mustCode(t, 200, c, b)
+	if got := e.st.Setting("bot_admin_ids"); got != "123, @foo_bar" {
+		t.Fatalf("stored %q", got)
+	}
+	if c, b, _ := e.do("POST", "/secret/api/settings", map[string]string{"bot_admin_ids": "123, x!y"}); c != 400 || !strings.Contains(string(b), "x") {
+		t.Fatalf("a bad entry must be refused and named: %d %s", c, b)
+	}
+	if e.st.Setting("bot_admin_ids") != "123, @foo_bar" {
+		t.Fatal("a refused save must not change the setting")
+	}
+
+	var mu sync.Mutex
+	var probed []int64
+	e.svc.BotName = func() (string, error) { return "azadbot", nil }
+	e.svc.Probe = func(chat int64, text string) error {
+		mu.Lock()
+		probed = append(probed, chat)
+		mu.Unlock()
+		if chat == 123 {
+			return errors.New("telegram sendMessage: Bad Request: chat not found")
+		}
+		return nil
+	}
+	type res struct {
+		Bot     string   `json:"bot"`
+		Pending []string `json:"pending"`
+		Admins  []struct {
+			ID   int64  `json:"id"`
+			OK   bool   `json:"ok"`
+			Code string `json:"code"`
+		} `json:"admins"`
+	}
+	check := func() res {
+		c, b, _ := e.do("POST", "/secret/api/bot/test", map[string]string{})
+		mustCode(t, 200, c, b)
+		var r res
+		if err := json.Unmarshal(b, &r); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r := check()
+	if r.Bot != "azadbot" || len(r.Admins) != 1 || r.Admins[0].OK || r.Admins[0].Code != "notStarted" || len(r.Pending) != 1 || r.Pending[0] != "foo_bar" {
+		t.Fatalf("first check: %+v", r)
+	}
+
+	// the person behind @Foo_bar writes to the bot once: the entry becomes their numeric id
+	if e.svc.BindAdmin(999, "someone_else") {
+		t.Fatal("an unrelated username must not bind")
+	}
+	if !e.svc.BindAdmin(555, "Foo_Bar") {
+		t.Fatal("the listed username must bind")
+	}
+	if got := e.st.Setting("bot_admin_ids"); got != "123, 555" {
+		t.Fatalf("after binding: %q", got)
+	}
+	r = check()
+	if len(r.Admins) != 2 || !r.Admins[1].OK || r.Admins[1].ID != 555 || len(r.Pending) != 0 {
+		t.Fatalf("second check: %+v", r)
+	}
+
+	// a stolen username later cannot take over: the entry is a number now
+	if e.svc.BindAdmin(666, "foo_bar") {
+		t.Fatal("a bound admin must not be re-bound to another account")
+	}
+
+	// no token: the panel says so instead of probing
+	if err := e.st.SetSetting("bot_token", ""); err != nil {
+		t.Fatal(err)
+	}
+	c, b, _ = e.do("POST", "/secret/api/bot/test", map[string]string{})
+	mustCode(t, 200, c, b)
+	if !strings.Contains(string(b), `"tokenCode":"noToken"`) {
+		t.Fatalf("no token: %s", b)
+	}
+}
+
+func TestMiniAppBindsAdminByUsername(t *testing.T) {
+	e := newEnv(t)
+	if err := e.st.SetSetting("bot_admin_ids", "@zed_admin"); err != nil {
+		t.Fatal(err)
+	}
+	init := tgapp.Sign("123456:test-token", tgapp.User{ID: 777, Username: "Zed_Admin"}, time.Now())
+	if c, b, _ := e.do("GET", "/app-test/api/admin/status", nil, "X-Tg-Init", init); c != 200 {
+		t.Fatalf("admin by username: %d %s", c, b)
+	}
+	if got := e.st.Setting("bot_admin_ids"); got != "777" {
+		t.Fatalf("stored %q", got)
+	}
+	other := tgapp.Sign("123456:test-token", tgapp.User{ID: 778, Username: "zed_admin"}, time.Now())
+	if c, _, _ := e.do("GET", "/app-test/api/admin/status", nil, "X-Tg-Init", other); c != 403 {
+		t.Fatalf("someone who takes the name later must not be admin: %d", c)
+	}
+}
+
+func TestManagerChangesAreReported(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20631, "protocol": "vless", "network": "tcp", "security": "none"})
+	mustCode(t, 200, c, b)
+	var inb store.Inbound
+	_ = json.Unmarshal(b, &inb)
+	cl := &store.Client{InboundID: inb.ID, Email: "cust", UUID: "00000000-0000-4000-8000-000000000009", SubID: "subcust000000009", Enable: true, TgUserID: 42, TotalBytes: 1 << 30}
+	if err := e.st.InsertClient(cl); err != nil {
+		t.Fatal(err)
+	}
+	type ev struct {
+		before, after store.Client
+		reset         bool
+	}
+	evs := make(chan ev, 8)
+	gone := make(chan store.Client, 1)
+	e.svc.Changed = func(b, a store.Client, reset bool) { evs <- ev{b, a, reset} }
+	e.svc.Removed = func(c store.Client) { gone <- c }
+	next := func() ev {
+		select {
+		case v := <-evs:
+			return v
+		case <-time.After(3 * time.Second):
+			t.Fatal("no change report")
+			return ev{}
+		}
+	}
+
+	e.st.MarkNotice(cl.ID, "q80", "", 1)
+	e.st.MarkNotice(cl.ID, "exp3", "5", 1)
+	body := *cl
+	body.TotalBytes = 20 << 30
+	c, b, _ = e.do("PUT", "/secret/api/clients/"+itoa(cl.ID), body)
+	mustCode(t, 200, c, b)
+	v := next()
+	if v.reset || v.before.TotalBytes != 1<<30 || v.after.TotalBytes != 20<<30 {
+		t.Fatalf("volume change: %+v", v)
+	}
+	if e.st.NoticeAt(cl.ID, "q80") != 0 {
+		t.Fatal("a new quota must get its own 80% warning")
+	}
+	if e.st.NoticeAt(cl.ID, "exp3") == 0 {
+		t.Fatal("changing the quota must not repeat the expiry warning")
+	}
+
+	c, b, _ = e.do("POST", "/secret/api/clients/"+itoa(cl.ID)+"/reset", map[string]any{})
+	mustCode(t, 200, c, b)
+	if v := next(); !v.reset {
+		t.Fatalf("reset: %+v", v)
+	}
+
+	c, b, _ = e.do("DELETE", "/secret/api/clients/"+itoa(cl.ID), nil)
+	mustCode(t, 200, c, b)
+	select {
+	case g := <-gone:
+		if g.Email != "cust" || g.TgUserID != 42 {
+			t.Fatalf("removed: %+v", g)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("no removal report")
+	}
+}

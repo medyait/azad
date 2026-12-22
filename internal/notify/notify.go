@@ -143,3 +143,88 @@ func (n *Notifier) Admin(key, text string, now time.Time) {
 		n.tell(a, "🛠 "+html.EscapeString(strings.TrimSpace(text)), 0)
 	}
 }
+
+func quotaText(b int64) string {
+	if b <= 0 {
+		return "نامحدود"
+	}
+	return gb(b) + " گیگابایت"
+}
+
+func expiryText(exp, now int64) string {
+	if exp <= 0 {
+		return "بدون محدودیت زمانی"
+	}
+	left := (exp - now + day - 1) / day
+	if left < 0 {
+		left = 0
+	}
+	return fmt.Sprintf("%s (%d روز مانده)", time.Unix(exp, 0).Format("2006-01-02"), left)
+}
+
+func deviceText(n int) string {
+	if n <= 0 {
+		return "نامحدود"
+	}
+	return strconv.Itoa(n)
+}
+
+// changeLines lists what a manager changed, in a form that reads well to the customer ("you") and
+// to the admins (neutral). It is empty when nothing a customer would notice changed.
+func changeLines(before, after store.Client, usageReset bool, now int64) (customer, admin []string) {
+	add := func(c, a string) { customer, admin = append(customer, c), append(admin, a) }
+	if usageReset {
+		add("♻️ مصرف سرویس شما صفر شد.", "مصرف صفر شد")
+	}
+	if before.TotalBytes != after.TotalBytes {
+		add(fmt.Sprintf("📦 حجم سرویس شما به <b>%s</b> تغییر کرد (قبلاً %s).", quotaText(after.TotalBytes), quotaText(before.TotalBytes)),
+			fmt.Sprintf("حجم: %s ← %s", quotaText(before.TotalBytes), quotaText(after.TotalBytes)))
+	}
+	if before.Expiry != after.Expiry {
+		add("📅 پایان سرویس شما: <b>"+expiryText(after.Expiry, now)+"</b>.",
+			"انقضا: "+expiryText(before.Expiry, now)+" ← "+expiryText(after.Expiry, now))
+	}
+	if before.Enable != after.Enable {
+		if after.Enable {
+			add("✅ سرویس شما فعال شد.", "فعال شد")
+		} else {
+			add("⛔️ سرویس شما غیرفعال شد. برای اطلاعات بیشتر با پشتیبانی تماس بگیرید.", "غیرفعال شد")
+		}
+	}
+	if before.IPLimit != after.IPLimit {
+		add(fmt.Sprintf("📱 حداکثر دستگاه هم‌زمان سرویس شما: <b>%s</b>.", deviceText(after.IPLimit)),
+			fmt.Sprintf("محدودیت دستگاه: %s ← %s", deviceText(before.IPLimit), deviceText(after.IPLimit)))
+	}
+	return
+}
+
+// Changed tells the customer what a manager changed on their service (volume, expiry, on/off, device
+// limit, usage reset). With "notify_audit" on, the admins get the same list as a log line.
+func (n *Notifier) Changed(before, after store.Client, usageReset bool, now time.Time) {
+	cl, ad := changeLines(before, after, usageReset, now.Unix())
+	if len(cl) == 0 {
+		return
+	}
+	if n.enabled("notify_changes") && after.TgUserID != 0 {
+		n.tell(after.TgUserID, "🔧 <b>تغییر در سرویس شما</b>\n"+strings.Join(cl, "\n"), 0)
+	}
+	n.audit(after.Email, ad)
+}
+
+// Removed tells the customer that a manager deleted their service.
+func (n *Notifier) Removed(c store.Client) {
+	if n.enabled("notify_changes") && c.TgUserID != 0 {
+		n.tell(c.TgUserID, "🗑 سرویس شما توسط مدیر حذف شد. برای اطلاعات بیشتر با پشتیبانی تماس بگیرید.", 0)
+	}
+	n.audit(c.Email, []string{"حذف شد"})
+}
+
+func (n *Notifier) audit(email string, lines []string) {
+	if n.St.Setting("notify_audit") != "1" || n.Admins == nil {
+		return
+	}
+	text := "📝 <b>" + html.EscapeString(email) + "</b>\n" + html.EscapeString(strings.Join(lines, "\n"))
+	for _, a := range n.Admins() {
+		n.tell(a, text, 0)
+	}
+}

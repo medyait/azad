@@ -229,6 +229,7 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/orders/{id}/reject", s.rejectOrder)
 	g("GET /api/settings", s.getSettings)
 	g("POST /api/settings", s.postSettings)
+	g("POST /api/bot/test", s.testBot)
 	g("GET /api/backup", s.backup)
 	g("POST /api/xray/restart", s.restartXray)
 	g("GET /api/warp", s.getWarp)
@@ -610,6 +611,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before, beforeInbound := xray.Eligible(cur, time.Now().Unix()), cur.InboundID
+	old := cur
 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
 	if hasLimit {
 		cur.IPLimit = in.IPLimit
@@ -624,6 +626,10 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	if old.TotalBytes != cur.TotalBytes {
+		s.St.ClearNotice(cur.ID, "q80") // a new quota gets its own 80% warning
+	}
+	s.Svc.NoteChange(old, cur, false)
 	// The running core only depends on who may connect and on which inbound; editing a note or a
 	// device limit must not drop everybody's connections with a restart.
 	if before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID {
@@ -636,9 +642,13 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteClient(w http.ResponseWriter, r *http.Request) {
+	gone, _ := s.St.Client(pathID(r))
 	if err := s.Svc.DeleteClient(pathID(r)); err != nil {
 		fail(w, 500, err)
 		return
+	}
+	if gone.ID != 0 {
+		s.Svc.NoteRemoved(gone)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -649,12 +659,14 @@ func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, errors.New("client not found"))
 		return
 	}
+	old := c
 	c.Up, c.Down = 0, 0
 	if err := s.St.SaveClient(c); err != nil {
 		fail(w, 500, err)
 		return
 	}
-	s.St.ClearNotices(c.ID) // the quota warning applies again after a reset
+	s.St.ClearNotice(c.ID, "q80") // the quota warning applies again after a reset
+	s.Svc.NoteChange(old, c, true)
 	if err := s.X.Restart(); err != nil {
 		log.Printf("restart after reset: %v", err)
 	}
@@ -865,7 +877,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled"}
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -880,7 +892,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out[k] = all[k]
 	}
 	// switches that are on unless set to "0" must read as on when never saved
-	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled"} {
+	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "tg_app_enabled"} {
 		if out[k] == "" {
 			out[k] = "1"
 		}
@@ -924,7 +936,14 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				fail(w, 400, errors.New("invalid subscription path; use letters, numbers, slash, dash or underscore"))
 				return
 			}
-		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "tg_app_enabled":
+		case "bot_admin_ids":
+			nv, err := service.CheckAdminSetting(v)
+			if err != nil {
+				fail(w, 400, err)
+				return
+			}
+			v = nv
+		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
 			if v != "1" {
 				v = "0"
 			}
@@ -1012,7 +1031,7 @@ func (s *Server) getWarp(w http.ResponseWriter, r *http.Request) {
 			selected[id] = true
 		}
 	}
-	writeJSON(w, 200, map[string]any{"configured": configured, "profileExists": statErr == nil, "problem": problem, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
+	writeJSON(w, 200, map[string]any{"configured": configured, "profileExists": statErr == nil, "problem": problem, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "xrayUp": s.X.Running(), "xrayError": s.X.LastError(), "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
 }
 
 func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {

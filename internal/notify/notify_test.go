@@ -203,3 +203,68 @@ func TestAdminAlertsAreRateLimitedPerKey(t *testing.T) {
 		t.Fatal("switched off")
 	}
 }
+
+func TestChangedTellsTheCustomer(t *testing.T) {
+	n, f, out := setup()
+	before := store.Client{ID: 1, Email: "a@x", Enable: true, TgUserID: 500, TotalBytes: 10 << 30, Expiry: t0.Add(10 * 24 * time.Hour).Unix(), IPLimit: 2}
+	after := before
+	after.TotalBytes = 50 << 30
+	n.Changed(before, after, false, t0)
+	if len(*out) != 1 || (*out)[0].chat != 500 || !strings.Contains((*out)[0].text, "50.00") || !strings.Contains((*out)[0].text, "10.00") {
+		t.Fatalf("volume change: %v", *out)
+	}
+	*out = nil
+	after = before
+	n.Changed(before, after, true, t0) // reset only
+	if len(*out) != 1 || !strings.Contains((*out)[0].text, "صفر") {
+		t.Fatalf("reset: %v", *out)
+	}
+	*out = nil
+	after = before
+	after.Enable, after.Expiry, after.IPLimit = false, 0, 0
+	n.Changed(before, after, false, t0)
+	if len(*out) != 1 {
+		t.Fatalf("one message for several changes, got %v", *out)
+	}
+	for _, want := range []string{"غیرفعال", "بدون محدودیت زمانی", "نامحدود"} {
+		if !strings.Contains((*out)[0].text, want) {
+			t.Errorf("missing %q in %q", want, (*out)[0].text)
+		}
+	}
+	// nothing the customer would notice: silence (a note edit, for example)
+	*out = nil
+	after = before
+	after.Note = "changed"
+	n.Changed(before, after, false, t0)
+	if len(*out) != 0 {
+		t.Fatalf("note edit must not message anyone: %v", *out)
+	}
+	// switched off
+	f.settings["notify_changes"] = "0"
+	after.TotalBytes = 1
+	n.Changed(before, after, false, t0)
+	if len(*out) != 0 {
+		t.Fatalf("switch off: %v", *out)
+	}
+}
+
+func TestChangedSkipsCustomersWithoutTelegramAndAudits(t *testing.T) {
+	n, f, out := setup()
+	before := store.Client{ID: 2, Email: "web@x", Enable: true}
+	after := before
+	after.TotalBytes = 5 << 30
+	n.Changed(before, after, false, t0)
+	if len(*out) != 0 {
+		t.Fatalf("no telegram id, no audit: %v", *out)
+	}
+	f.settings["notify_audit"] = "1"
+	n.Changed(before, after, false, t0)
+	if len(*out) != 2 || (*out)[0].chat != 900 || !strings.Contains((*out)[0].text, "web@x") {
+		t.Fatalf("audit goes to both admins: %v", *out)
+	}
+	*out = nil
+	n.Removed(store.Client{Email: "web@x", TgUserID: 77})
+	if len(*out) != 3 || (*out)[0].chat != 77 { // customer + two admins
+		t.Fatalf("removed: %v", *out)
+	}
+}

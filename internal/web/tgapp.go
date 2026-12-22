@@ -68,6 +68,9 @@ func (s *Server) tgGuard(admin bool, h http.HandlerFunc) http.HandlerFunc {
 			fail(w, 401, err)
 			return
 		}
+		if admin {
+			s.Svc.BindAdmin(u.ID, u.Username) // a @username in the admin list becomes the numeric id on first contact
+		}
 		if admin && !s.isTgAdmin(u.ID) {
 			fail(w, 403, errors.New("admins only"))
 			return

@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"azad/internal/auth"
@@ -30,6 +31,16 @@ type Service struct {
 	NotifyPhoto func(chatID int64, png []byte, caption string)
 	// PromptPayment tells the buyer how to pay for a new order (set by main; may be nil).
 	PromptPayment func(o store.Order, p store.Plan)
+	// Probe sends a plain message to a chat and returns Telegram's error, if any (set by the bot; may be nil).
+	Probe func(chatID int64, text string) error
+	// BotName returns the bot's @username from Telegram (set by the bot; may be nil).
+	BotName func() (string, error)
+	// Changed is told after a manager changed a customer's service (set by main; may be nil).
+	Changed func(before, after store.Client, usageReset bool)
+	// Removed is told after a manager deleted a customer's service (set by main; may be nil).
+	Removed func(c store.Client)
+
+	adminMu sync.Mutex
 }
 
 // ErrPlanGone means the plan is missing or no longer for sale.
@@ -327,14 +338,16 @@ func (s *Service) RejectOrder(id int64) error {
 	return nil
 }
 
-// AdminIDs parses the bot_admin_ids setting.
-func (s *Service) AdminIDs() []int64 {
-	var out []int64
-	for _, p := range strings.FieldsFunc(s.St.Setting("bot_admin_ids"), func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
-		var n int64
-		if _, err := fmt.Sscan(p, &n); err == nil && n != 0 {
-			out = append(out, n)
-		}
+// NoteChange reports a manager's change to the customer (and, if switched on, to the admins). It never blocks.
+func (s *Service) NoteChange(before, after store.Client, usageReset bool) {
+	if s.Changed != nil {
+		go s.Changed(before, after, usageReset)
 	}
-	return out
+}
+
+// NoteRemoved reports a deleted service. It never blocks.
+func (s *Service) NoteRemoved(c store.Client) {
+	if s.Removed != nil {
+		go s.Removed(c)
+	}
 }

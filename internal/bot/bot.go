@@ -47,6 +47,12 @@ func New(st *store.Store, svc *service.Service) *Bot {
 	if svc.PromptPayment == nil { // an order from any front end reaches the buyer through this bot
 		svc.PromptPayment = b.PromptPayment
 	}
+	if svc.Probe == nil {
+		svc.Probe = b.probe
+	}
+	if svc.BotName == nil {
+		svc.BotName = b.botName
+	}
 	return b
 }
 
@@ -159,6 +165,33 @@ func (b *Bot) syncMenu() {
 
 // Send sends an HTML message. Safe to call from other packages (used as service.Notify).
 func (b *Bot) Send(chat int64, text string) { b.send(chat, text, nil) }
+
+// probe sends a plain message and returns Telegram's own error text (used by the panel's "test admins").
+func (b *Bot) probe(chat int64, text string) error {
+	return b.call("sendMessage", map[string]any{"chat_id": chat, "text": text}, nil)
+}
+
+// botName asks Telegram who the token belongs to.
+func (b *Bot) botName() (string, error) {
+	var me struct {
+		Username string `json:"username"`
+	}
+	if err := b.call("getMe", map[string]any{}, &me); err != nil {
+		return "", err
+	}
+	return me.Username, nil
+}
+
+// bindAdmin matches a @username in bot_admin_ids to the person who just wrote, and says so.
+func (b *Bot) bindAdmin(chat int64, from *user) {
+	if from == nil || from.Username == "" || len(b.svc.AdminNames()) == 0 {
+		return
+	}
+	if b.svc.BindAdmin(from.ID, from.Username) {
+		log.Printf("admin @%s bound to id %d", from.Username, from.ID)
+		b.send(chat, "✅ شما به‌عنوان ادمین ثبت شدید. شناسه‌ی عددی شما (<code>"+strconv.FormatInt(from.ID, 10)+"</code>) به‌جای @"+html.EscapeString(from.Username)+" در تنظیمات ذخیره شد؛ از این به بعد سفارش‌ها و هشدارها به همین چت می‌آید.", nil)
+	}
+}
 
 func (b *Bot) send(chat int64, text string, markup any) {
 	p := map[string]any{"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": true}
@@ -309,6 +342,7 @@ func (b *Bot) onMessage(m *message) {
 	if m.Chat.Type != "private" || m.From == nil {
 		return
 	}
+	b.bindAdmin(m.Chat.ID, m.From)
 	if b.isAdmin(m.From.ID) && strings.HasPrefix(m.Text, "/reply ") {
 		b.adminSupportReply(m)
 		return
@@ -329,7 +363,13 @@ func (b *Bot) onMessage(m *message) {
 			b.send(m.Chat.ID, "گفت‌وگوی بازی برای بستن وجود ندارد.", nil)
 		}
 	case strings.HasPrefix(m.Text, "/id"):
-		b.send(m.Chat.ID, "Telegram ID شما: <code>"+strconv.FormatInt(m.From.ID, 10)+"</code>", nil)
+		msg := "Telegram ID شما: <code>" + strconv.FormatInt(m.From.ID, 10) + "</code>"
+		if b.isAdmin(m.From.ID) {
+			msg += "\n✅ شما ادمین این ربات هستید."
+		} else {
+			msg += "\nاین شناسه در لیست ادمین‌ها نیست. برای ادمین شدن، همین عدد را در پنل ← تنظیمات ← «آیدی تلگرام ادمین‌ها» بگذارید."
+		}
+		b.send(m.Chat.ID, msg, nil)
 	default:
 		if id, err := b.st.OpenSupportForUser(m.From.ID); err == nil {
 			b.forwardSupport(m, id)
@@ -482,7 +522,7 @@ func (b *Bot) onReceipt(m *message) {
 		if err != nil {
 			// copyMessage can fail on restricted media; retry with the Telegram file_id.
 			if !b.forwardReceiptFallback(a, m, caption, markup) {
-				b.send(a, html.EscapeString(caption)+"\\n⚠️ ارسال فایل رسید ناموفق بود.", markup)
+				b.send(a, html.EscapeString(caption)+"\n⚠️ ارسال فایل رسید ناموفق بود.", markup)
 			}
 		}
 	}
@@ -561,6 +601,7 @@ func (b *Bot) onCallback(cb *callback) {
 		return
 	}
 	chat := cb.Message.Chat.ID
+	b.bindAdmin(chat, &cb.From)
 	ack := func(text string) {
 		_ = b.call("answerCallbackQuery", map[string]any{"callback_query_id": cb.ID, "text": text}, nil)
 	}

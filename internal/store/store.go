@@ -439,6 +439,11 @@ func (s *Store) ClearNotices(clientID int64) {
 	_, _ = s.DB.Exec("DELETE FROM notices WHERE client_id=?", clientID)
 }
 
+// ClearNotice forgets one kind of notice for a client (the quota warning applies again after a reset or a raised quota).
+func (s *Store) ClearNotice(clientID int64, kind string) {
+	_, _ = s.DB.Exec("DELETE FROM notices WHERE client_id=? AND kind=?", clientID, kind)
+}
+
 // ---------- subscription fetches (which app asked, from which IP) ----------
 
 // SubAgent is the last subscription download from one IP for one subscription id.

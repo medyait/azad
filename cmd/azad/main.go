@@ -140,6 +140,8 @@ func run(dir string) {
 	go tr.Run(ctx)
 	go job.Run(ctx, st, svc, xm, bt, tr, nt, dir)
 	lm := limit.New(xm)
+	svc.Changed = func(b, a store.Client, reset bool) { nt.Changed(b, a, reset, time.Now()) }
+	svc.Removed = nt.Removed
 	lm.OnBlock = func(email string) { nt.Blocked(email, time.Now()) }
 	go lm.Run(ctx, st)
 

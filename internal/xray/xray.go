@@ -215,10 +215,7 @@ func (m *Manager) buildBase() ([]byte, error) {
 		return nil, err
 	}
 	if m.St.Setting("warp_xray_enabled") == "1" {
-		dataDir := os.Getenv("AZAD_DIR")
-		if dataDir == "" {
-			dataDir = "/etc/azad"
-		}
+		dataDir := m.Dir // the same data directory the panel keeps the WARP files in
 		profilePath := filepath.Join(dataDir, "warp", "wgcf-profile.conf")
 		profile, err := warpconfig.LoadWithAccount(profilePath, filepath.Join(dataDir, "warp", "wgcf-account.toml"))
 		if err != nil {
@@ -372,6 +369,10 @@ func (m *Manager) startLocked(cfgPath string) error {
 	if err != nil {
 		return err
 	}
+	var logStart int64
+	if st, e := logf.Stat(); e == nil {
+		logStart = st.Size()
+	}
 	cmd := exec.Command(m.Bin, "run", "-c", cfgPath)
 	cmd.Env = m.env()
 	cmd.Stdout, cmd.Stderr = logf, logf
@@ -382,7 +383,31 @@ func (m *Manager) startLocked(cfgPath string) error {
 	done := make(chan struct{})
 	m.cmd, m.done = cmd, done
 	go func() { _ = cmd.Wait(); logf.Close(); close(done) }()
+	// cmd.Start only means the process exists. A config that passes `-test` can still make the core exit
+	// at once (a busy port, a WireGuard outbound that cannot start), so wait a moment and say why it died.
+	select {
+	case <-done:
+		m.cmd = nil
+		return fmt.Errorf("xray exited right after start: %s", lastLines(filepath.Join(m.Dir, "xray.log"), logStart, 8))
+	case <-time.After(startCheck):
+	}
 	return nil
+}
+
+// startCheck is how long a fresh core must stay alive before a restart counts as successful.
+const startCheck = 700 * time.Millisecond
+
+// lastLines returns the last n non-empty lines written to path after offset from.
+func lastLines(path string, from int64, n int) string {
+	b, err := os.ReadFile(path)
+	if err != nil || int64(len(b)) <= from {
+		return "(no output in xray.log)"
+	}
+	lines := strings.Split(strings.TrimSpace(string(b[from:])), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, " | ")
 }
 
 func (m *Manager) stopLocked() {
