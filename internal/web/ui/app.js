@@ -56,7 +56,7 @@ Object.assign(D.en,{adb:'Ad blocker',manage:'Manage',newInb:'New inbound',editIn
  adLastErr:'Last error',adSrcNote:'The chosen source applies when you press "Update list". Data from the other source is installed now.',
  adCustom:'Your own sites to block',adCustomHint:'One site per line. example.com blocks it and all its subdomains. full:ads.example.com blocks only that host. keyword:tracker blocks any host containing the word. Lines starting with # are comments.',
  adCustomSave:'Save list',adCustomSaved:'List saved',adRules:'rules',adLimits:'This only blocks domains. Ads served from the same domain as the content (such as some YouTube ads) are not blocked. It applies to all clients.'});
-Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کاربر صفر بشه؟',onl:'آنلاین‌ها',onlUsers:'کاربر آنلاین',onlAddrs:'آی‌پی متصل',onlBlocked:'آی‌پی مسدودشده',onlNone:'الان کسی آنلاین نیست',onlNoneD:'هر کاربر که وصل بشه همین‌جا نشون داده میشه. صفحه خودش هر ۳ ثانیه تازه میشه.',
+Object.assign(D.fa,{rotLink:'لینک اشتراک جدید',rotQ:'یک لینک اشتراک جدید ساخته بشه؟ لینک قبلی همین لحظه از کار می‌افته (اگه مشتری چند اینباند داره، همه‌ی لینک‌هاش با هم عوض میشن). اتصال‌های فعلی قطع نمیشن.',rotDone:'لینک جدید ساخته شد. لینک قبلی دیگه کار نمی‌کنه.',rotTold:'لینک جدید ساخته شد و برای مشتری تو تلگرام فرستاده شد.',resetUse:'ریست مصرف',resetQ:'مصرف این کاربر صفر بشه؟',onl:'آنلاین‌ها',onlUsers:'کاربر آنلاین',onlAddrs:'آی‌پی متصل',onlBlocked:'آی‌پی مسدودشده',onlNone:'الان کسی آنلاین نیست',onlNoneD:'هر کاربر که وصل بشه همین‌جا نشون داده میشه. صفحه خودش هر ۳ ثانیه تازه میشه.',
  colUser:'کاربر',colAddr:'آدرس‌های متصل',colDev:'دستگاه',colSpeed:'سرعت',colUsage:'مصرف',now:'الان',agoS:'ثانیه پیش',agoM:'دقیقه پیش',blockedTag:'مسدود',onlyBlocked:'فقط مسدودها',
  onlNote:'«دستگاه» یعنی یک آی‌پی مبدأ. Xray مدل گوشی یا نوع دستگاه رو نمیبینه و بین پروتکل‌ها هم چنین چیزی رد و بدل نمیشه. اسم برنامه و سیستم‌عامل فقط وقتی کنار آی‌پی میاد که همون آی‌پی اشتراک رو دانلود کرده باشه، و حدسیه. دو دستگاه پشت یک مودم یک آی‌پی دارن و یکی حساب میشن؛ عوض کردن وای‌فای و دیتا یک آی‌پی تازه میسازه که برای چند دقیقه دستگاه دوم حساب میشه.',
  devLimit:'محدودیت دستگاه',devLimitHint:'حداکثر آی‌پی هم‌زمان. ۰ یعنی نامحدود. آی‌پی اضافه که وصل بشه مسدود میشه؛ اتصالی که از قبل باز بوده تا بسته شدنش ادامه پیدا میکنه.',devDefault:'پیش‌فرض تنظیمات',
@@ -65,14 +65,14 @@ Object.assign(D.fa,{resetUse:'ریست مصرف',resetQ:'مصرف این کار�
  oUser:'کاربر',oPlan:'پلن',oAmount:'مبلغ',oKind:'نوع',oNew:'جدید',oRenew:'تمدید',oStatus:'وضعیت',oTime:'زمان',approve:'تأیید',reject:'رد',approveQ:'پرداخت تأیید بشه و سرویس تحویل داده بشه؟',rejectQ:'سفارش رد بشه؟',noOrders:'هنوز سفارشی نیست',
  st_pending:'منتظر رسید',st_review:'در انتظار تأیید',st_processing:'در حال پردازش',st_delivered:'تحویل شد',st_rejected:'رد شد',st_cancelled:'لغو',
  sPanel:'پنل',sBot:'ربات تلگرام و فروش',sLimits:'محدودیت‌ها',sBackup:'بکاپ',username:'نام کاربری',newPass:'رمز جدید (حداقل ۸ کاراکتر، خالی = بدون تغییر)',webPort:'پورت پنل',subPort:'پورت اشتراک (خالی = همون پورت پنل)',subPath:'مسیر اشتراک',webBase:'مسیر مخفی پنل',domain:'دامنه‌ی سرور',certFile:'فایل گواهی (cert)',keyFile:'فایل کلید (key)',
- botOn:'ربات روشن',sNotify:'اعلان‌های تلگرام',nExpiry:'هشدار نزدیک شدن انقضا (۳ روز و ۱ روز مانده)',nQuota:'هشدار مصرف ۸۰٪ حجم',nBlocked:'اطلاع به کاربر وقتی دستگاه اضافه بلاک شد',nAdmin:'اعلان خطا به ادمین‌ها (خاموش شدن Xray، شکست بک‌آپ)',sApp:'مینی‌اپ تلگرام',appOn:'مینی‌اپ روشن',appUrl:'آدرس مینی‌اپ (به‌صورت خودکار روی دکمه‌ی منوی ربات گذاشته میشه)',appNeeds:'مینی‌اپ فقط با HTTPS کار می‌کنه. دامنه‌ی سرور و گواهی SSL رو تنظیم کن.',botToken:'توکن ربات',botAdmins:'ادمین‌ها: آیدی عددی یا @username (با کاما)',adminHint:'آیدی عددی رو با فرستادن /id به ربات می‌گیری. اگه @username بذاری، همین که اون اکانت یک پیام به ربات بده، آیدی عددی‌اش خودکار جایگزین میشه. هر ادمین باید یک بار در ربات Start بزنه، وگرنه تلگرام اجازه‌ی پیام دادن به ربات نمیده.',adminTest:'تست اتصال ادمین‌ها',adminTestSave:'اول تنظیمات رو ذخیره کن',tNoTok:'توکن ربات خالیه.',tBadTok:'تلگرام توکن رو رد کرد؛ توکن رو دوباره از BotFather بگیر.',tNet:'سرور به تلگرام وصل نمیشه.',tBot:'ربات',tNoAdm:'هیچ آیدی ادمینی ثبت نشده.',tOk:'پیام ارسال شد ✓',tNotStarted:'تلگرام می‌گه «chat not found»: این اکانت هنوز در ربات Start نزده یا آیدی اشتباهه. ربات رو باز کن، Start بزن و دوباره تست کن.',tBlocked:'این اکانت ربات رو بلاک کرده.',tDead:'این اکانت در تلگرام حذف شده.',tPending:'منتظر اولین پیام: از همین اکانت یک پیام به ربات بفرست تا آیدی عددی ذخیره بشه.',tOther:'خطا:',nChanges:'به مشتری خبر بده وقتی حجم، انقضا، فعال/غیرفعال، محدودیت دستگاه یا ریست مصرف سرویسش رو عوض می‌کنم',nAudit:'برای ادمین‌ها هم گزارش هر تغییر رو بفرست',wDead:'WARP روشنه ولی Xray بالا نیست:',wTest:'تست WARP',wOnAnyway:'با این حال روشن کن',wRepOk:'WARP از این سرور کار می‌کنه ✓',wRepBad:'WARP از این سرور کار نمی‌کنه',wIp:'IP خروجی',wLoc:'کشور',wStat:'وضعیت',wDns:'DNS از تونل',wMs:'مدت تست (ms)',wEp:'endpoint',wSt_endpoint:'سرور آدرس endpoint کلودفلر رو پیدا نمی‌کنه (DNS سرور).',wSt_config:'Xray کانفیگ WARP رو قبول نکرد.',wSt_start:'هسته‌ی تست بالا نیومد.',wSt_tunnel:'هیچ داده‌ای از تونل WARP برنگشت. اگه تو لاگ «network is unreachable» با آدرس IPv6 دیدی، سرور IPv6 نداره. معمولاً یکی از این‌هاست: UDP به پورت 2408 کلودفلر از این سرور بسته‌ست (فایروال سرور، Security Group یا Network ACL تو AWS)، کلودفلر این حساب یا IP سرور رو قبول نمی‌کنه، یا بایت‌های reserved حساب درست نیست. ساخت دوباره‌ی حساب فقط وقتی کمک می‌کنه که مشکل خود حساب باشه، نه شبکه. تا این تست موفق نشده WARP روشن نکن، وگرنه اینترنت کاربرهای مسیر WARP قطع میشه.',wRepWhy:'دلیل',trusted:'پراکسی‌های مورد اعتماد (IP یا CIDR، با کاما)',trustedHint:'فقط وقتی پنل رو پشت Cloudflare یا یک reverse proxy گذاشتی پر کن؛ مثلاً لیست https://www.cloudflare.com/ips رو اینجا بذار. وقتی درخواست از یکی از این آدرس‌ها بیاد، IP واقعی بازدیدکننده از هدر خونده میشه و محدودیت تلاش ناموفق لاگین برای هر نفر جدا حساب میشه. خالی بذاری، IP اتصال مستقیم استفاده میشه. اگه پنل مستقیم باز میشه، خالی بذار.',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
+ botOn:'ربات روشن',sNotify:'اعلان‌های تلگرام',nExpiry:'هشدار نزدیک شدن انقضا (۳ روز و ۱ روز مانده)',nQuota:'هشدار مصرف ۸۰٪ حجم',nBlocked:'اطلاع به کاربر وقتی دستگاه اضافه بلاک شد',nAdmin:'اعلان خطا به ادمین‌ها (خاموش شدن Xray، شکست بک‌آپ)',sApp:'مینی‌اپ تلگرام',appOn:'مینی‌اپ روشن',appUrl:'آدرس مینی‌اپ (به‌صورت خودکار روی دکمه‌ی منوی ربات گذاشته میشه)',appNeeds:'مینی‌اپ فقط با HTTPS کار می‌کنه. دامنه‌ی سرور و گواهی SSL رو تنظیم کن.',botToken:'توکن ربات',botAdmins:'ادمین‌ها: آیدی عددی یا @username (با کاما)',adminHint:'آیدی عددی رو با فرستادن /id به ربات می‌گیری. اگه @username بذاری، همین که اون اکانت یک پیام به ربات بده، آیدی عددی‌اش خودکار جایگزین میشه. هر ادمین باید یک بار در ربات Start بزنه، وگرنه تلگرام اجازه‌ی پیام دادن به ربات نمیده.',adminTest:'تست اتصال ادمین‌ها',adminTestSave:'اول تنظیمات رو ذخیره کن',tNoTok:'توکن ربات خالیه.',tBadTok:'تلگرام توکن رو رد کرد؛ توکن رو دوباره از BotFather بگیر.',tNet:'سرور به تلگرام وصل نمیشه.',tBot:'ربات',tNoAdm:'هیچ آیدی ادمینی ثبت نشده.',tOk:'پیام ارسال شد ✓',tNotStarted:'تلگرام می‌گه «chat not found»: این اکانت هنوز در ربات Start نزده یا آیدی اشتباهه. ربات رو باز کن، Start بزن و دوباره تست کن.',tBlocked:'این اکانت ربات رو بلاک کرده.',tDead:'این اکانت در تلگرام حذف شده.',tPending:'منتظر اولین پیام: از همین اکانت یک پیام به ربات بفرست تا آیدی عددی ذخیره بشه.',tOther:'خطا:',nChanges:'به مشتری خبر بده وقتی حجم، انقضا، فعال/غیرفعال، محدودیت دستگاه یا ریست مصرف سرویسش رو عوض می‌کنم',nAudit:'برای ادمین‌ها هم گزارش هر تغییر رو بفرست',nStaff:'وقتی مدیر دیگه‌ای خرید رو تأیید یا رد کرد، همون لحظه به من پیام بده',wDead:'WARP روشنه ولی Xray بالا نیست:',wTest:'تست WARP',wOnAnyway:'با این حال روشن کن',wRepOk:'WARP از این سرور کار می‌کنه ✓',wRepBad:'WARP از این سرور کار نمی‌کنه',wIp:'IP خروجی',wLoc:'کشور',wStat:'وضعیت',wDns:'DNS از تونل',wMs:'مدت تست (ms)',wEp:'endpoint',wSt_endpoint:'سرور آدرس endpoint کلودفلر رو پیدا نمی‌کنه (DNS سرور).',wSt_config:'Xray کانفیگ WARP رو قبول نکرد.',wSt_start:'هسته‌ی تست بالا نیومد.',wSt_tunnel:'هیچ داده‌ای از تونل WARP برنگشت. اگه تو لاگ «network is unreachable» با آدرس IPv6 دیدی، سرور IPv6 نداره. معمولاً یکی از این‌هاست: UDP به پورت 2408 کلودفلر از این سرور بسته‌ست (فایروال سرور، Security Group یا Network ACL تو AWS)، کلودفلر این حساب یا IP سرور رو قبول نمی‌کنه، یا بایت‌های reserved حساب درست نیست. ساخت دوباره‌ی حساب فقط وقتی کمک می‌کنه که مشکل خود حساب باشه، نه شبکه. تا این تست موفق نشده WARP روشن نکن، وگرنه اینترنت کاربرهای مسیر WARP قطع میشه.',wRepWhy:'دلیل',trusted:'پراکسی‌های مورد اعتماد (IP یا CIDR، با کاما)',trustedHint:'فقط وقتی پنل رو پشت Cloudflare یا یک reverse proxy گذاشتی پر کن؛ مثلاً لیست https://www.cloudflare.com/ips رو اینجا بذار. وقتی درخواست از یکی از این آدرس‌ها بیاد، IP واقعی بازدیدکننده از هدر خونده میشه و محدودیت تلاش ناموفق لاگین برای هر نفر جدا حساب میشه. خالی بذاری، IP اتصال مستقیم استفاده میشه. اگه پنل مستقیم باز میشه، خالی بذار.',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
  restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
  wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
  wExp:'آزمایشی: wgcf کلید client_id رو ذخیره نمی‌کنه، برای همین پنل اون رو از API کلادفلر می‌گیره. این مسیر هنوز روی سرور واقعی امتحان نشده. اگه لازم نداری روشنش نکن.',
  wMk:'ساخت حساب WARP',wFix:'تعمیر حساب',wFixQ:'کلید client_id از کلادفلر گرفته بشه و حساب فعلی تعمیر بشه؟',wFixed:'حساب WARP تعمیر شد',wBroken:'یک پروفایل WARP روی سرور هست ولی ناقصه و قابل استفاده نیست.',wDel:'حذف حساب',wDelQ:'حساب WARP از سرور پاک بشه؟ اگه WARP روشن باشه خاموش میشه و Xray ری‌استارت میشه.',wDeleted:'حساب WARP حذف شد',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
  wSysRoutes:'مسیرهای سیستمی (هر خط یک CIDR، مثل 1.1.1.1/32)',wSysNote:'مسیر پیش‌فرض سرور عوض نمیشه تا SSH و پنل قطع نشن؛ فقط CIDRهای همین لیست از تونل رد میشن.',wSysUp:'اتصال تونل و اعمال مسیرها',wSysDown:'قطع تونل',wNeedWg:'اول بسته‌ی wireguard-tools رو نصب کن.',
  wOnQ:'ترافیک اینباندهای انتخاب‌شده از WARP رد بشه؟ Xray ری‌استارت میشه.',wOffQ:'WARP در Xray خاموش بشه؟ Xray ری‌استارت میشه.',wDone:'انجام شد',wXrayOn:'روشن کردن WARP در Xray',wXrayOff:'خاموش کردن WARP در Xray',wSysQ:'تونل سیستمی تغییر کنه؟',wRefresh:'تازه‌سازی'});
-Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to zero?',onl:'Online',onlUsers:'Users online',onlAddrs:'Connected IPs',onlBlocked:'Blocked IPs',onlNone:'Nobody is online',onlNoneD:'Each user shows up here as soon as they connect. The page refreshes every 3 seconds.',
+Object.assign(D.en,{rotLink:'New subscription link',rotQ:'Create a new subscription link? The old link stops working immediately (if the customer has several inbounds, all their links change together). Current connections stay up.',rotDone:'New link created. The old link no longer works.',rotTold:'New link created and sent to the customer on Telegram.',resetUse:'Reset usage',resetQ:'Reset this client\'s usage to zero?',onl:'Online',onlUsers:'Users online',onlAddrs:'Connected IPs',onlBlocked:'Blocked IPs',onlNone:'Nobody is online',onlNoneD:'Each user shows up here as soon as they connect. The page refreshes every 3 seconds.',
  colUser:'User',colAddr:'Connected addresses',colDev:'Devices',colSpeed:'Speed',colUsage:'Usage',now:'now',agoS:'s ago',agoM:'min ago',blockedTag:'blocked',onlyBlocked:'Blocked only',
  onlNote:'A "device" is one source IP. Xray cannot see the phone model or device type and the proxy protocols do not carry it. An app name and OS appear next to an IP only if that same IP downloaded the subscription, and it is a guess. Two devices behind one router share an IP and count as one; switching between Wi-Fi and mobile data makes a new IP that counts as a second device for a few minutes.',
  devLimit:'Device limit',devLimitHint:'Maximum simultaneous IPs. 0 means unlimited. An extra IP that connects is blocked; a connection that is already open keeps running until it closes.',devDefault:'Settings default',
@@ -81,7 +81,7 @@ Object.assign(D.en,{resetUse:'Reset usage',resetQ:'Reset this client\'s usage to
  oUser:'User',oPlan:'Plan',oAmount:'Amount',oKind:'Type',oNew:'New',oRenew:'Renewal',oStatus:'Status',oTime:'Time',approve:'Approve',reject:'Reject',approveQ:'Confirm the payment and deliver the service?',rejectQ:'Reject this order?',noOrders:'No orders yet',
  st_pending:'Waiting for receipt',st_review:'Awaiting approval',st_processing:'Processing',st_delivered:'Delivered',st_rejected:'Rejected',st_cancelled:'Cancelled',
  sPanel:'Panel',sBot:'Telegram bot and sales',sLimits:'Limits',sBackup:'Backup',username:'Username',newPass:'New password (min 8 characters, empty = keep)',webPort:'Panel port',subPort:'Subscription port (empty = panel port)',subPath:'Subscription path',webBase:'Secret panel path',domain:'Server domain',certFile:'Certificate file (cert)',keyFile:'Key file (key)',
- botOn:'Bot enabled',sNotify:'Telegram notifications',nExpiry:'Warn before a service expires (3 days and 1 day left)',nQuota:'Warn at 80% of the traffic quota',nBlocked:'Tell a customer when an extra device is blocked',nAdmin:'Alert admins about problems (Xray down, backup failed)',sApp:'Telegram mini app',appOn:'Mini app enabled',appUrl:'Mini app address (set on the bot menu button automatically)',appNeeds:'The mini app only works over HTTPS. Set the server domain and an SSL certificate.',botToken:'Bot token',botAdmins:'Admins: numeric ID or @username (comma separated)',adminHint:'Get a numeric ID by sending /id to the bot. A @username is replaced by its numeric ID the first time that account messages the bot. Every admin must press Start in the bot once, otherwise Telegram does not let the bot write to them.',adminTest:'Test admin connection',adminTestSave:'Save the settings first',tNoTok:'The bot token is empty.',tBadTok:'Telegram rejected the token; get it again from BotFather.',tNet:'This server cannot reach Telegram.',tBot:'Bot',tNoAdm:'No admin IDs are set.',tOk:'message sent ✓',tNotStarted:'Telegram says "chat not found": this account has not pressed Start in the bot yet, or the ID is wrong. Open the bot, press Start and test again.',tBlocked:'This account blocked the bot.',tDead:'This account was deleted on Telegram.',tPending:'Waiting for the first message: send any message to the bot from this account and its numeric ID is saved.',tOther:'Error:',nChanges:'Tell the customer when I change their service (volume, expiry, on/off, device limit, usage reset)',nAudit:'Also send every change to the admins as a log',wDead:'WARP is on but Xray is not running:',wTest:'Test WARP',wOnAnyway:'Turn on anyway',wRepOk:'WARP works from this server ✓',wRepBad:'WARP does not work from this server',wIp:'Exit IP',wLoc:'Country',wStat:'Status',wDns:'DNS through the tunnel',wMs:'Test time (ms)',wEp:'Endpoint',wSt_endpoint:'This server cannot resolve the Cloudflare endpoint (server DNS).',wSt_config:'Xray rejected the WARP configuration.',wSt_start:'The test core did not start.',wSt_tunnel:'Nothing came back through the WARP tunnel. If the log says \"network is unreachable\" for an IPv6 address, the server has no IPv6. Usually one of: UDP to Cloudflare port 2408 is blocked from this server (server firewall, AWS Security Group or Network ACL), Cloudflare rejects this account or the server IP, or the reserved bytes of the account are wrong. Creating the account again only helps if the account is the problem, not the network. Do not turn WARP on until this test passes, or users routed through WARP lose their internet.',wRepWhy:'Reason',trusted:'Trusted proxies (IP or CIDR, comma separated)',trustedHint:'Fill this only when the panel sits behind Cloudflare or a reverse proxy, for example with the list from https://www.cloudflare.com/ips. For a request coming from one of these addresses the visitor\'s real IP is read from the headers, so failed logins are counted per person. Empty means the direct connection address is used. Leave it empty if the panel is opened directly.',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
+ botOn:'Bot enabled',sNotify:'Telegram notifications',nExpiry:'Warn before a service expires (3 days and 1 day left)',nQuota:'Warn at 80% of the traffic quota',nBlocked:'Tell a customer when an extra device is blocked',nAdmin:'Alert admins about problems (Xray down, backup failed)',sApp:'Telegram mini app',appOn:'Mini app enabled',appUrl:'Mini app address (set on the bot menu button automatically)',appNeeds:'The mini app only works over HTTPS. Set the server domain and an SSL certificate.',botToken:'Bot token',botAdmins:'Admins: numeric ID or @username (comma separated)',adminHint:'Get a numeric ID by sending /id to the bot. A @username is replaced by its numeric ID the first time that account messages the bot. Every admin must press Start in the bot once, otherwise Telegram does not let the bot write to them.',adminTest:'Test admin connection',adminTestSave:'Save the settings first',tNoTok:'The bot token is empty.',tBadTok:'Telegram rejected the token; get it again from BotFather.',tNet:'This server cannot reach Telegram.',tBot:'Bot',tNoAdm:'No admin IDs are set.',tOk:'message sent ✓',tNotStarted:'Telegram says "chat not found": this account has not pressed Start in the bot yet, or the ID is wrong. Open the bot, press Start and test again.',tBlocked:'This account blocked the bot.',tDead:'This account was deleted on Telegram.',tPending:'Waiting for the first message: send any message to the bot from this account and its numeric ID is saved.',tOther:'Error:',nChanges:'Tell the customer when I change their service (volume, expiry, on/off, device limit, usage reset)',nAudit:'Also send every change to the admins as a log',nStaff:'Message me at once when a team member approves or rejects a purchase',wDead:'WARP is on but Xray is not running:',wTest:'Test WARP',wOnAnyway:'Turn on anyway',wRepOk:'WARP works from this server ✓',wRepBad:'WARP does not work from this server',wIp:'Exit IP',wLoc:'Country',wStat:'Status',wDns:'DNS through the tunnel',wMs:'Test time (ms)',wEp:'Endpoint',wSt_endpoint:'This server cannot resolve the Cloudflare endpoint (server DNS).',wSt_config:'Xray rejected the WARP configuration.',wSt_start:'The test core did not start.',wSt_tunnel:'Nothing came back through the WARP tunnel. If the log says \"network is unreachable\" for an IPv6 address, the server has no IPv6. Usually one of: UDP to Cloudflare port 2408 is blocked from this server (server firewall, AWS Security Group or Network ACL), Cloudflare rejects this account or the server IP, or the reserved bytes of the account are wrong. Creating the account again only helps if the account is the problem, not the network. Do not turn WARP on until this test passes, or users routed through WARP lose their internet.',wRepWhy:'Reason',trusted:'Trusted proxies (IP or CIDR, comma separated)',trustedHint:'Fill this only when the panel sits behind Cloudflare or a reverse proxy, for example with the list from https://www.cloudflare.com/ips. For a request coming from one of these addresses the visitor\'s real IP is read from the headers, so failed logins are counted per person. Empty means the direct connection address is used. Leave it empty if the panel is opened directly.',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
  restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
  wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
  wExp:'Experimental: wgcf does not store the client_id, so the panel fetches it from the Cloudflare API. This path has not been tried on a real server yet. Leave it off if you do not need it.',
@@ -93,6 +93,8 @@ const applyPrefs=()=>{const r=document.documentElement;r.lang=lang;r.dir=lang===
 const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]};
 
 // ---------- toast / confirm (module-level hooks set by <Root>) ----------
+let ME={name:'',owner:true,perms:[]};
+const can=p=>ME.owner||ME.perms.includes(p);
 let pushToast=()=>{}, askConfirm=()=>Promise.resolve(false), setAuthed=()=>{};
 const toast=(m,kind='bad')=>pushToast(m,kind);
 const confirmBox=m=>askConfirm(m);
@@ -171,7 +173,7 @@ function Dashboard(){
     <${Stat} k=${t('clients')} v=${s.clients} sub=${s.activeClients+' '+t('active')}/>
     <${Stat} k=${t('review')} v=${s.ordersInReview}/>
     <${Stat} k=${t('traffic')} v=${fmtB(s.up+s.down)} sub=${'↑ '+fmtB(s.up)+' · ↓ '+fmtB(s.down)}/>
-  </div><${AdBlock}/><div class="row" style="margin-top:14px"><button class="btn" onClick=${restart}>${t('restart')}</button></div>`;
+  </div>${ME.owner&&html`<${AdBlock}/><div class="row" style="margin-top:14px"><button class="btn" onClick=${restart}>${t('restart')}</button></div>`}`;
 }
 
 // ---------- Inbounds ----------
@@ -189,7 +191,7 @@ function ClientModal({c,inbs,defInb,onClose,onSaved}){
   const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(c.totalBytes?+(c.totalBytes/GB).toFixed(2):0),
         [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):''),
         [ipl,setIpl]=useState(isNew?'':String(c.ipLimit||0)),[def,setDef]=useState('0');
-  useEffect(()=>{if(isNew)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
+  useEffect(()=>{if(isNew&&ME.owner)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
   const save=async()=>{
     const totalBytes=Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
     try{
@@ -350,26 +352,27 @@ function Inbounds(){
   const delInb=async i=>{if(await confirmBox(t('delInbQ')))run(()=>api('inbounds/'+i.id,'DELETE'))};
   const delCl=async c=>{if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
   const resetCl=async c=>{if(await confirmBox(t('resetQ')))run(()=>api('clients/'+c.id+'/reset','POST'))};
+  const rotateSub=async c=>{if(!await confirmBox(t('rotQ')))return;try{const r=await api('clients/'+c.id+'/rotate-sub','POST');toast(r.told?t('rotTold'):t('rotDone'),'ok');load();if(!r.told)show(r.client)}catch{}};
   const show=c=>run(async()=>{const x=await api('clients/'+c.id+'/links');setInfo({c,...x})});
   const savedInb=async(r,isNew)=>{setIe(null);await load();if(isNew&&r&&r.id){toast(t('created'),'ok');setEdit({inboundId:r.id})}else toast(t('saved'),'ok')};
   return html`<div class="grid" style="margin-bottom:12px">
     <${Stat} k=${t('sent')} v=${html`<span class="ltr">${'↑ '+fmtB(tot.u)+' / ↓ '+fmtB(tot.d)}</span>`}/><${Stat} k=${t('usage')} v=${fmtB(tot.u+tot.d)}/><${Stat} k=${t('totInb')} v=${inb.length}/></div>
-  <div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>
-    <button class="btn" disabled=${!inb.length} onClick=${()=>setEdit({})}>+ ${t('addCl')}</button>
+  <div class="card"><div class="row" style="margin-bottom:12px">${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}
+    ${can('clients')&&html`<button class="btn" disabled=${!inb.length} onClick=${()=>setEdit({})}>+ ${t('addCl')}</button>`}
     <input style="max-width:220px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/></div>
   <div class="scroll"><table class="tbl"><thead><tr><th></th><th>ID</th><th>${t('enabled')}</th><th>${t('remark')}</th><th>${t('port')}</th><th>Protocol</th><th>${t('clientsC')}</th><th>${t('usage')}</th><th></th></tr></thead><tbody>
   ${rows.map(i=>{const cs=of(i.id),on=open[i.id];return html`<tr key=${'a'+i.id}>
     <td><button class="btn ghost" onClick=${()=>setOpen({...open,[i.id]:!on})}>${on?'▾':'▸'}</button></td><td>${i.id}</td>
-    <td><${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/></td><td>${i.remark}</td><td>${i.port}</td>
+    <td>${ME.owner?html`<${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/>`:html`<span class=${'tag'+(i.enable?' ok':'')}>${i.enable?'●':'○'}</span>`}</td><td>${i.remark}</td><td>${i.port}</td>
     <td><span class="tag">${i.protocol}</span> <span class="tag ok">${i.network}</span> <span class="tag">${i.security}</span></td>
     <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+used(c),0))}</td>
-    <td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button><button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button></td></tr>
+    <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button>`}${ME.owner&&html`<button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button>`}</td></tr>
     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan="8" class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
-      <td><${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/></td>
+      <td>${can('clients')?html`<${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/>`:html`<span class=${'tag'+(c.enable?' ok':'')}>${c.enable?'●':'○'}</span>`}</td>
       <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
-      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button></td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
+      <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" title=${t('rotLink')} onClick=${()=>rotateSub(c)}>🔗</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button>`}</td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
   </tbody></table></div></div>
-  ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div><button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button></div>`}
+  ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div>${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}</div>`}
   ${ie&&html`<${InboundModal} i=${ie} onClose=${()=>setIe(null)} onSaved=${savedInb}/>`}
   ${edit&&html`<${ClientModal} c=${edit} inbs=${inb} defInb=${inb[0]&&inb[0].id} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}
   ${info&&html`<${InfoModal} x=${info} onClose=${()=>setInfo(null)}/>`}`;
@@ -404,7 +407,7 @@ function OnlinePage(){
       <td><span class=${'tag'+(u.ipLimit&&u.blocked.length?' warnt':'')}>${u.ipLimit?u.devices+' / '+u.ipLimit:u.ips.length+' / ∞'}</span></td>
       <td><${Spd} u=${u}/></td>
       <td style="min-width:140px"><span class="ltr">${fmtB(u.up+u.down)} / ${lim(u.totalBytes)}</span><${Bar} c=${u}/></td>
-      <td><button class="btn" onClick=${()=>open(u)}>${t('devLimit')}</button></td></tr>`)}</tbody></table></div>`
+      <td>${can('clients')&&html`<button class="btn" onClick=${()=>open(u)}>${t('devLimit')}</button>`}</td></tr>`)}</tbody></table></div>`
     :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('onlNone')}</div><div class="sub" style="margin-top:6px">${t('onlNoneD')}</div></div>`}
   </div>
   <div class="card sub" style="margin-top:12px;line-height:1.9">${t('onlNote')}</div>
@@ -460,7 +463,7 @@ function OrdersPage(){
 }
 
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','notify_staff','tg_app_enabled','trusted_proxies'];
 function BotTest({r}){
   const why={notStarted:'tNotStarted',blocked:'tBlocked',deactivated:'tDead',token:'tBadTok',network:'tNet'};
   const top=r.tokenCode==='noToken'?t('tNoTok'):r.tokenCode?t(why[r.tokenCode]||'tOther')+(why[r.tokenCode]?'':' '+(r.tokenError||'')):null;
@@ -520,7 +523,8 @@ function SettingsPage(){
     ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sNotify')}</div>
     ${[['notify_expiry','nExpiry'],['notify_quota','nQuota'],['notify_blocked','nBlocked'],['notify_admin','nAdmin'],['notify_changes','nChanges']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}
-    <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_audit==='1'} onClick=${()=>set('notify_audit',s.notify_audit==='1'?'0':'1')}/>${t('nAudit')}</div></div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_audit==='1'} onClick=${()=>set('notify_audit',s.notify_audit==='1'?'0':'1')}/>${t('nAudit')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_staff!=='0'} onClick=${()=>set('notify_staff',s.notify_staff!=='0'?'0':'1')}/>${t('nStaff')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sApp')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_enabled!=='0'} onClick=${()=>set('tg_app_enabled',s.tg_app_enabled==='0'?'1':'0')}/>${t('appOn')}</div>
     ${s.appUrl?html`<label>${t('appUrl')}</label><div class="ltr sub" style="user-select:all">${s.appUrl}</div>`:html`<div class="sub warn">${t('appNeeds')}</div>`}</div>
@@ -577,22 +581,200 @@ function WarpPage(){
     ${!w.systemAvailable&&html`<div class="sub warn" style="margin-top:8px">${t('wNeedWg')}</div>`}</div>`;
 }
 
-const PAGES={dash:Dashboard,inb:Inbounds,onl:OnlinePage,adb:AdPage,plan:PlansPage,ord:OrdersPage,warp:WarpPage,set:SettingsPage};
-const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=useState(g());useEffect(()=>{const f=()=>setH(g());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);return PAGES[h]?h:'dash'};
+// ---------- Team (owner) and SNI test (owner + testers) ----------
+Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
+ stNew:'مدیر جدید',stEdit:'ویرایش مدیر',stUser:'نام کاربری (حرف انگلیسی، عدد، نقطه، خط)',stPass:'رمز عبور (حداقل ۸ حرف)',stPassKeep:'خالی = بدون تغییر',stTg:'آیدی عددی تلگرام (اختیاری)',
+ stTgHint:'اگه بزنی رسیدهای خرید برای این آدم هم میره و از تلگرام هم میتونه تأیید کنه. @userbot رو بزن تا آیدی رو بگیره.',
+ stRights:'دسترسی‌ها',stNone:'هنوز مدیر دیگه‌ای نداری',stNoneD:'بساز و فقط همون چیزی رو بده که لازمه.',stLast:'آخرین ورود',stNever:'هنوز وارد نشده',
+ stDelQ:'این مدیر حذف شود؟ نشست‌های بازش همین الان بسته میشه.',stDisableHint:'غیرفعال‌کردن، نشست‌های باز رو هم میبنده.',
+ stRisk:'هر کسی که «تأیید خریدها» داره میتونه رسید جعلی رو هم تأیید کنه. هر تأیید یا ردی توی لاگ پایین ثبت میشه و همون لحظه برات تو تلگرام میاد. فقط به آدم‌هایی بده که میشناسی.',
+ pm_orders:'تأیید خریدها',pm_orders_d:'رسیدها رو میبینه و تأیید یا رد میکنه (پنل و تلگرام).',
+ pm_sni:'تست SNI',pm_sni_d:'دامنه‌ها رو از شبکه‌ی خودش تست میکنه و نتیجه رو برات میفرسته. به اینباندها دست نمیزنه.',
+ pm_view:'دیدن وضعیت',pm_view_d:'داشبورد، اینباندها و کاربران آنلاین. UUID، لینک اشتراک و کلید خصوصی رو نمیبینه.',
+ pm_clients:'مدیریت کاربران',pm_clients_d:'ساخت، ویرایش، ریست و حذف کاربر، لینک و QR. شامل «دیدن وضعیت» هم هست. اینباند و تنظیمات رو نمیبینه.',
+ auditT:'لاگ فعالیت',auditAll:'همه',auditEmpty:'هنوز چیزی ثبت نشده',auditWhen:'زمان',auditWho:'کی',auditWhat:'چی',auditDetail:'جزئیات',
+ myPass:'رمز من',oldPass:'رمز فعلی',newPass:'رمز جدید (حداقل ۸ حرف)',passChanged:'رمز عوض شد',
+ sniIntro:'سرور روی AWS ـه و شبکه‌ی ایران رو نمیبینه. پس تست از مرورگر خودت و از همین شبکه‌ای که داخل ایران وصلی انجام میشه. سرور فقط چک میکنه که سایت TLS 1.3 و h2 داره یا نه.',
+ sniCaveat:'سایتی که توی مرورگر تو باز شد یعنی روی شبکه‌ی تو بلاک نیست. ثابت نمیکنه Reality از این سرور با اون سایت وصل میشه. تست آخر همیشه وصل‌شدن واقعی با یک کلاینته.',
+ sniNet:'شبکه یا اپراتور تو',sniNetPh:'مثلاً همراه اول، ایرانسل، مخابرات',sniList:'سایت‌ها (هر خط یکی، حداکثر ۴۰)',sniLoad:'گذاشتن لیست پیشنهادی',
+ sniRun:'شروع تست',sniStop:'توقف',sniProg:'تست‌شده',sniNoSites:'حداقل یک سایت وارد کن',sniSent:'نتیجه ثبت شد',sniMore:'بیشتر از ۴۰ سایت بود؛ ۴۰ تای اول تست میشه',
+ sniMine:'نتیجه‌های خودت',sniTeam:'نتیجه‌ی کل تیم',sniNoRes:'هنوز تستی نفرستادی',sniNoTeam:'هنوز کسی تست نفرستاده',
+ sniOk:'موفق',sniRtt:'زمان میانه',sniTesters:'تست‌کننده',sniNets:'شبکه',sniVerdict:'سرور',sniUsable:'قابل استفاده',sniBad:'نامناسب',sniUnknown:'نامشخص',
+ sniUse:'گذاشتن در اینباند',sniPick:'اینباند Reality',sniNoReality:'اینباند Reality نداری',sniApplied:'روی اینباند اعمال شد و Xray ری‌استارت شد',
+ sniUseQ:'مقصد و SNI اینباند عوض میشه و Xray چند ثانیه ری‌استارت میشه. ادامه بدم؟',sniDismiss:'کنار گذاشتن',sniUndismiss:'برگردوندن',sniShowDis:'نشون‌دادن کنارگذاشته‌ها',
+ sniLast:'آخرین تست',sniReal:'قبل از اینکه همه رو روی این بذاری، با یک کلاینت واقعی وصل شو و ببین کار میکنه.'});
+Object.assign(D.en,{staff:'Team',sni:'SNI test',
+ stNew:'New team member',stEdit:'Edit team member',stUser:'Username (letters, digits, dot, dash)',stPass:'Password (8+ characters)',stPassKeep:'Empty = unchanged',stTg:'Telegram numeric ID (optional)',
+ stTgHint:'If set, purchase receipts also go to this person and they can approve from Telegram. Ask @userinfobot for the ID.',
+ stRights:'Access',stNone:'No other team members yet',stNoneD:'Create one and give only what is needed.',stLast:'Last login',stNever:'Never signed in',
+ stDelQ:'Delete this member? Their open sessions end right now.',stDisableHint:'Disabling also ends open sessions.',
+ stRisk:'Anyone with "Approve purchases" can also approve a fake receipt. Every approval or rejection is written to the log below and sent to you on Telegram at once. Give it only to people you know.',
+ pm_orders:'Approve purchases',pm_orders_d:'Sees receipts and approves or rejects them (panel and Telegram).',
+ pm_sni:'SNI test',pm_sni_d:'Tests domains from their own network and sends you the results. Does not touch inbounds.',
+ pm_view:'View status',pm_view_d:'Dashboard, inbounds and online users. Cannot see UUIDs, subscription links or the private key.',
+ pm_clients:'Manage clients',pm_clients_d:'Create, edit, reset and delete clients, links and QR. Includes "View status". Cannot see inbound settings or the panel settings.',
+ auditT:'Activity log',auditAll:'Everyone',auditEmpty:'Nothing recorded yet',auditWhen:'When',auditWho:'Who',auditWhat:'What',auditDetail:'Details',
+ myPass:'My password',oldPass:'Current password',newPass:'New password (8+ characters)',passChanged:'Password changed',
+ sniIntro:'The server is on AWS and cannot see the network inside Iran. So the test runs in your own browser, from the network you are connected to in Iran. The server only checks that the site has TLS 1.3 and h2.',
+ sniCaveat:'A site that opens in your browser is not blocked on your network. It does not prove that Reality from this server works with that site. The last test is always a real connection from a client app.',
+ sniNet:'Your network or operator',sniNetPh:'e.g. MCI, Irancell, TCI',sniList:'Sites (one per line, max 40)',sniLoad:'Load the suggested list',
+ sniRun:'Start test',sniStop:'Stop',sniProg:'tested',sniNoSites:'Enter at least one site',sniSent:'Results saved',sniMore:'More than 40 sites: only the first 40 are tested',
+ sniMine:'Your results',sniTeam:'Whole team',sniNoRes:'You have not sent a test yet',sniNoTeam:'Nobody has sent a test yet',
+ sniOk:'Success',sniRtt:'Median time',sniTesters:'Testers',sniNets:'Networks',sniVerdict:'Server',sniUsable:'Usable',sniBad:'Not suitable',sniUnknown:'Unknown',
+ sniUse:'Put in inbound',sniPick:'Reality inbound',sniNoReality:'You have no Reality inbound',sniApplied:'Applied to the inbound and Xray restarted',
+ sniUseQ:'The inbound target and SNI change and Xray restarts for a few seconds. Continue?',sniDismiss:'Set aside',sniUndismiss:'Bring back',sniShowDis:'Show set-aside sites',
+ sniLast:'Last test',sniReal:'Before moving everyone to this, connect with a real client and check that it works.'});
+
+const PERMS=['orders','sni','view','clients'];
+const permTag=p=>html`<span class="tag" key=${p}>${t('pm_'+p)}</span>`;
+
+function StaffModal({m,onClose,onSaved}){
+  const isNew=!m.id;
+  const [u,setU]=useState(m.username||''),[pw,setPw]=useState(''),[tg,setTg]=useState(m.tgUserId?String(m.tgUserId):''),
+        [ps,setPs]=useState(m.perms||['orders']),[busy,setBusy]=useState(false);
+  const flip=p=>setPs(ps.includes(p)?ps.filter(x=>x!==p):[...ps,p]);
+  const save=async()=>{
+    setBusy(true);
+    try{
+      const body={perms:ps,tgUserId:+tg||0};
+      if(pw)body.password=pw;
+      if(isNew)await api('staff','POST',{...body,username:u.trim()});else await api('staff/'+m.id,'PUT',body);
+      toast(t('saved'),'ok');onSaved();
+    }catch{}
+    setBusy(false);
+  };
+  return html`<${Modal} title=${t(isNew?'stNew':'stEdit')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>`}>
+    ${isNew?html`<label>${t('stUser')}</label><input class="ltr" value=${u} onInput=${e=>setU(e.target.value)} autocomplete="off"/>`:html`<div class="k">${m.username}</div>`}
+    <label>${t('stPass')}</label><input class="ltr" type="password" placeholder=${isNew?'':t('stPassKeep')} value=${pw} onInput=${e=>setPw(e.target.value)} autocomplete="new-password"/>
+    <label>${t('stTg')}</label><input class="ltr" inputmode="numeric" value=${tg} onInput=${e=>setTg(e.target.value.replace(/\D/g,''))}/><div class="sub">${t('stTgHint')}</div>
+    <label>${t('stRights')}</label>
+    ${PERMS.map(p=>html`<label class="perm" key=${p}><input type="checkbox" checked=${ps.includes(p)} onChange=${()=>flip(p)}/><span><b>${t('pm_'+p)}</b><span class="sub">${t('pm_'+p+'_d')}</span></span></label>`)}
+    ${ps.includes('orders')&&html`<div class="sub warn" style="margin-top:8px">${t('stRisk')}</div>`}<//>`;
+}
+
+function AuditCard({names}){
+  const [a,setA]=useState(''),[L,setL]=useState(null);
+  useEffect(()=>{const f=()=>api('audit?limit=200'+(a?'&actor='+encodeURIComponent(a):''),'GET',null,true).then(x=>setL(x||[])).catch(()=>{});f();const i=setInterval(f,15000);return()=>clearInterval(i)},[a]);
+  return html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b>${t('auditT')}</b>
+    <select style="max-width:200px" value=${a} onChange=${e=>setA(e.target.value)}><option value="">${t('auditAll')}</option>${names.map(n=>html`<option key=${n} value=${n}>${n}</option>`)}</select></div>
+    ${!L?html`<div class="sub">…</div>`:L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('auditWhen')}</th><th>${t('auditWho')}</th><th>${t('auditWhat')}</th><th>${t('auditDetail')}</th></tr></thead><tbody>
+      ${L.map(x=>html`<tr key=${x.id}><td style="white-space:nowrap"><bdi>${fmtDT(x.at)}</bdi></td><td><bdi class="ltr">${x.actor}</bdi></td><td><bdi class="ltr">${x.action}</bdi></td><td class="sub"><bdi>${x.detail}</bdi></td></tr>`)}</tbody></table></div>`
+    :html`<div class="sub" style="padding:10px 0">${t('auditEmpty')}</div>`}</div>`;
+}
+
+function StaffPage(){
+  const [L,setL]=useState(null),[m,setM]=useState(null);
+  const load=()=>api('staff','GET',null,true).then(x=>setL(x||[])).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!L)return html`<div class="sub">…</div>`;
+  const toggle=async s=>{try{await api('staff/'+s.id,'PUT',{enable:!s.enable});load()}catch{}};
+  const del=async s=>{if(await confirmBox(t('stDelQ')))try{await api('staff/'+s.id,'DELETE');load()}catch{}};
+  const names=['owner',...L.map(s=>'staff:'+s.username)];
+  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setM({})}>+ ${t('stNew')}</button></div>
+    ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('user')}</th><th>${t('stRights')}</th><th>Telegram</th><th>${t('stLast')}</th><th></th></tr></thead><tbody>
+      ${L.map(s=>html`<tr key=${s.id}><td><${Switch} on=${s.enable} onClick=${()=>toggle(s)}/></td><td><bdi class="ltr">${s.username}</bdi></td>
+        <td><div class="row" style="gap:4px">${s.perms.map(permTag)}</div></td><td><bdi class="ltr">${s.tgUserId||'—'}</bdi></td>
+        <td style="white-space:nowrap">${s.lastLogin?html`<bdi>${fmtDT(s.lastLogin)}</bdi>`:html`<span class="sub">${t('stNever')}</span>`}</td>
+        <td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setM(s)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>del(s)}>${t('del')}</button></td></tr>`)}</tbody></table></div><div class="sub" style="margin-top:8px">${t('stDisableHint')}</div>`
+    :html`<div style="text-align:center;padding:26px"><div style="font-weight:600">${t('stNone')}</div><div class="sub">${t('stNoneD')}</div></div>`}</div>
+    <div class="sub warn" style="margin:10px 2px">${t('stRisk')}</div>
+    <${AuditCard} names=${names}/>
+    ${m&&html`<${StaffModal} m=${m} onClose=${()=>setM(null)} onSaved=${()=>{setM(null);load()}}/>`}`;
+}
+
+function PassModal({onClose}){
+  const [o,setO]=useState(''),[n,setN]=useState(''),[busy,setBusy]=useState(false);
+  const go=async()=>{setBusy(true);try{await api('me/password','POST',{old:o,new:n});toast(t('passChanged'),'ok');onClose()}catch{}setBusy(false)};
+  return html`<${Modal} title=${t('myPass')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" disabled=${busy||n.length<8} onClick=${go}>${t('save')}</button>`}>
+    <label>${t('oldPass')}</label><input class="ltr" type="password" value=${o} onInput=${e=>setO(e.target.value)} autocomplete="current-password"/>
+    <label>${t('newPass')}</label><input class="ltr" type="password" value=${n} onInput=${e=>setN(e.target.value)} autocomplete="new-password"/><//>`;
+}
+
+// One site from this browser: the time until the first response headers arrive, or 0 when it failed.
+// no-cors gives an opaque answer, which is all that is needed to know that TCP, TLS and HTTP worked.
+async function probe(d,ms=6000){
+  const t0=performance.now(),ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);
+  try{await fetch('https://'+d+'/',{mode:'no-cors',cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ac.signal});return Math.max(1,Math.round(performance.now()-t0))}
+  catch{return 0}finally{clearTimeout(tm)}
+}
+const SNI_TRIES=3,SNI_PAR=4,SNI_MAX=40;
+
+const verdictTag=u=>u===1?html`<span class="tag ok">${t('sniUsable')}</span>`:u===0?html`<span class="tag bad">${t('sniBad')}</span>`:html`<span class="tag">${t('sniUnknown')}</span>`;
+const okPct=c=>Math.round(c.okRate*100)+'%';
+
+function SniTable({rows,owner,reals,onUse,onDismiss}){
+  const [pick,setPick]=useState('');
+  useEffect(()=>{if(!pick&&reals.length)setPick(String(reals[0].id))},[reals.length]);
+  return html`<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th></th><th>${t('sniOk')}</th><th>${t('sniRtt')}</th><th>${t('sniVerdict')}</th>${owner&&html`<th>${t('sniTesters')}</th><th>${t('sniNets')}</th>`}<th>${t('sniLast')}</th>${owner&&html`<th></th>`}</tr></thead><tbody>
+    ${rows.map((c,i)=>html`<tr key=${c.domain} style=${c.dismissed?'opacity:.5':''}><td>${i+1}</td><td><bdi class="ltr">${c.domain}</bdi></td>
+      <td><span class=${'tag '+(c.okRate>=.99?'ok':c.okRate<.5?'bad':'warnt')}>${okPct(c)}</span> <span class="sub">${c.tests}×</span></td>
+      <td><bdi class="ltr">${c.medianRtt?c.medianRtt+' ms':'—'}</bdi></td><td>${verdictTag(c.usable)}${c.note&&html` <span class="sub"><bdi>${c.note}</bdi></span>`}</td>
+      ${owner&&html`<td><bdi class="ltr">${c.testers.join(', ')}</bdi></td><td><bdi>${c.networks.join(', ')||'—'}</bdi></td>`}
+      <td style="white-space:nowrap"><bdi>${fmtDT(c.last)}</bdi></td>
+      ${owner&&html`<td class="row" style="flex-wrap:nowrap">${!c.dismissed&&reals.length>0&&html`<select style="max-width:150px" value=${pick} onChange=${e=>setPick(e.target.value)}>${reals.map(r=>html`<option key=${r.id} value=${r.id}>${r.remark||r.port} :${r.port}</option>`)}</select><button class="btn pri" onClick=${()=>onUse(c,+pick)}>${t('sniUse')}</button>`}
+        <button class="btn ghost" onClick=${()=>onDismiss(c)}>${t(c.dismissed?'sniUndismiss':'sniDismiss')}</button></td>`}</tr>`)}</tbody></table></div>`;
+}
+
+function SniPage(){
+  const [S,setS]=useState(null),[isp,setIsp]=useState(ls('az_isp')||''),[txt,setTxt]=useState(''),[run,setRun]=useState(false),[prog,setProg]=useState([0,0]),[reals,setReals]=useState([]),[showDis,setShowDis]=useState(false);
+  const stop=useRef(false),owner=ME.owner;
+  const load=()=>api('sni','GET',null,true).then(setS).catch(()=>{});
+  useEffect(()=>{load();if(owner)api('inbounds','GET',null,true).then(x=>setReals((x||[]).filter(i=>i.security==='reality'))).catch(()=>{})},[]);
+  if(!S)return html`<div class="sub">…</div>`;
+  const sites=()=>{const seen=new Set(),out=[];for(const l of txt.split(/[\s,;]+/)){const d=l.trim().replace(/^https?:\/\//i,'').replace(/[\/?#].*$/,'').toLowerCase();if(d&&!seen.has(d)){seen.add(d);out.push(d)}}return out};
+  const start=async()=>{
+    let L=sites();if(!L.length){toast(t('sniNoSites'));return}
+    if(L.length>SNI_MAX){toast(t('sniMore'));L=L.slice(0,SNI_MAX)}
+    ls('az_isp',isp);stop.current=false;setRun(true);setProg([0,L.length]);
+    const res=[];let next=0,done=0;
+    const worker=async()=>{while(!stop.current&&next<L.length){const d=L[next++];let ok=0,bad=0;const rtts=[];
+      for(let k=0;k<SNI_TRIES&&!stop.current;k++){const r=await probe(d);if(r){ok++;rtts.push(r)}else bad++}
+      if(ok+bad>0)res.push({domain:d,ok,fail:bad,rtts});setProg([++done,L.length])}};
+    await Promise.all(Array.from({length:SNI_PAR},worker));
+    if(res.length){try{await api('sni/report','POST',{isp,results:res});toast(t('sniSent'),'ok');await load()}catch{}}
+    setRun(false);
+  };
+  const use=async(c,id)=>{if(!await confirmBox(t('sniUseQ')+'\n'+c.domain))return;try{await api('sni/use','POST',{domain:c.domain,inboundId:id});toast(t('sniApplied'),'ok')}catch{}};
+  const dismiss=async c=>{try{await api('sni/dismiss','POST',{domain:c.domain,dismissed:!c.dismissed});load()}catch{}};
+  const team=(S.team||[]).filter(c=>showDis||!c.dismissed);
+  return html`<div class="card"><div class="sub" style="margin-bottom:6px">${t('sniIntro')}</div><div class="sub warn">${t('sniCaveat')}</div>
+    <label>${t('sniNet')}</label><input value=${isp} placeholder=${t('sniNetPh')} maxlength="40" onInput=${e=>setIsp(e.target.value)}/>
+    <label>${t('sniList')}</label><textarea class="ltr" rows="7" value=${txt} onInput=${e=>setTxt(e.target.value)} placeholder="www.example.com"></textarea>
+    <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${run} onClick=${start}>${t('sniRun')}</button>
+      ${run&&html`<button class="btn bad" onClick=${()=>{stop.current=true}}>${t('sniStop')}</button>`}
+      <button class="btn" disabled=${run} onClick=${()=>setTxt(S.candidates.slice(0,SNI_MAX).join('\n'))}>${t('sniLoad')}</button>
+      ${prog[1]>0&&html`<span class="sub">${prog[0]} / ${prog[1]} ${t('sniProg')}</span>`}</div>
+    ${prog[1]>0&&html`<div class="bar"><i style=${'width:'+(prog[1]?prog[0]/prog[1]*100:0)+'%'}></i></div>`}</div>
+  <div class="card" style="margin-top:12px"><b>${t('sniMine')}</b>
+    ${S.mine&&S.mine.length?html`<div style="margin-top:8px"><${SniTable} rows=${S.mine} owner=${false} reals=${[]}/></div>`:html`<div class="sub" style="padding:10px 0">${t('sniNoRes')}</div>`}</div>
+  ${owner&&html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>${t('sniTeam')}</b>
+      <label class="row" style="margin:0;gap:6px"><input type="checkbox" checked=${showDis} onChange=${e=>setShowDis(e.target.checked)}/>${t('sniShowDis')}</label></div>
+    <div class="sub" style="margin:6px 0 8px">${t('sniReal')}${!reals.length?' · '+t('sniNoReality'):''}</div>
+    ${team.length?html`<${SniTable} rows=${team} owner=${true} reals=${reals} onUse=${use} onDismiss=${dismiss}/>`:html`<div class="sub" style="padding:10px 0">${t('sniNoTeam')}</div>`}</div>`}`;
+}
+
+const PAGES={dash:Dashboard,inb:Inbounds,onl:OnlinePage,ord:OrdersPage,sni:SniPage,adb:AdPage,plan:PlansPage,staff:StaffPage,warp:WarpPage,set:SettingsPage};
+// what a team member may open; every page not listed here is for the owner only
+const NEED={dash:'view',inb:'view',onl:'view',ord:'orders',sni:'sni'};
+const allowed=k=>ME.owner||(NEED[k]!==undefined&&can(NEED[k]));
+const firstPage=()=>Object.keys(PAGES).find(allowed)||'dash';
+const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=useState(g());useEffect(()=>{const f=()=>setH(g());addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);return PAGES[h]&&allowed(h)?h:firstPage()};
 
 function Shell({rerender}){
-  const page=useHash(),[open,setOpen]=useState(false),Page=PAGES[page];
+  const page=useHash(),[open,setOpen]=useState(false),[pw,setPw]=useState(false),Page=PAGES[page];
   const logout=async()=>{try{await api('logout','POST',null,true)}catch{}setAuthed(false)};
   const pref=(k,v)=>{if(k==='lang'){lang=v;ls('az_lang',v)}else{theme=v;ls('az_theme',v)}applyPrefs();rerender()};
   return html`<div class="app"><aside class=${'side'+(open?' open':'')}>
     <div class="brand"><img src="logo.svg" alt=""/>Azad</div>
-    <nav class="nav">${Object.keys(PAGES).map(k=>html`<a key=${k} class=${k===page?'on':''} href=${'#/'+k} onClick=${()=>setOpen(false)}>${t(k)}</a>`)}</nav>
+    ${!ME.owner&&html`<div class="sub" style="margin:-6px 4px 8px"><bdi class="ltr">${ME.name}</bdi></div>`}
+    <nav class="nav">${Object.keys(PAGES).filter(allowed).map(k=>html`<a key=${k} class=${k===page?'on':''} href=${'#/'+k} onClick=${()=>setOpen(false)}>${t(k)}</a>`)}</nav>
     <div class="grow"></div>
     <div class="row"><button class="btn" onClick=${()=>pref('theme',theme==='dark'?'light':'dark')}>${theme==='dark'?'☀':'☾'}</button>
       <button class="btn" onClick=${()=>pref('lang',lang==='fa'?'en':'fa')}>${t('lang')}</button></div>
+    ${!ME.owner&&html`<button class="btn" style="margin-top:6px" onClick=${()=>setPw(true)}>${t('myPass')}</button>`}
     <button class="btn" style="margin-top:6px" onClick=${logout}>${t('logout')}</button></aside>
     <main class="main"><div class="top"><button class="btn" onClick=${()=>setOpen(!open)}>☰</button><b>${t(page)}</b></div>
-      <h2 style="margin:0 0 14px">${t(page)}</h2><${Page}/></main></div>`;
+      <h2 style="margin:0 0 14px">${t(page)}</h2><${Page}/></main>${pw&&html`<${PassModal} onClose=${()=>setPw(false)}/>`}</div>`;
 }
 
 function Root(){
@@ -600,9 +782,10 @@ function Root(){
   setAuthed=setA;
   pushToast=(m,kind)=>{const id=Math.random();setT(x=>[...x,{id,m,kind}]);setTimeout(()=>setT(x=>x.filter(i=>i.id!==id)),5000)};
   askConfirm=m=>new Promise(res=>setDlg({m,res}));
-  useEffect(()=>{api('status','GET',null,true).then(()=>setA(true)).catch(()=>setA(false))},[]);
+  const enter=()=>api('me','GET',null,true).then(m=>{ME={name:m.name,owner:!!m.owner,perms:m.perms||[]};if(!allowed((location.hash.slice(2)||'dash')))location.hash='#/'+firstPage();setA(true)}).catch(()=>setA(false));
+  useEffect(()=>{enter()},[]);
   const close=v=>{dlg.res(v);setDlg(null)};
-  return html`${authed===null?null:authed?html`<${Shell} rerender=${()=>tick(n=>n+1)}/>`:html`<${Login} onDone=${()=>setA(true)}/>`}
+  return html`${authed===null?null:authed?html`<${Shell} rerender=${()=>tick(n=>n+1)}/>`:html`<${Login} onDone=${enter}/>`}
     ${dlg&&html`<${Modal} title=${t('ok')} onClose=${()=>close(false)} footer=${html`<button class="btn" onClick=${()=>close(false)}>${t('cancel')}</button><button class="btn pri" onClick=${()=>close(true)}>${t('ok')}</button>`}>${dlg.m}<//>`}
     <div class="toasts">${toasts.map(x=>html`<div key=${x.id} class=${'toast '+(x.kind==='ok'?'ok':'')}>${x.m}</div>`)}</div>`;
 }

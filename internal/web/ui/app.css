@@ -69,3 +69,4 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 @media(max-width:600px){.grid.s2{grid-template-columns:1fr 1fr}.grid.s2 .v{font-size:20px}}
 
 .slogans{display:grid;gap:2px;margin:-4px 0 14px;text-align:center;font-size:12px;color:var(--mut,#8a93a6)}
+label.perm{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--tx);cursor:pointer}label.perm input{margin-top:4px}label.perm>span{display:flex;flex-direction:column;gap:2px}

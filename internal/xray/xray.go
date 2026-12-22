@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"azad/internal/adblock"
@@ -57,6 +58,8 @@ type Manager struct {
 	lerr   string
 	cmd    *exec.Cmd
 	done   chan struct{}
+
+	dirty atomic.Bool // the running core may differ from the database (a restart that was needed failed)
 
 	smu   sync.Mutex          // guards prev and carry
 	prev  map[string][2]int64 // absolute counters at the last successful read (this core's lifetime)
@@ -318,6 +321,9 @@ func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key
 
 // ---------- process ----------
 
+// Dirty reports that the running core may not match the database and a restart is still owed.
+func (m *Manager) Dirty() bool { return m.dirty.Load() }
+
 // LastError returns why the last (re)start failed, or "" if it succeeded.
 func (m *Manager) LastError() string {
 	m.emu.Lock()
@@ -328,6 +334,11 @@ func (m *Manager) LastError() string {
 // Restart rebuilds the config, validates it with `xray run -test`, then (re)starts the core.
 func (m *Manager) Restart() error {
 	err := m.restart()
+	// A restart that fails leaves the core on its old config while the database already holds the change
+	// (a live add/remove failed and its fallback restart failed too, or an edit was saved but could not be
+	// applied). The flag makes the watchdog try again; a successful restart is built from the database, so it
+	// clears it.
+	m.dirty.Store(err != nil)
 	m.emu.Lock()
 	m.lerr = ""
 	if err != nil {

@@ -117,6 +117,20 @@ var schema = []string{
 		username TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open',
 		created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`,
 	`CREATE INDEX IF NOT EXISTS idx_support_user_status ON support_tickets(tg_user_id,status)`,
+	`CREATE TABLE IF NOT EXISTS staff(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		password_hash TEXT NOT NULL, perms TEXT NOT NULL DEFAULT '', tg_user_id INTEGER NOT NULL DEFAULT 0,
+		enable INTEGER NOT NULL DEFAULT 1, token_ver INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL DEFAULT 0, last_login INTEGER NOT NULL DEFAULT 0)`,
+	`CREATE TABLE IF NOT EXISTS audit(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL,
+		action TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '')`,
+	`CREATE TABLE IF NOT EXISTS sni_reports(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, staff TEXT NOT NULL, isp TEXT NOT NULL DEFAULT '',
+		domain TEXT NOT NULL, ok_n INTEGER NOT NULL DEFAULT 0, fail_n INTEGER NOT NULL DEFAULT 0, rtt_med INTEGER NOT NULL DEFAULT 0,
+		scan_ok INTEGER NOT NULL DEFAULT -1, scan_note TEXT NOT NULL DEFAULT '')`,
+	`CREATE INDEX IF NOT EXISTS idx_sni_domain ON sni_reports(domain)`,
+	`CREATE TABLE IF NOT EXISTS sni_dismissed(domain TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
 }
 
 func Open(path string) (*Store, error) {
@@ -464,6 +478,24 @@ func (s *Store) NoteSubFetch(subID, ip, ua string, now int64) {
 	_, _ = s.DB.Exec("DELETE FROM sub_agents WHERE seen<?", now-60*86400)
 }
 
+// RotateSubID gives every client that shares oldID the subscription id newID and forgets the downloads
+// recorded for the old one. It returns how many clients changed (0 when oldID is unknown).
+func (s *Store) RotateSubID(oldID, newID string) (int64, error) {
+	if oldID == "" || newID == "" || oldID == newID {
+		return 0, errors.New("invalid subscription id")
+	}
+	res, err := s.DB.Exec("UPDATE clients SET sub_id=? WHERE sub_id=?", newID, oldID)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	_, _ = s.DB.Exec("DELETE FROM sub_agents WHERE sub_id=?", oldID)
+	return n, nil
+}
+
 // SubAgents returns the recorded downloads for a subscription id, newest first.
 func (s *Store) SubAgents(subID string) ([]SubAgent, error) {
 	rows, err := s.DB.Query("SELECT ip,ua,seen FROM sub_agents WHERE sub_id=? ORDER BY seen DESC", subID)
@@ -664,9 +696,17 @@ func (s *Store) BackupFile(path string) error {
 	return f.Close()
 }
 
-// RestoreGz replaces the database at dbPath with the snapshot in gzFile after validating it.
-// The panel service must be stopped while this runs.
-func RestoreGz(dbPath, gzFile string) error {
+// BackupReport is what a backup file holds, found without touching the live database.
+type BackupReport struct {
+	Settings int `json:"settings"`
+	Inbounds int `json:"inbounds"`
+	Clients  int `json:"clients"`
+	Plans    int `json:"plans"`
+	Orders   int `json:"orders"`
+}
+
+// unpackGz writes the snapshot inside gzFile to dst.
+func unpackGz(gzFile, dst string) error {
 	in, err := os.Open(gzFile)
 	if err != nil {
 		return err
@@ -676,32 +716,86 @@ func RestoreGz(dbPath, gzFile string) error {
 	if err != nil {
 		return fmt.Errorf("not a gzip backup: %w", err)
 	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, zr); err != nil { // also catches a truncated or corrupt gzip stream
+		out.Close()
+		return fmt.Errorf("backup is damaged: %w", err)
+	}
+	return out.Close()
+}
+
+func removeDB(path string) {
+	for _, suf := range []string{"", "-wal", "-shm"} {
+		os.Remove(path + suf)
+	}
+}
+
+// inspectDB opens an unpacked snapshot and checks that it is a usable AZAD database: SQLite's own
+// integrity check passes, it migrates to the current schema, and it still holds the admin login and the
+// session secret (a backup without them would lock the owner out of the restored panel).
+func inspectDB(path string) (BackupReport, error) {
+	var r BackupReport
+	db, err := Open(path)
+	if err != nil {
+		return r, fmt.Errorf("backup is not a valid database: %w", err)
+	}
+	defer db.Close()
+	var chk string
+	if err := db.DB.QueryRow("PRAGMA integrity_check").Scan(&chk); err != nil || chk != "ok" {
+		return r, fmt.Errorf("database integrity check failed: %v %s", err, chk)
+	}
+	for _, c := range []struct {
+		table string
+		dst   *int
+	}{{"settings", &r.Settings}, {"inbounds", &r.Inbounds}, {"clients", &r.Clients}, {"plans", &r.Plans}, {"orders", &r.Orders}} {
+		if err := db.DB.QueryRow("SELECT count(*) FROM " + c.table).Scan(c.dst); err != nil {
+			return r, fmt.Errorf("backup has no usable %s table: %w", c.table, err)
+		}
+	}
+	if r.Settings == 0 {
+		return r, errors.New("backup has no settings table content; refusing to restore")
+	}
+	for _, k := range []string{"username", "password_hash", "session_secret"} {
+		if db.Setting(k) == "" {
+			return r, fmt.Errorf("backup has no %q setting; the restored panel would have no working login", k)
+		}
+	}
+	return r, nil
+}
+
+// CheckBackup unpacks a backup into a temporary file and inspects it. The live database and the running
+// service are not touched, so it is safe to run before anything is stopped.
+func CheckBackup(gzFile string) (BackupReport, error) {
+	f, err := os.CreateTemp("", "azad-check-*.db")
+	if err != nil {
+		return BackupReport{}, err
+	}
+	tmp := f.Name()
+	f.Close()
+	defer removeDB(tmp)
+	if err := unpackGz(gzFile, tmp); err != nil {
+		return BackupReport{}, err
+	}
+	return inspectDB(tmp)
+}
+
+// RestoreGz replaces the database at dbPath with the snapshot in gzFile after validating it.
+// The panel service must be stopped while this runs.
+func RestoreGz(dbPath, gzFile string) error {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
 		return err
 	}
 	tmp := dbPath + ".restore"
-	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
+	if err := unpackGz(gzFile, tmp); err != nil {
+		removeDB(tmp)
 		return err
 	}
-	if _, err := io.Copy(out, zr); err != nil {
-		out.Close()
-		os.Remove(tmp)
+	if _, err := inspectDB(tmp); err != nil {
+		removeDB(tmp)
 		return err
-	}
-	out.Close()
-	// validate: must open and contain our tables
-	chk, err := Open(tmp)
-	if err != nil {
-		os.Remove(tmp)
-		return fmt.Errorf("backup is not a valid database: %w", err)
-	}
-	var n int
-	err = chk.DB.QueryRow("SELECT count(*) FROM settings").Scan(&n)
-	chk.Close()
-	if err != nil || n == 0 {
-		os.Remove(tmp)
-		return errors.New("backup has no settings table content; refusing to restore")
 	}
 	for _, suf := range []string{"-wal", "-shm"} {
 		os.Remove(dbPath + suf)

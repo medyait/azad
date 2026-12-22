@@ -37,9 +37,11 @@ cmd_backup() {  # backup [FILE]   (set AZAD_BACKUP_PASS to encrypt with AES-256)
   chmod 600 "$out"; echo "$out"
 }
 
-cmd_restore() {  # restore FILE
-  need_root
-  local f=${1:-}; [ -f "$f" ] || die "usage: azad restore FILE"
+cmd_restore() {  # restore [--check] FILE   (--check only inspects the file; nothing is stopped or changed)
+  local check=0
+  [ "${1:-}" = "--check" ] && { check=1; shift; }
+  local f=${1:-}; [ -f "$f" ] || die "usage: azad restore [--check] FILE"
+  [ "$check" = 1 ] || need_root
   local tmp=""
   case "$f" in
     *.enc)
@@ -48,10 +50,16 @@ cmd_restore() {  # restore FILE
       openssl enc -d -aes-256-cbc -pbkdf2 -pass env:AZAD_BACKUP_PASS -in "$f" -out "$tmp" || die "wrong password or corrupt file"
       f=$tmp;;
   esac
+  # Inspect first, while the service is still running: a bad file must never leave the panel stopped.
+  "$BIN" restore -check -f "$f" || die "refusing to restore; the running service was not touched"
+  [ "$check" = 1 ] && return 0
   mkdir -p "$DATA_DIR/backups"
   "$BIN" backup -o "$DATA_DIR/backups/before-restore-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null 2>&1 || true
   systemctl stop "$SERVICE"
-  "$BIN" restore -f "$f"
+  if ! "$BIN" restore -f "$f"; then
+    systemctl start "$SERVICE" || true
+    die "restore failed; the previous data was kept and the service was started again"
+  fi
   systemctl start "$SERVICE"
   grn "restored and started"
 }
@@ -308,6 +316,7 @@ act_creds() {
   "$BIN" setting "${args[@]}" >/dev/null; systemctl restart "$SERVICE"
 }
 act_restore()  { local f; read -r -p "backup file: " f; cmd_restore "$f"; }
+act_check()    { local f; read -r -p "backup file to check: " f; cmd_restore --check "$f"; }
 act_migrate()  { local t d; read -r -p "target (user@host): " t; read -r -p "domain on new server (blank = none): " d; cmd_migrate "$t" ${d:+--domain "$d"}; }
 act_ssl()      { local d e; read -r -p "domain: " d; read -r -p "email (optional): " e; cmd_ssl --domain "$d" ${e:+--email "$e"}; }
 act_uninstall() { cmd_uninstall; }
@@ -324,6 +333,7 @@ menu() {
   m_item "Reset admin credentials"  act_creds
   m_section "BACKUP / RECOVERY / MIGRATION"
   m_item "Create backup"            cmd_backup
+  m_item "Check a backup file"      act_check
   m_item "Restore backup"           act_restore
   m_item "Migrate to another server" act_migrate
   m_section "NETWORK / SECURITY"

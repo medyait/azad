@@ -7,6 +7,7 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -305,5 +306,95 @@ func TestLoginLimitUsesTheRealClientBehindATrustedProxy(t *testing.T) {
 	}
 	if c := badFrom("198.51.100.2"); c != 401 {
 		t.Fatalf("visitor B must not be blocked by A's failures: %d", c)
+	}
+}
+
+// A new subscription link: the old one dies at once, all of a customer's clients move together, the customer
+// is told on Telegram, and the proxy credentials (UUID) are not touched.
+func TestRotateSubscriptionLink(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	_ = e.st.SetSetting("sub_path", "/sub")
+	_ = e.st.SetSetting("sub_port", "2083")
+	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20641, "protocol": "vless", "network": "tcp", "security": "none"})
+	mustCode(t, 200, c, b)
+	var i1 store.Inbound
+	_ = json.Unmarshal(b, &i1)
+	c, b, _ = e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20642, "protocol": "vless", "network": "tcp", "security": "none"})
+	mustCode(t, 200, c, b)
+	var i2 store.Inbound
+	_ = json.Unmarshal(b, &i2)
+	mk := func(in store.Inbound, email, uuid, sub string, tg int64) *store.Client {
+		cl := &store.Client{InboundID: in.ID, Email: email, UUID: uuid, SubID: sub, Enable: true, TgUserID: tg, TotalBytes: 1 << 30}
+		if err := e.st.InsertClient(cl); err != nil {
+			t.Fatal(err)
+		}
+		return cl
+	}
+	a := mk(i1, "a-one", "00000000-0000-4000-8000-0000000000a1", "oldsubid00000001", 77)
+	a2 := mk(i2, "a-two", "00000000-0000-4000-8000-0000000000a2", "oldsubid00000001", 77) // same customer
+	other := mk(i1, "other", "00000000-0000-4000-8000-0000000000b1", "othersub00000002", 88)
+	e.st.NoteSubFetch("oldsubid00000001", "198.51.100.4", "Hiddify/2", time.Now().Unix())
+
+	var mu sync.Mutex
+	var sent []string
+	e.svc.Notify = func(chat int64, text string) { mu.Lock(); sent = append(sent, text); mu.Unlock() }
+
+	// not logged in
+	e.cl.Jar, _ = cookiejar.New(nil)
+	if c, _, _ := e.do("POST", "/secret/api/clients/"+strconv.FormatInt(a.ID, 10)+"/rotate-sub", nil); c != 401 {
+		t.Fatalf("anonymous rotate: %d", c)
+	}
+	e.login()
+	if c, _, _ := e.do("POST", "/secret/api/clients/999999/rotate-sub", nil); c != 404 {
+		t.Fatalf("unknown client: %d", c)
+	}
+	c, b, _ = e.do("POST", "/secret/api/clients/"+strconv.FormatInt(a.ID, 10)+"/rotate-sub", nil)
+	mustCode(t, 200, c, b)
+	var out struct {
+		Client store.Client `json:"client"`
+		Sub    string       `json:"sub"`
+		Told   bool         `json:"told"`
+	}
+	_ = json.Unmarshal(b, &out)
+	if out.Client.SubID == "" || out.Client.SubID == "oldsubid00000001" || len(out.Client.SubID) < 16 || !strings.Contains(out.Sub, out.Client.SubID) {
+		t.Fatalf("new id: %+v sub=%q", out.Client, out.Sub)
+	}
+	if !out.Told {
+		t.Fatalf("customer with Telegram and a public address must be told: %s", b)
+	}
+	mu.Lock()
+	if len(sent) != 1 || !strings.Contains(sent[0], out.Client.SubID) || strings.Contains(sent[0], "oldsubid") {
+		t.Fatalf("message to the customer: %q", sent)
+	}
+	mu.Unlock()
+
+	// both clients of that customer moved, the UUID did not, the other customer is untouched
+	got1, _ := e.st.Client(a.ID)
+	got2, _ := e.st.Client(a2.ID)
+	gotO, _ := e.st.Client(other.ID)
+	if got1.SubID != out.Client.SubID || got2.SubID != out.Client.SubID {
+		t.Fatalf("a customer's clients must share the new id: %q %q", got1.SubID, got2.SubID)
+	}
+	if got1.UUID != a.UUID || got2.UUID != a2.UUID {
+		t.Fatal("the proxy credentials must not change")
+	}
+	if gotO.SubID != "othersub00000002" {
+		t.Fatalf("another customer's link changed: %q", gotO.SubID)
+	}
+	if ag, _ := e.st.SubAgents("oldsubid00000001"); len(ag) != 0 {
+		t.Fatalf("downloads of the dead link were kept: %v", ag)
+	}
+
+	// old link dead, new one works, other customer's link still works
+	e.cl.Jar, _ = cookiejar.New(nil)
+	if c, _, _ := e.do("GET", "/sub/oldsubid00000001", nil, "Accept", "*/*"); c != 404 {
+		t.Fatalf("old link still answers: %d", c)
+	}
+	if c, b, _ := e.do("GET", "/sub/"+out.Client.SubID, nil, "Accept", "*/*"); c != 200 {
+		t.Fatalf("new link: %d %s", c, b)
+	}
+	if c, _, _ := e.do("GET", "/sub/othersub00000002", nil, "Accept", "*/*"); c != 200 {
+		t.Fatalf("other customer's link: %d", c)
 	}
 }

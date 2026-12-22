@@ -30,6 +30,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 	defer bak.Stop()
 	defer adb.Stop()
 	warned := false
+	var syncTry syncState
 	for {
 		select {
 		case <-ctx.Done():
@@ -39,6 +40,9 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			tr.Flush(st) // traffic is sampled every few seconds by the tracker and written here in batches
 			enforce(st, svc)
 			nt.Scan(time.Now())
+			if xm.Running() && xm.Dirty() {
+				reconcile(xm, nt, &syncTry)
+			}
 			if !xm.Running() {
 				nt.Admin("xray-down", "Xray کار نمی‌کرد و دوباره راه‌اندازی می‌شود.", time.Now())
 				if err := xm.Restart(); err != nil {
@@ -58,6 +62,41 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 				go autoUpdateAdblock(st, xm) // downloads and restarts Xray; must not hold up the 15-second loop
 			}
 		}
+	}
+}
+
+// syncState paces the retries of a restart the database is waiting for.
+type syncState struct {
+	next  time.Time
+	wait  time.Duration
+	asked bool // an admin was told about the current failure
+}
+
+// reconcile retries a restart that failed earlier, so a change that is saved in the database but never
+// reached the running core does not stay that way until someone notices. Retries back off (15 s up to 10
+// min) and the admins hear about it once per streak of failures, because a config that cannot be built
+// will keep failing until a person fixes it.
+func reconcile(xm *xray.Manager, nt *notify.Notifier, ss *syncState) {
+	now := time.Now()
+	if now.Before(ss.next) {
+		return
+	}
+	err := xm.Restart()
+	if err == nil {
+		log.Printf("watchdog: the pending Xray restart succeeded; the core matches the database again")
+		*ss = syncState{}
+		return
+	}
+	if ss.wait == 0 {
+		ss.wait = 15 * time.Second
+	} else if ss.wait < 10*time.Minute {
+		ss.wait *= 2
+	}
+	ss.next = now.Add(ss.wait)
+	if !ss.asked {
+		log.Printf("watchdog: Xray still runs an old configuration, restart failed: %v", err)
+		nt.Admin("xray-sync", "تغییر ذخیره شده ولی روی Xray اعمال نشد: "+err.Error(), now)
+		ss.asked = true
 	}
 }
 
@@ -102,6 +141,13 @@ func backup(st *store.Store, b *bot.Bot, svc *service.Service, nt *notify.Notifi
 	if err := st.BackupFile(path); err != nil {
 		log.Printf("auto backup: %v", err)
 		nt.Admin("backup-failed", "بک‌آپ خودکار ناموفق بود: "+err.Error(), time.Now())
+		return
+	}
+	// A backup that cannot be restored is worse than none, because nobody looks for another one.
+	if _, err := store.CheckBackup(path); err != nil {
+		log.Printf("auto backup %s is not usable: %v", path, err)
+		nt.Admin("backup-unusable", "بک‌آپ خودکار ساخته شد ولی قابل استفاده نیست: "+err.Error(), time.Now())
+		_ = os.Remove(path) // do not let it push a good older backup out of the newest 7
 		return
 	}
 	// keep the newest 7

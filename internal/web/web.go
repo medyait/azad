@@ -129,32 +129,19 @@ func normBase(b string) string {
 
 // ---------- auth middleware ----------
 
-func (s *Server) authed(r *http.Request) bool {
-	ck, err := r.Cookie(cookieName)
-	if err != nil {
-		return false
-	}
-	user, ok := auth.ParseToken(s.St.Setting("session_secret"), ck.Value)
-	return ok && user == s.St.Setting("username")
-}
-
 // csrfOK: state-changing requests must carry a custom header (cannot be sent cross-site without CORS).
 func csrfOK(r *http.Request) bool {
 	return r.Method == http.MethodGet || r.Header.Get("X-Requested-With") == "azad"
 }
 
+// guard is for routes only the owner may use.
 func (s *Server) guard(h http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if !csrfOK(r) {
-			fail(w, 403, errors.New("missing X-Requested-With header"))
-			return
-		}
-		if !s.authed(r) {
-			fail(w, 401, errors.New("unauthorized"))
-			return
-		}
-		h(w, r)
-	}
+	return s.guardFor(func(p principal) bool { return p.Owner }, h)
+}
+
+// guardPerm is for routes a staff member may use with the given right (the owner always may).
+func (s *Server) guardPerm(perm string, h http.HandlerFunc) http.HandlerFunc {
+	return s.guardFor(func(p principal) bool { return p.Can(perm) }, h)
 }
 
 func secure(h http.Handler) http.Handler {
@@ -172,7 +159,8 @@ func secure(h http.Handler) http.Handler {
 func (s *Server) panelMux() http.Handler {
 	mux := http.NewServeMux()
 	// Every URL in the pages below is relative on purpose: the panel lives under a random base path.
-	const uiCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'"
+	// connect-src https: is for the SNI test, which opens other sites from the tester's browser; scripts still come only from this origin.
+	const uiCSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: blob:; connect-src 'self' https:; frame-ancestors 'none'"
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Content-Security-Policy", uiCSP)
@@ -191,10 +179,17 @@ func (s *Server) panelMux() http.Handler {
 		_, _ = w.Write(brand.LogoSVG)
 	})
 	mux.HandleFunc("POST /api/login", s.login)
-	g := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guard(h)) }
-	g("POST /api/logout", s.logout)
-	g("GET /api/status", s.status)
-	g("GET /api/inbounds", s.listInbounds)
+	g := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guard(h)) } // owner only
+	gp := func(perm, p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guardPerm(perm, h)) }
+	ga := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guardFor(nil, h)) } // any account
+	ga("POST /api/logout", s.logout)
+	ga("GET /api/me", s.me)
+	ga("POST /api/me/password", s.myPassword)
+	gp(service.PermView, "GET /api/status", s.status)
+	gp(service.PermView, "GET /api/live", s.liveSnap)
+	gp(service.PermView, "GET /api/online", s.onlineList)
+	gp(service.PermView, "GET /api/inbounds", s.listInbounds)
+	gp(service.PermView, "GET /api/clients", s.listClients)
 	g("GET /api/inbounds/hints", s.inboundHints)
 	g("POST /api/reality/scan", s.realityScan)
 	g("GET /api/adblock", s.getAdblock)
@@ -204,22 +199,29 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/inbounds", s.saveInbound)
 	g("PUT /api/inbounds/{id}", s.saveInbound)
 	g("DELETE /api/inbounds/{id}", s.deleteInbound)
-	g("GET /api/clients", s.listClients)
-	g("POST /api/clients", s.createClient)
-	g("PUT /api/clients/{id}", s.updateClient)
-	g("DELETE /api/clients/{id}", s.deleteClient)
-	g("POST /api/clients/{id}/reset", s.resetClient)
-	g("GET /api/clients/{id}/links", s.clientLinks)
-	g("GET /api/clients/{id}/qr", s.clientQR)
-	g("GET /api/live", s.liveSnap)
-	g("GET /api/online", s.onlineList)
+	gp(service.PermClients, "POST /api/clients", s.createClient)
+	gp(service.PermClients, "PUT /api/clients/{id}", s.updateClient)
+	gp(service.PermClients, "DELETE /api/clients/{id}", s.deleteClient)
+	gp(service.PermClients, "POST /api/clients/{id}/reset", s.resetClient)
+	gp(service.PermClients, "POST /api/clients/{id}/rotate-sub", s.rotateSub)
+	gp(service.PermClients, "GET /api/clients/{id}/links", s.clientLinks)
+	gp(service.PermClients, "GET /api/clients/{id}/qr", s.clientQR)
 	g("GET /api/plans", s.listPlans)
 	g("POST /api/plans", s.savePlan)
 	g("PUT /api/plans/{id}", s.savePlan)
 	g("DELETE /api/plans/{id}", s.deletePlan)
-	g("GET /api/orders", s.listOrders)
-	g("POST /api/orders/{id}/approve", s.approveOrder)
-	g("POST /api/orders/{id}/reject", s.rejectOrder)
+	gp(service.PermOrders, "GET /api/orders", s.listOrders)
+	gp(service.PermOrders, "POST /api/orders/{id}/approve", s.approveOrder)
+	gp(service.PermOrders, "POST /api/orders/{id}/reject", s.rejectOrder)
+	gp(service.PermSNI, "GET /api/sni", s.sniState)
+	gp(service.PermSNI, "POST /api/sni/report", s.sniReport)
+	g("POST /api/sni/use", s.sniUse)
+	g("POST /api/sni/dismiss", s.sniDismiss)
+	g("GET /api/staff", s.listStaff)
+	g("POST /api/staff", s.createStaff)
+	g("PUT /api/staff/{id}", s.updateStaff)
+	g("DELETE /api/staff/{id}", s.deleteStaff)
+	g("GET /api/audit", s.auditList)
 	g("GET /api/settings", s.getSettings)
 	g("POST /api/settings", s.postSettings)
 	g("POST /api/bot/test", s.testBot)
@@ -350,17 +352,32 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	okUser := req.Username == s.St.Setting("username")
-	okPass := auth.CheckPassword(req.Password, s.St.Setting("password_hash"))
-	if !okUser || !okPass {
+	// Two password checks every time, whoever is asked about, so the time taken does not tell which
+	// usernames exist.
+	ownerHash := s.St.Setting("password_hash")
+	okOwner := req.Username == s.St.Setting("username")
+	ownerPass := auth.CheckPassword(req.Password, ownerHash)
+	st, serr := s.St.StaffByName(req.Username)
+	staffHash := ownerHash
+	if serr == nil {
+		staffHash = st.PasswordHash
+	}
+	staffPass := auth.CheckPassword(req.Password, staffHash)
+	var tok string
+	switch {
+	case okOwner && ownerPass:
+		tok = ownerToken(req.Username)
+	case !okOwner && serr == nil && st.Enable && staffPass:
+		tok = staffToken(st)
+		s.St.NoteStaffLogin(st.ID)
+		s.St.Audit("staff:"+st.Username, "login", s.clientIP(r))
+	default:
 		s.lim.hit(ip)
 		time.Sleep(500 * time.Millisecond)
 		fail(w, 401, errors.New("wrong username or password"))
 		return
 	}
-	tok := auth.NewToken(s.St.Setting("session_secret"), req.Username, 24*time.Hour)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true, Secure: s.Svc.TLSEnabled(),
-		SameSite: http.SameSiteStrictMode, MaxAge: 86400})
+	s.setSession(w, tok)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -475,6 +492,11 @@ func (s *Server) listInbounds(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	if p, ok := principalOf(r); ok && !p.Owner {
+		for i := range v {
+			v[i].RealityPriv = "" // the private key never leaves the owner's session
+		}
+	}
 	writeJSON(w, 200, v)
 }
 
@@ -544,6 +566,11 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, 500, err)
 		return
+	}
+	if p, ok := principalOf(r); ok && !p.Can(service.PermClients) {
+		for i := range v { // read-only staff see usage, not the credentials that would let them use a service
+			v[i].UUID, v[i].SubID = "", ""
+		}
 	}
 	writeJSON(w, 200, v)
 }
@@ -665,6 +692,20 @@ func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
 		log.Printf("restart after reset: %v", err)
 	}
 	writeJSON(w, 200, c)
+}
+
+// rotateSub issues a new subscription link for a client's customer and invalidates the old one.
+func (s *Server) rotateSub(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.St.Client(pathID(r)); err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	c, told, err := s.Svc.RotateSub(pathID(r))
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"client": c, "sub": s.absSub(r, c.SubID), "told": told})
 }
 
 func (s *Server) hostFor(r *http.Request) string {
@@ -842,28 +883,33 @@ func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, v)
 }
 
+func orderCode(err error) int {
+	if errors.Is(err, service.ErrNotPending) {
+		return 409
+	}
+	return 500
+}
+
 func (s *Server) approveOrder(w http.ResponseWriter, r *http.Request) {
-	c, err := s.Svc.ApproveOrder(pathID(r))
+	id := pathID(r)
+	o, _ := s.St.Order(id)
+	c, err := s.Svc.ApproveOrder(id)
 	if err != nil {
-		code := 500
-		if errors.Is(err, service.ErrNotPending) {
-			code = 409
-		}
-		fail(w, code, err)
+		fail(w, orderCode(err), err)
 		return
 	}
+	s.Svc.Record(actorOf(r), "order.approve", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount), true)
 	writeJSON(w, 200, c)
 }
 
 func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
-	if err := s.Svc.RejectOrder(pathID(r)); err != nil {
-		code := 500
-		if errors.Is(err, service.ErrNotPending) {
-			code = 409
-		}
-		fail(w, code, err)
+	id := pathID(r)
+	o, _ := s.St.Order(id)
+	if err := s.Svc.RejectOrder(id); err != nil {
+		fail(w, orderCode(err), err)
 		return
 	}
+	s.Svc.Record(actorOf(r), "order.reject", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount), true)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -871,7 +917,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies"}
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "notify_staff", "tg_app_enabled", "trusted_proxies"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -944,7 +990,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			v = nv
-		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
+		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "notify_staff", "tg_app_enabled":
 			if v != "1" {
 				v = "0"
 			}

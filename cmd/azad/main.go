@@ -234,9 +234,18 @@ func backupCmd(dir string, args []string) {
 func restoreCmd(dir string, args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
 	file := fs.String("f", "", "backup file (.db.gz) to restore")
+	check := fs.Bool("check", false, "only check the backup (nothing is changed, the service can keep running)")
 	_ = fs.Parse(args)
 	if *file == "" {
-		log.Fatal("usage: azad restore -f FILE   (stop the service first)")
+		log.Fatal("usage: azad restore [-check] -f FILE   (stop the service first, except with -check)")
+	}
+	if *check {
+		r, err := store.CheckBackup(*file)
+		if err != nil {
+			log.Fatalf("backup is NOT usable: %v", err)
+		}
+		fmt.Printf("backup is usable: %d inbounds, %d clients, %d plans, %d orders, %d settings\n", r.Inbounds, r.Clients, r.Plans, r.Orders, r.Settings)
+		return
 	}
 	if err := store.RestoreGz(dbPath(dir), *file); err != nil {
 		log.Fatalf("restore failed: %v", err)

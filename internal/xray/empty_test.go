@@ -71,3 +71,45 @@ func TestStartReportsACoreThatDiesAtOnce(t *testing.T) {
 		t.Fatal("a dead core must not count as running")
 	}
 }
+
+// A restart that fails marks the core as behind the database; a restart that works clears the mark.
+func TestFailedRestartMarksTheCoreDirty(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip()
+	}
+	dir := t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		if strings.Contains(err.Error(), "unknown driver") {
+			t.Skip("no SQLite driver linked in this build")
+		}
+		t.Fatal(err)
+	}
+	defer st.Close()
+	m := New(st, bin, dir)
+	defer m.Stop()
+	if m.Dirty() {
+		t.Fatal("a new manager must not be dirty")
+	}
+	// TLS without a certificate cannot be built.
+	in := &store.Inbound{Remark: "bad", Port: 20771, Protocol: "vless", Network: "ws", Security: "tls", Path: "/x", Enable: true}
+	if err := st.SaveInbound(in); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Restart(); err == nil {
+		t.Fatal("expected the restart to fail")
+	}
+	if !m.Dirty() {
+		t.Fatal("a failed restart must leave the dirty mark")
+	}
+	if err := st.DeleteInbound(in.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Restart(); err != nil {
+		t.Fatal(err)
+	}
+	if m.Dirty() {
+		t.Fatal("a successful restart must clear the dirty mark")
+	}
+}

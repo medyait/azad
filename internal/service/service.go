@@ -167,6 +167,30 @@ func (s *Service) CreateClient(c *store.Client) error {
 	return nil
 }
 
+// RotateSub replaces the subscription id of the customer that client id belongs to (a customer's clients
+// on several inbounds share one id, so they all move together). The old link stops working at once; the
+// proxy connections themselves are untouched, because they use the UUID, not the subscription id.
+// If the customer has a Telegram account and the server has a public address, the new link is sent to them,
+// and told reports that. Callers that cannot tell the customer must pass them the link some other way.
+func (s *Service) RotateSub(id int64) (c store.Client, told bool, err error) {
+	c, err = s.St.Client(id)
+	if err != nil {
+		return c, false, err
+	}
+	if _, err = s.St.RotateSubID(c.SubID, auth.RandString(16)); err != nil {
+		return c, false, err
+	}
+	if c, err = s.St.Client(id); err != nil {
+		return c, false, err
+	}
+	if u := s.SubURL(c.SubID); c.TgUserID != 0 && s.Notify != nil && strings.HasPrefix(u, "http") {
+		s.Notify(c.TgUserID, "🔄 لینک اشتراک شما عوض شد و لینک قبلی دیگه کار نمی‌کنه.\nلینک جدید:\n"+html.EscapeString(u)+
+			"\nتوی برنامه‌ی خودت لینک قبلی رو با این جایگزین کن و یک بار به‌روزرسانی بزن. اتصال فعلی‌ات قطع نمیشه.")
+		told = true
+	}
+	return c, told, nil
+}
+
 func (s *Service) removeLive(c store.Client) {
 	inb, err := s.St.Inbound(c.InboundID)
 	if err != nil {
