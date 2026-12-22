@@ -1,0 +1,374 @@
+package node
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"azad/internal/store"
+	"azad/internal/xray"
+)
+
+// Agent runs on a node. It keeps a small database of its own (agent.db) that always holds the last state the
+// panel sent, so a reboot of the node brings the customers back before the panel is reachable again.
+type Agent struct {
+	Panel    string // panel URL including its base path, e.g. https://panel.example.com/k3j2h
+	Token    string
+	Dir      string
+	Bin      string // the xray binary
+	Insecure bool   // allow a plain http:// panel (tests, or a private network you trust)
+	Version  string
+
+	ReportEvery time.Duration // default 10s
+	Wait        time.Duration // how long one sync request may be held open by the panel; default 25s
+	HC          *http.Client  // optional
+
+	St *store.Store
+	X  *xray.Manager
+
+	mu      sync.Mutex
+	have    string
+	acked   int64 // last batch number the panel confirmed; -1 until the first answer
+	batch   *batch
+	pend    map[string][2]int64
+	lastErr string
+	xrayVer string
+
+	restarts, liveOps int // what apply did, for the tests and for the log
+}
+
+// Counters tells how many times a new state needed a core restart and how many live add/remove calls it used.
+func (a *Agent) Counters() (restarts, liveOps int) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.restarts, a.liveOps
+}
+
+func (a *Agent) count(restart bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if restart {
+		a.restarts++
+	} else {
+		a.liveOps++
+	}
+}
+
+// batch is a numbered package of traffic. Once it is made it never changes, and it is resent until the panel
+// confirms it, so a lost answer cannot make the panel count it twice or never.
+type batch struct {
+	seq    int64
+	deltas map[string][2]int64
+}
+
+// NewAgent checks the settings and opens the agent's own database.
+func NewAgent(panel, token, dir, bin string, insecure bool) (*Agent, error) {
+	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(panel), "/"))
+	if err != nil || u.Host == "" {
+		return nil, errors.New("the panel address is not a valid URL")
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && insecure) {
+		return nil, errors.New("the panel address must start with https:// (the token and the Reality keys travel over it); --insecure allows http for a network you trust")
+	}
+	if len(strings.TrimSpace(token)) < 32 {
+		return nil, errors.New("the node token is missing or too short")
+	}
+	st, err := store.Open(filepath.Join(dir, "agent.db"))
+	if err != nil {
+		return nil, err
+	}
+	a := &Agent{Panel: u.String(), Token: strings.TrimSpace(token), Dir: dir, Bin: bin, Insecure: insecure,
+		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}}
+	return a, nil
+}
+
+func (a *Agent) client() *http.Client {
+	if a.HC != nil {
+		return a.HC
+	}
+	return &http.Client{Timeout: a.wait() + 20*time.Second}
+}
+
+func (a *Agent) wait() time.Duration {
+	if a.Wait > 0 {
+		return a.Wait
+	}
+	return 25 * time.Second
+}
+
+func (a *Agent) every() time.Duration {
+	if a.ReportEvery > 0 {
+		return a.ReportEvery
+	}
+	return 10 * time.Second
+}
+
+func (a *Agent) setErr(err error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if err == nil {
+		a.lastErr = ""
+		return
+	}
+	a.lastErr = err.Error()
+}
+
+// Run blocks until ctx ends.
+func (a *Agent) Run(ctx context.Context) error {
+	a.xrayVer = a.X.Version()
+	if inbs, _ := a.St.Inbounds(); len(inbs) > 0 { // serve the last known state at once
+		if err := a.X.Restart(); err != nil {
+			log.Printf("node: starting from the saved state failed: %v", err)
+			a.setErr(err)
+		}
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); a.reportLoop(ctx) }()
+	a.syncLoop(ctx)
+	<-done
+	a.X.Stop()
+	return ctx.Err()
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(d):
+	}
+}
+
+func (a *Agent) syncLoop(ctx context.Context) {
+	backoff := time.Second
+	for ctx.Err() == nil {
+		rep, err := a.fetch(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return
+			}
+			log.Printf("node: sync: %v", err)
+			a.setErr(err)
+			sleepCtx(ctx, backoff)
+			if backoff *= 2; backoff > 30*time.Second {
+				backoff = 30 * time.Second
+			}
+			continue
+		}
+		if rep == nil { // nothing changed during the wait
+			backoff = time.Second
+			continue
+		}
+		if err := a.apply(rep.State); err != nil {
+			log.Printf("node: applying the new state: %v", err)
+			a.setErr(err)
+			sleepCtx(ctx, backoff) // the old hash stays, so the same state comes again and is retried
+			if backoff *= 2; backoff > 30*time.Second {
+				backoff = 30 * time.Second
+			}
+			continue
+		}
+		backoff = time.Second
+		a.setErr(nil)
+		a.mu.Lock()
+		a.have = rep.Hash
+		a.mu.Unlock()
+	}
+}
+
+func (a *Agent) do(ctx context.Context, method, path string, body any) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, a.Panel+APIPrefix+path, rd)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+a.Token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return a.client().Do(req)
+}
+
+func httpErr(resp *http.Response) error {
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+	msg := strings.TrimSpace(string(b))
+	var j struct {
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(b, &j) == nil && j.Error != "" {
+		msg = j.Error
+	}
+	return fmt.Errorf("the panel answered %d: %s", resp.StatusCode, msg)
+}
+
+// fetch asks for a change; nil means there was none.
+func (a *Agent) fetch(ctx context.Context) (*SyncReply, error) {
+	a.mu.Lock()
+	have := a.have
+	a.mu.Unlock()
+	q := url.Values{"have": {have}, "wait": {fmt.Sprint(int(a.wait() / time.Second))}}
+	resp, err := a.do(ctx, http.MethodGet, "/sync?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusNoContent:
+		return nil, nil
+	case http.StatusOK:
+		var rep SyncReply
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<20)).Decode(&rep); err != nil {
+			return nil, fmt.Errorf("unreadable state: %w", err)
+		}
+		return &rep, nil
+	}
+	return nil, httpErr(resp)
+}
+
+func ckey(c store.Client) string { return fmt.Sprintf("%d/%s/%s", c.InboundID, c.Email, c.UUID) }
+
+// apply makes the local core match the state. A change to the set of inbounds (or to any of their settings)
+// needs a restart; clients coming and going on unchanged inbounds are added and removed live, so connected
+// users are not cut off every time someone buys a plan.
+func (a *Agent) apply(s State) error {
+	inbs := make([]store.Inbound, len(s.Inbounds))
+	for k, i := range s.Inbounds {
+		i.NodeID = 0 // on the node everything is local
+		inbs[k] = i
+	}
+	clients := make([]store.Client, len(s.Clients))
+	for k, c := range s.Clients {
+		clients[k] = store.Client{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Enable: true}
+	}
+	oldI, err := a.St.Inbounds()
+	if err != nil {
+		return err
+	}
+	oldC, err := a.St.Clients("")
+	if err != nil {
+		return err
+	}
+	if err := a.St.ReplaceNodeState(inbs, clients); err != nil {
+		return err
+	}
+	ob, _ := json.Marshal(oldI)
+	nb, _ := json.Marshal(inbs)
+	if !a.X.Running() || a.X.Dirty() || !bytes.Equal(ob, nb) {
+		a.count(true)
+		return a.X.Restart()
+	}
+	have := map[string]bool{}
+	for _, c := range oldC {
+		have[ckey(c)] = true
+	}
+	want := map[string]bool{}
+	for _, c := range clients {
+		want[ckey(c)] = true
+	}
+	byInb := map[int64]store.Inbound{}
+	for _, i := range inbs {
+		byInb[i.ID] = i
+	}
+	for _, c := range oldC {
+		if !want[ckey(c)] {
+			a.count(false)
+			if err := a.X.RemoveUser(byInb[c.InboundID], c.Email); err != nil {
+				log.Printf("node: live remove failed, restarting: %v", err)
+				a.count(true)
+				return a.X.Restart()
+			}
+		}
+	}
+	for _, c := range clients {
+		if !have[ckey(c)] {
+			a.count(false)
+			if err := a.X.AddUser(byInb[c.InboundID], c); err != nil {
+				log.Printf("node: live add failed, restarting: %v", err)
+				a.count(true)
+				return a.X.Restart()
+			}
+		}
+	}
+	return nil
+}
+
+func (a *Agent) reportLoop(ctx context.Context) {
+	for ctx.Err() == nil {
+		a.reportOnce(ctx)
+		sleepCtx(ctx, a.every())
+	}
+}
+
+// reportOnce also watches the core: a dead one, or one a failed change left behind, is restarted here.
+func (a *Agent) reportOnce(ctx context.Context) {
+	if !a.X.Running() || a.X.Dirty() {
+		if err := a.X.Restart(); err != nil {
+			a.setErr(err)
+		}
+	}
+	running := a.X.Running()
+	if running {
+		if d, err := a.X.QueryStats(); err == nil {
+			a.mu.Lock()
+			for e, v := range d {
+				p := a.pend[e]
+				a.pend[e] = [2]int64{p[0] + v[0], p[1] + v[1]}
+			}
+			a.mu.Unlock()
+		}
+	}
+	a.mu.Lock()
+	if a.acked >= 0 && a.batch == nil && len(a.pend) > 0 {
+		a.batch = &batch{seq: a.acked + 1, deltas: a.pend}
+		a.pend = map[string][2]int64{}
+	}
+	req := ReportReq{Running: running, Error: a.lastErr, Xray: a.xrayVer, AgentVer: a.Version}
+	if req.Error == "" {
+		req.Error = a.X.LastError()
+	}
+	if a.batch != nil {
+		req.Seq, req.Deltas = a.batch.seq, a.batch.deltas
+	}
+	a.mu.Unlock()
+
+	resp, err := a.do(ctx, http.MethodPost, "/report", req)
+	if err != nil {
+		if ctx.Err() == nil {
+			log.Printf("node: report: %v", err)
+		}
+		return
+	}
+	defer resp.Body.Close()
+	var rr ReportReply
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusConflict:
+		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&rr); err != nil {
+			return
+		}
+	default:
+		log.Printf("node: report: %v", httpErr(resp))
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.acked = rr.StatsSeq
+	if a.batch != nil {
+		if resp.StatusCode == http.StatusConflict {
+			a.batch.seq = rr.StatsSeq + 1 // the panel is somewhere else than we thought: renumber, same content
+		} else if rr.StatsSeq >= a.batch.seq {
+			a.batch = nil
+		}
+	}
+}

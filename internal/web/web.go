@@ -199,6 +199,13 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/inbounds", s.saveInbound)
 	g("PUT /api/inbounds/{id}", s.saveInbound)
 	g("DELETE /api/inbounds/{id}", s.deleteInbound)
+	gp(service.PermView, "GET /api/nodes/brief", s.nodeBrief)
+	g("GET /api/nodes", s.listNodes)
+	g("POST /api/nodes", s.createNode)
+	g("PUT /api/nodes/{id}", s.updateNode)
+	g("POST /api/nodes/{id}/token", s.rotateNodeToken)
+	g("DELETE /api/nodes/{id}", s.deleteNode)
+	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
 	gp(service.PermClients, "POST /api/clients", s.createClient)
 	gp(service.PermClients, "PUT /api/clients/{id}", s.updateClient)
 	gp(service.PermClients, "DELETE /api/clients/{id}", s.deleteClient)
@@ -210,9 +217,9 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/plans", s.savePlan)
 	g("PUT /api/plans/{id}", s.savePlan)
 	g("DELETE /api/plans/{id}", s.deletePlan)
-	gp(service.PermOrders, "GET /api/orders", s.listOrders)
-	gp(service.PermOrders, "POST /api/orders/{id}/approve", s.approveOrder)
-	gp(service.PermOrders, "POST /api/orders/{id}/reject", s.rejectOrder)
+	g("GET /api/orders", s.listOrders)
+	g("POST /api/orders/{id}/approve", s.approveOrder)
+	g("POST /api/orders/{id}/reject", s.rejectOrder)
 	gp(service.PermSNI, "GET /api/sni", s.sniState)
 	gp(service.PermSNI, "POST /api/sni/report", s.sniReport)
 	g("POST /api/sni/use", s.sniUse)
@@ -450,6 +457,14 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 	default:
 		return errors.New("unsupported TLS fingerprint")
 	}
+	if i.NodeID != 0 {
+		if i.Security == "tls" {
+			return errors.New("TLS inbounds run on this server only: a node has no certificate (use Reality or none there)")
+		}
+		if i.Port == 10085 {
+			return errors.New("port 10085 is used by the node's own Xray control socket")
+		}
+	}
 	switch i.Security {
 	case "reality":
 		if i.Protocol != "vless" || (i.Network != "tcp" && i.Network != "grpc") {
@@ -512,6 +527,16 @@ func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i.ID = pathID(r) // 0 on POST
+	if i.ID != 0 {
+		if old, err := s.St.Inbound(i.ID); err == nil {
+			i.NodeID = old.NodeID // an inbound never moves to another machine; make a new one there
+		}
+	} else if i.NodeID != 0 {
+		if _, err := s.St.Node(i.NodeID); err != nil {
+			fail(w, 400, errors.New("this node does not exist"))
+			return
+		}
+	}
 	if has.Enable == nil {
 		// A body without "enable" must not switch anything off: new inbounds start enabled, edits keep their state.
 		i.Enable = true
@@ -537,14 +562,17 @@ func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if err := s.X.Restart(); err != nil {
-		fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
-		return
+	if i.NodeID == 0 { // a node picks the change up by itself at its next sync
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
+			return
+		}
 	}
 	writeJSON(w, 200, i)
 }
 
 func (s *Server) deleteInbound(w http.ResponseWriter, r *http.Request) {
+	gone, _ := s.St.Inbound(pathID(r))
 	if err := s.St.DeleteInbound(pathID(r)); err != nil {
 		if strings.Contains(err.Error(), "client(s) are attached") || strings.Contains(err.Error(), "not found") {
 			fail(w, 409, err)
@@ -553,8 +581,10 @@ func (s *Server) deleteInbound(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if err := s.X.Restart(); err != nil {
-		log.Printf("restart after inbound delete: %v", err)
+	if gone.NodeID == 0 {
+		if err := s.X.Restart(); err != nil {
+			log.Printf("restart after inbound delete: %v", err)
+		}
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -653,7 +683,8 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	s.Svc.NoteChange(old, cur, false)
 	// The running core only depends on who may connect and on which inbound; editing a note or a
 	// device limit must not drop everybody's connections with a restart.
-	if before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID {
+	if (before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID) &&
+		(s.runsHere(beforeInbound) || s.runsHere(cur.InboundID)) {
 		if err := s.X.Restart(); err != nil {
 			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
 			return
@@ -688,8 +719,10 @@ func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
 	}
 	s.St.ClearNotice(c.ID, "q80") // the quota warning applies again after a reset
 	s.Svc.NoteChange(old, c, true)
-	if err := s.X.Restart(); err != nil {
-		log.Printf("restart after reset: %v", err)
+	if s.runsHere(c.InboundID) {
+		if err := s.X.Restart(); err != nil {
+			log.Printf("restart after reset: %v", err)
+		}
 	}
 	writeJSON(w, 200, c)
 }
@@ -706,6 +739,13 @@ func (s *Server) rotateSub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"client": c, "sub": s.absSub(r, c.SubID), "told": told})
+}
+
+// runsHere reports whether the inbound is served by this machine's own core (and not by a node's agent).
+// An unknown inbound counts as local, which only costs a restart that was not needed.
+func (s *Server) runsHere(inboundID int64) bool {
+	i, err := s.St.Inbound(inboundID)
+	return err != nil || i.NodeID == 0
 }
 
 func (s *Server) hostFor(r *http.Request) string {
@@ -757,7 +797,7 @@ func (s *Server) clientQR(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		text = xray.Link(inb, c, s.hostFor(r), inb.Remark+"-"+c.Email)
+		text = s.linkFor(r, inb, c)
 	}
 	pngResponse(w, text)
 }
@@ -790,7 +830,7 @@ func (s *Server) clientLinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]string{
-		"link": xray.Link(inb, c, s.hostFor(r), inb.Remark+"-"+c.Email), "sub": s.absSub(r, c.SubID),
+		"link": s.linkFor(r, inb, c), "sub": s.absSub(r, c.SubID),
 	})
 }
 
@@ -811,7 +851,6 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 		s.landing(w, r, cs)
 		return
 	}
-	host := s.hostFor(r)
 	now := time.Now().Unix()
 	s.St.NoteSubFetch(id, s.clientIP(r), r.UserAgent(), now)
 	var lines []string
@@ -827,10 +866,10 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		inb, err := s.St.Inbound(c.InboundID)
-		if err != nil || !inb.Enable {
+		if err != nil || !s.served(inb) {
 			continue
 		}
-		lines = append(lines, xray.Link(inb, c, host, inb.Remark+"-"+c.Email))
+		lines = append(lines, s.linkFor(r, inb, c))
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Subscription-Userinfo", fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", up, down, total, expire))
@@ -898,7 +937,7 @@ func (s *Server) approveOrder(w http.ResponseWriter, r *http.Request) {
 		fail(w, orderCode(err), err)
 		return
 	}
-	s.Svc.Record(actorOf(r), "order.approve", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount), true)
+	s.Svc.Record(actorOf(r), "order.approve", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount))
 	writeJSON(w, 200, c)
 }
 
@@ -909,7 +948,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 		fail(w, orderCode(err), err)
 		return
 	}
-	s.Svc.Record(actorOf(r), "order.reject", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount), true)
+	s.Svc.Record(actorOf(r), "order.reject", fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount))
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -917,7 +956,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "notify_staff", "tg_app_enabled", "trusted_proxies"}
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -990,7 +1029,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			v = nv
-		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "notify_staff", "tg_app_enabled":
+		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
 			if v != "1" {
 				v = "0"
 			}

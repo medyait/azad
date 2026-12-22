@@ -368,9 +368,7 @@ func (b *Bot) onMessage(m *message) {
 			msg += "\n✅ شما ادمین این ربات هستید."
 		} else if st, err := b.st.StaffByTG(m.From.ID); err == nil {
 			msg += "\n✅ شما کارمند هستید (" + html.EscapeString(st.Username) + ")."
-			if service.StaffCan(st, service.PermOrders) {
-				msg += " رسید خریدها برای شما هم فرستاده می‌شود و می‌توانید تأیید یا رد کنید."
-			}
+			msg += " رسید خریدها و تأیید آن‌ها فقط با مدیر اصلی است."
 		} else {
 			msg += "\nاین شناسه در لیست ادمین‌ها نیست. برای ادمین شدن، همین عدد را در پنل ← تنظیمات ← «آیدی تلگرام ادمین‌ها» بگذارید. اگر کارمند هستید، همین عدد را به مدیر بدهید تا به حساب کارمندی شما وصل کند."
 		}
@@ -517,7 +515,7 @@ func (b *Bot) onReceipt(m *message) {
 		caption += "\n(تمدید)"
 	}
 	markup := kb([]btn{{"✅ تأیید", "ap:" + strconv.FormatInt(o.ID, 10)}, {"❌ رد", "rj:" + strconv.FormatInt(o.ID, 10)}})
-	admins := b.svc.OrderApprovers() // the owners and the staff who may approve purchases
+	admins := b.svc.OrderApprovers() // owners only: purchases are never a team right
 	if len(admins) == 0 {
 		log.Printf("order %d needs approval but bot_admin_ids is empty", o.ID)
 	}
@@ -706,7 +704,7 @@ func (b *Bot) onCallback(cb *callback) {
 			log.Printf("order %d: %v", id, err)
 			ack("خطا: " + err.Error())
 		default:
-			b.svc.Record(actor, action, fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount), true)
+			b.svc.Record(actor, action, fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount))
 			ack(verb + " شد")
 			b.send(chat, fmt.Sprintf("سفارش #%d %s شد ✔️ (توسط %d)", id, verb, cb.From.ID), nil)
 		}

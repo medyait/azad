@@ -124,3 +124,48 @@ func TestAuditKeepsTheNewestAndCutsOnRuneBoundaries(t *testing.T) {
 		t.Errorf("newest first: %+v", l)
 	}
 }
+
+// Early 2.0 builds could give team members an "orders" right. It is gone; the word must not survive a start.
+func TestOldOrdersRightIsDroppedOnOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "t.db")
+	st, err := Open(path)
+	if err != nil {
+		if strings.Contains(err.Error(), "unknown driver") {
+			t.Skip("no SQLite driver linked in this build")
+		}
+		t.Fatal(err)
+	}
+	for _, s := range []Staff{
+		{Username: "a", PasswordHash: "h", Perms: []string{"orders", "view"}, Enable: true},
+		{Username: "b", PasswordHash: "h", Perms: []string{"orders"}, Enable: true},
+		{Username: "c", PasswordHash: "h", Perms: []string{"sni", "clients"}, Enable: true},
+	} {
+		s := s
+		if err := st.InsertStaff(&s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.Close()
+	st, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	want := map[string]string{"a": "view", "b": "", "c": "clients,sni"}
+	list, _ := st.StaffList()
+	if len(list) != 3 {
+		t.Fatalf("accounts: %d", len(list))
+	}
+	for _, s := range list {
+		got := strings.Join(s.Perms, ",")
+		if s.Username == "c" {
+			if got != "sni,clients" && got != "clients,sni" {
+				t.Errorf("c: %q", got)
+			}
+			continue
+		}
+		if got != want[s.Username] {
+			t.Errorf("%s: %q, want %q", s.Username, got, want[s.Username])
+		}
+	}
+}

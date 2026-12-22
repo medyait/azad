@@ -39,6 +39,7 @@ type Inbound struct {
 	RealitySID  string `json:"realityShortId"`
 	Fingerprint string `json:"fingerprint"`
 	Enable      bool   `json:"enable"`
+	NodeID      int64  `json:"nodeId"` // 0 = this server; otherwise the node (another machine) that runs it
 }
 
 type Client struct {
@@ -84,11 +85,18 @@ var schema = []string{
 	`CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`,
 	`CREATE TABLE IF NOT EXISTS inbounds(
 		id INTEGER PRIMARY KEY AUTOINCREMENT, remark TEXT NOT NULL DEFAULT '',
-		port INTEGER NOT NULL UNIQUE, protocol TEXT NOT NULL, network TEXT NOT NULL DEFAULT 'tcp',
+		port INTEGER NOT NULL, protocol TEXT NOT NULL, network TEXT NOT NULL DEFAULT 'tcp',
 		security TEXT NOT NULL DEFAULT 'none', host TEXT NOT NULL DEFAULT '', path TEXT NOT NULL DEFAULT '',
 		reality_dest TEXT NOT NULL DEFAULT '', reality_sni TEXT NOT NULL DEFAULT '',
 		reality_priv TEXT NOT NULL DEFAULT '', reality_pub TEXT NOT NULL DEFAULT '',
-		reality_sid TEXT NOT NULL DEFAULT '', fingerprint TEXT NOT NULL DEFAULT 'chrome', enable INTEGER NOT NULL DEFAULT 1)`,
+		reality_sid TEXT NOT NULL DEFAULT '', fingerprint TEXT NOT NULL DEFAULT 'chrome', enable INTEGER NOT NULL DEFAULT 1,
+		node_id INTEGER NOT NULL DEFAULT 0)`,
+	`CREATE TABLE IF NOT EXISTS nodes(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL DEFAULT '',
+		host TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, enable INTEGER NOT NULL DEFAULT 1,
+		created_at INTEGER NOT NULL DEFAULT 0, last_seen INTEGER NOT NULL DEFAULT 0, running INTEGER NOT NULL DEFAULT 0,
+		xray_ver TEXT NOT NULL DEFAULT '', agent_ver TEXT NOT NULL DEFAULT '', last_error TEXT NOT NULL DEFAULT '',
+		stats_seq INTEGER NOT NULL DEFAULT 0)`,
 	`CREATE TABLE IF NOT EXISTS clients(
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
 		inbound_id INTEGER NOT NULL REFERENCES inbounds(id) ON DELETE CASCADE,
@@ -157,6 +165,14 @@ func Open(path string) (*Store, error) {
 	if err := ensureColumn(db, "clients", "ip_limit", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate ip_limit: %w", err)
+	}
+	if err := migrateInboundsPerNode(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate nodes: %w", err)
+	}
+	if err := dropStaffOrdersRight(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate staff: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)
 	return &Store{DB: db, Path: path}, nil
@@ -279,12 +295,12 @@ func (s *Store) AllSettings() (map[string]string, error) {
 
 type scanner interface{ Scan(...any) error }
 
-const inboundCols = "id,remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable"
+const inboundCols = "id,remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id"
 
 func scanInbound(sc scanner) (Inbound, error) {
 	var i Inbound
 	err := sc.Scan(&i.ID, &i.Remark, &i.Port, &i.Protocol, &i.Network, &i.Security, &i.Host, &i.Path,
-		&i.RealityDest, &i.RealitySNI, &i.RealityPriv, &i.RealityPub, &i.RealitySID, &i.Fingerprint, &i.Enable)
+		&i.RealityDest, &i.RealitySNI, &i.RealityPriv, &i.RealityPub, &i.RealitySID, &i.Fingerprint, &i.Enable, &i.NodeID)
 	return i, err
 }
 
@@ -311,15 +327,16 @@ func (s *Store) Inbound(id int64) (Inbound, error) {
 
 func (s *Store) SaveInbound(i *Inbound) error {
 	if i.ID == 0 {
-		res, err := s.DB.Exec(`INSERT INTO inbounds(remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path,
-			i.RealityDest, i.RealitySNI, i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable)
+		res, err := s.DB.Exec(`INSERT INTO inbounds(remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path,
+			i.RealityDest, i.RealitySNI, i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.NodeID)
 		if err != nil {
 			return err
 		}
 		i.ID, _ = res.LastInsertId()
 		return nil
 	}
+	// node_id is not updated: moving an inbound to another machine means making a new one.
 	res, err := s.DB.Exec(`UPDATE inbounds SET remark=?,port=?,protocol=?,network=?,security=?,host=?,path=?,reality_dest=?,reality_sni=?,reality_priv=?,reality_pub=?,reality_sid=?,fingerprint=?,enable=? WHERE id=?`,
 		i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path, i.RealityDest, i.RealitySNI,
 		i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.ID)

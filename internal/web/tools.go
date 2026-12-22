@@ -45,9 +45,12 @@ func (s *Server) portConflict(i *store.Inbound) error {
 	for k := range all {
 		if all[k].ID == i.ID {
 			old = &all[k]
-		} else if all[k].Port == i.Port {
+		} else if all[k].Port == i.Port && all[k].NodeID == i.NodeID { // two machines may use the same port
 			return errors.New("this port is already used by another inbound")
 		}
+	}
+	if i.NodeID != 0 {
+		return nil // the node's own free ports are not known here; its agent reports a clash in the node's error
 	}
 	if !i.Enable || (old != nil && old.Enable && old.Port == i.Port) {
 		return nil // a disabled inbound does not listen; an unchanged running one holds its own port
@@ -58,14 +61,22 @@ func (s *Server) portConflict(i *store.Inbound) error {
 	return nil
 }
 
-func (s *Server) freePort(prefer []int) int {
-	used := map[int]bool{10085: true, s.St.SettingInt("web_port", 2053): true, s.St.SettingInt("sub_port", 2083): true}
+// freePort picks a port that no inbound of the same machine uses; node 0 is this server, whose own listening
+// ports are also checked. The panel cannot look at a node's sockets, so a node only avoids its own inbounds.
+func (s *Server) freePort(prefer []int, node int64) int {
+	used := map[int]bool{10085: true}
+	if node == 0 {
+		used[s.St.SettingInt("web_port", 2053)] = true
+		used[s.St.SettingInt("sub_port", 2083)] = true
+	}
 	if all, err := s.St.Inbounds(); err == nil {
 		for _, i := range all {
-			used[i.Port] = true
+			if i.NodeID == node {
+				used[i.Port] = true
+			}
 		}
 	}
-	ok := func(p int) bool { return !used[p] && !portBusy(p) }
+	ok := func(p int) bool { return !used[p] && (node != 0 || !portBusy(p)) }
 	for _, p := range prefer {
 		if ok(p) {
 			return p
@@ -81,12 +92,17 @@ func (s *Server) freePort(prefer []int) int {
 
 // inboundHints gives the new-inbound form what it needs to pre-fill itself.
 func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
+	node, _ := strconv.ParseInt(r.URL.Query().Get("node"), 10, 64)
+	reserved := []int{10085}
+	if node == 0 {
+		reserved = append(reserved, s.St.SettingInt("web_port", 2053), s.St.SettingInt("sub_port", 2083))
+	}
 	writeJSON(w, 200, map[string]any{
-		"tls":      s.Svc.TLSEnabled(),
+		"tls":      node == 0 && s.Svc.TLSEnabled(),
 		"domain":   s.St.Setting("server_domain"),
 		"dest":     "www.microsoft.com:443",
-		"ports":    map[string]int{"reality": s.freePort([]int{443, 8443, 2096, 2087}), "tls": s.freePort([]int{443, 8443, 2096, 2087})},
-		"reserved": []int{10085, s.St.SettingInt("web_port", 2053), s.St.SettingInt("sub_port", 2083)},
+		"ports":    map[string]int{"reality": s.freePort([]int{443, 8443, 2096, 2087}, node), "tls": s.freePort([]int{443, 8443, 2096, 2087}, node)},
+		"reserved": reserved,
 	})
 }
 

@@ -32,12 +32,14 @@ func addStaff(t *testing.T, s *Service, name string, perms []string, tg int64, o
 }
 
 func TestCleanPerms(t *testing.T) {
-	got, err := CleanPerms([]string{" Orders ", "view", "orders", ""})
-	if err != nil || !reflect.DeepEqual(got, []string{"orders", "view"}) {
+	got, err := CleanPerms([]string{" View ", "sni", "view", ""})
+	if err != nil || !reflect.DeepEqual(got, []string{"sni", "view"}) {
 		t.Errorf("%v %v", got, err)
 	}
-	if _, err := CleanPerms([]string{"orders", "root"}); err == nil {
-		t.Error("unknown right accepted")
+	for _, bad := range []string{"root", "orders"} {
+		if _, err := CleanPerms([]string{"view", bad}); err == nil {
+			t.Errorf("%q accepted as a right", bad)
+		}
 	}
 	if !StaffCan(store.Staff{Enable: true, Perms: []string{"clients"}}, PermView) {
 		t.Error("clients must include view")
@@ -45,56 +47,35 @@ func TestCleanPerms(t *testing.T) {
 	if StaffCan(store.Staff{Enable: true, Perms: []string{"view"}}, PermClients) {
 		t.Error("view must not include clients")
 	}
-	if StaffCan(store.Staff{Enable: false, Perms: []string{"orders"}}, PermOrders) {
+	if StaffCan(store.Staff{Enable: false, Perms: []string{"sni"}}, PermSNI) {
 		t.Error("a disabled account has rights")
 	}
 }
 
-func TestOrderApprovers(t *testing.T) {
+// Receipts and the approve buttons are for the owners, whatever a staff row says.
+func TestOnlyOwnersApproveOrders(t *testing.T) {
 	s := accessSvc(t)
-	addStaff(t, s, "ann", []string{"orders"}, 111, true)
-	addStaff(t, s, "off", []string{"orders"}, 222, false) // disabled
-	addStaff(t, s, "vic", []string{"view"}, 333, true)    // wrong right
-	addStaff(t, s, "web", []string{"orders"}, 0, true)    // no telegram
-	addStaff(t, s, "dup", []string{"orders"}, 900, true)  // same id as an owner
-	got := s.OrderApprovers()
-	if !reflect.DeepEqual(got, []int64{900, 111}) {
-		t.Errorf("receipts go to %v, want [900 111]", got)
+	addStaff(t, s, "ann", []string{"sni", "clients", "view"}, 111, true)
+	// a row that still carries the old word (restored from a backup) must not matter either
+	addStaff(t, s, "old", []string{"orders"}, 222, true)
+	if got := s.OrderApprovers(); !reflect.DeepEqual(got, []int64{900}) {
+		t.Errorf("receipts go to %v, want [900]", got)
 	}
-	for tg, want := range map[int64]string{900: "owner:tg900", 111: "staff:ann"} {
-		if a, ok := s.ApproverFor(tg); !ok || a != want {
-			t.Errorf("%d: %q %v", tg, a, ok)
-		}
+	if a, ok := s.ApproverFor(900); !ok || a != "owner:tg900" {
+		t.Errorf("owner: %q %v", a, ok)
 	}
-	for _, tg := range []int64{222, 333, 0, 12345} {
+	for _, tg := range []int64{111, 222, 0, 12345} {
 		if a, ok := s.ApproverFor(tg); ok {
 			t.Errorf("%d may approve as %q", tg, a)
 		}
 	}
 }
 
-func TestRecordTellsTheOwnersOnlyAboutStaff(t *testing.T) {
+func TestRecordWritesTheLog(t *testing.T) {
 	s := accessSvc(t)
-	var sent []string
-	s.Notify = func(chat int64, text string) { sent = append(sent, text) }
-	s.Record("owner:tg900", "order.approve", "#1", true)
-	if len(sent) != 0 {
-		t.Fatalf("owner action was announced: %v", sent)
-	}
-	s.Record("staff:<b>x", "order.approve", "#2 <i>", true)
-	if len(sent) != 1 || strings.Contains(sent[0], "<b>x") && !strings.Contains(sent[0], "&lt;b&gt;x") || strings.Contains(sent[0], "<i>") {
-		t.Fatalf("message must escape names: %q", sent)
-	}
-	s.Record("staff:ann", "client.reset", "x", false)
-	if len(sent) != 1 {
-		t.Error("tell=false still messaged")
-	}
-	_ = s.St.SetSetting("notify_staff", "0")
-	s.Record("staff:ann", "order.approve", "#3", true)
-	if len(sent) != 1 {
-		t.Error("notify_staff=0 ignored")
-	}
-	if l, _ := s.St.AuditList(10, ""); len(l) != 4 {
-		t.Errorf("every call must reach the log, got %d", len(l))
+	s.Record("owner:tg900", "order.approve", "#1")
+	s.Record("staff:ann", "client.reset", "x")
+	if l, _ := s.St.AuditList(10, ""); len(l) != 2 || l[0].Actor != "staff:ann" {
+		t.Errorf("log: %+v", l)
 	}
 }

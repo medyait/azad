@@ -7,6 +7,7 @@
 #   bash install.sh --domain panel.example.com --email me@example.com --bot-token 123:ABC --admin-ids 111,222
 #   bash install.sh --restore /tmp/azad-backup.db.gz        # new server from a backup
 #   bash install.sh --update                                    # upgrade in place (auto-backup + rollback)
+#   bash install.sh --node-panel https://panel.example.com:2053/path --node-token TOKEN   # a node, not a panel
 set -Eeuo pipefail
 
 REPO="${AZAD_REPO:-medyait/azad}"
@@ -16,6 +17,7 @@ SERVICE=azad
 
 VERSION=latest XRAY_VERSION=latest DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
 BOT_TOKEN="" ADMIN_IDS="" RESTORE="" UPDATE=0 NO_SSL=0 CF_TOKEN="${CF_TOKEN:-}"
+NODE_PANEL="" NODE_TOKEN="" NODE_INSECURE=0
 
 red()  { printf '\033[31m%s\033[0m\n' "$*" >&2; }
 cyn()  { printf '\033[36m%s\033[0m\n' "$*"; }
@@ -27,7 +29,7 @@ grn()  { printf '\033[32m%s\033[0m\n' "$*"; }
 ylw()  { printf '\033[33m%s\033[0m\n' "$*"; }
 die()  { red "ERROR: $*"; exit 1; }
 
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; cat <<'U'
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; cat <<'U'
 
 Options:
   --version TAG        panel release tag (default: latest)
@@ -44,6 +46,9 @@ Options:
                        so the domain can stay behind Cloudflare's proxy (orange cloud). Env CF_TOKEN works too.
   --no-ssl             skip certificate issuing
   --update             upgrade binaries only, keep data/config (auto rollback on failure)
+  --node-panel URL     install this server as a NODE of an existing panel (no panel, bot or database here);
+  --node-token T       URL and token come from the panel's Nodes page. Run the same command again to update.
+  --node-insecure      allow an http:// panel URL (only on a network you trust)
 U
 }
 
@@ -56,6 +61,7 @@ while [ $# -gt 0 ]; do
     --password) PASSWORD=$2; shift 2;;    --bot-token) BOT_TOKEN=$2; shift 2;;
     --admin-ids) ADMIN_IDS=$2; shift 2;;  --restore) RESTORE=$2; shift 2;;
     --cf-token) CF_TOKEN=$2; shift 2;;    --no-ssl) NO_SSL=1; shift;;           --update) UPDATE=1; shift;;
+    --node-panel) NODE_PANEL=$2; shift 2;; --node-token) NODE_TOKEN=$2; shift 2;; --node-insecure) NODE_INSECURE=1; shift;;
     -h|--help) usage; exit 0;;
     *) die "unknown option: $1 (try --help)";;
   esac
@@ -68,6 +74,13 @@ command -v systemctl >/dev/null || die "systemd is required"
 [ -z "$SUB_PORT" ] || { [[ "$SUB_PORT" =~ ^[0-9]+$ ]] && [ "$SUB_PORT" -ge 1 ] && [ "$SUB_PORT" -le 65535 ]; } || die "invalid --sub-port"
 [ -z "$PORT" ] || [ -z "$SUB_PORT" ] || [ "$PORT" != "$SUB_PORT" ] || die "panel and subscription ports must be different"
 [ -z "$PASSWORD" ] || [ "${#PASSWORD}" -ge 8 ] || die "--password must be at least 8 characters"
+if [ -n "$NODE_PANEL$NODE_TOKEN" ]; then
+  [ -n "$NODE_PANEL" ] && [ -n "$NODE_TOKEN" ] || die "--node-panel and --node-token go together"
+  [[ "$NODE_PANEL" =~ ^https?://[A-Za-z0-9._:/-]+$ ]] || die "invalid --node-panel"
+  [[ "$NODE_PANEL" == https://* ]] || [ "$NODE_INSECURE" -eq 1 ] || die "--node-panel must start with https:// (the token and the Reality keys travel over it); --node-insecure allows http on a network you trust"
+  [[ "$NODE_TOKEN" =~ ^[A-Za-z0-9]{32,}$ ]] || die "invalid --node-token"
+  [ -z "$RESTORE$DOMAIN$BOT_TOKEN" ] || die "panel options cannot be combined with --node-panel"
+fi
 
 # ---- system detection ----
 case "$(uname -m)" in
@@ -202,6 +215,52 @@ WANT=$(awk -F'= ' '/^SHA2-256/ {print $2}' "$TMP/xray.dgst" | tr -d '[:space:]')
 GOT=$(sha256sum "$TMP/xray.zip" | awk '{print $1}')
 [ -n "$WANT" ] && [ "$WANT" = "$GOT" ] || die "Xray checksum mismatch — aborting"
 echo "    checksum OK"
+
+# ---- a node is only the agent and Xray, run by its own service; nothing of the panel is installed ----
+if [ -n "$NODE_PANEL" ]; then
+  [ ! -f "$DATA_DIR/azad.db" ] || die "this server already runs a panel; install nodes on other servers"
+  ND=/etc/azad-node
+  systemctl stop azad-node 2>/dev/null || true
+  mkdir -p "$INSTALL_DIR/bin" "$ND"; chmod 700 "$ND"
+  tar -xzf "$TMP/$ASSET" -C "$INSTALL_DIR"
+  unzip -oq "$TMP/xray.zip" -d "$INSTALL_DIR/bin"
+  chmod 755 "$INSTALL_DIR/azad" "$INSTALL_DIR/bin/xray"
+  echo "$REPO" > "$INSTALL_DIR/repo"
+  ( umask 077
+    { printf 'AZAD_NODE_PANEL=%s\nAZAD_NODE_TOKEN=%s\n' "$NODE_PANEL" "$NODE_TOKEN"
+      [ "$NODE_INSECURE" -eq 0 ] || printf 'AZAD_NODE_INSECURE=1\n'; } > "$ND/node.env" )
+  cat > /etc/systemd/system/azad-node.service <<'UNIT'
+[Unit]
+Description=azad node (serves inbounds for a panel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=AZAD_DIR=/etc/azad-node
+Environment=XRAY_BIN=/usr/local/azad/bin/xray
+EnvironmentFile=/etc/azad-node/node.env
+ExecStart=/usr/local/azad/azad node
+Restart=always
+RestartSec=3
+LimitNOFILE=1048576
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/etc/azad-node
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable azad-node >/dev/null 2>&1
+  systemctl restart azad-node
+  sleep 3
+  systemctl is-active --quiet azad-node || { journalctl -u azad-node -n 30 --no-pager; die "the node service failed to start"; }
+  grn "✔ azad node $VERSION is running and talks to $NODE_PANEL"
+  ylw "Open each inbound port you create for this node in this server's firewall / security group (the panel cannot do that)."
+  ylw "Logs: journalctl -u azad-node -f"
+  exit 0
+fi
 
 # ---- install files ----
 systemctl stop "$SERVICE" 2>/dev/null || true

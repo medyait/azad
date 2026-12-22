@@ -213,6 +213,36 @@ func withAdBlock(cfg []byte, custom []string) ([]byte, error) {
 	return json.MarshalIndent(doc, "", "  ")
 }
 
+// LocalOnly keeps the inbounds this machine runs itself (node_id 0) and their clients. Inbounds assigned to
+// a node are served by that node's agent from the same database rows, never by the core on the panel server.
+func LocalOnly(inbs []store.Inbound, clients []store.Client) ([]store.Inbound, []store.Client) {
+	local := map[int64]bool{}
+	var oi []store.Inbound
+	for _, i := range inbs {
+		if i.NodeID == 0 {
+			local[i.ID] = true
+			oi = append(oi, i)
+		}
+	}
+	var oc []store.Client
+	for _, c := range clients {
+		if local[c.InboundID] {
+			oc = append(oc, c)
+		}
+	}
+	return oi, oc
+}
+
+// Version returns the core's version line ("Xray 26.x.y ..."), or "" when the binary cannot say.
+func (m *Manager) Version() string {
+	out, err := m.runCmd(5*time.Second, true, "version")
+	if err != nil {
+		return ""
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	return strings.TrimSpace(line)
+}
+
 func (m *Manager) buildBase() ([]byte, error) {
 	inbs, err := m.St.Inbounds()
 	if err != nil {
@@ -222,6 +252,7 @@ func (m *Manager) buildBase() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	inbs, clients = LocalOnly(inbs, clients)
 	if m.St.Setting("warp_xray_enabled") == "1" {
 		dataDir := m.Dir // the same data directory the panel keeps the WARP files in
 		profilePath := filepath.Join(dataDir, "warp", "wgcf-profile.conf")

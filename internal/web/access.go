@@ -141,7 +141,7 @@ func (s *Server) guardFor(check func(principal) bool, h http.HandlerFunc) http.H
 		}
 		rec := &statusRec{ResponseWriter: w, code: 200}
 		h(rec, r)
-		if rec.code < 300 && !strings.Contains(r.URL.Path, "/orders/") && !strings.Contains(r.URL.Path, "/sni/") {
+		if rec.code < 300 && !strings.Contains(r.URL.Path, "/sni/") {
 			s.St.Audit(p.Actor(), r.Method+" "+r.URL.Path, "")
 		}
 	}

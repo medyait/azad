@@ -1,9 +1,83 @@
 # Multi-node: servers and IPs in several countries
 
-Status: **design only, nothing of this is built.** Written against 2.0.0. It says what has to change in the
-code, what it costs, and in which order to build it so that each step can be shipped and tested alone.
+Status: **steps 1 and 2 of the order of work and the subscription part of step 3 are built in 2.1.0** (nodes,
+agent, one subscription across nodes, per-node traffic). Plans with locations, quota summed across nodes and
+the operations step (drain, version check, remote update) are not built. The sections below keep the original design; the first section says
+where the built version differs from it and what is missing.
 
-## What the goal is, and what it is not
+## What 2.1.0 does
+
+- A **node** is another machine that runs `azad node` (installer: `install.sh --node-panel URL --node-token T`).
+  The owner adds it in the panel (Nodes page), gets a command with a one-time token, and runs it on the other
+  server. Nothing of the panel (bot, customers database, login) is installed there.
+- An **inbound** has a server: this one (node 0) or a node. It is chosen when the inbound is made and cannot be
+  changed later (make a new inbound on the other server). The same port may be used on two servers; on one
+  server it may not (`UNIQUE(node_id, port)`, the old table-wide `UNIQUE(port)` is removed by a table rebuild
+  the first time 2.1.0 starts).
+- The agent dials the panel (design choice 2): `GET /node/v1/sync` is a long poll, `POST /node/v1/report` every
+  10 seconds. Both live on the panel's own port under its random base path, with a per-node bearer token
+  (stored as a SHA-256 hash, shown once) and no session or CSRF header. Wrong tokens are rate-limited per
+  client address (10 in 5 minutes).
+- **State is derived, not versioned.** For each request the panel builds what the node must serve from the
+  database: the node's enabled inbounds and the clients that may connect now (enabled, not expired, under
+  quota). A hash of that state is compared with the one the agent sends. So a new customer, a deleted one, an
+  expiry, a quota that ran out and an edited inbound all reach the node by the same path, within about a
+  second, without a version counter to keep in step at every place that changes data. The cost: every waiting
+  request rebuilds the state once a second (cheap for tens of nodes; revisit before hundreds).
+- The agent keeps a small database of its own (`agent.db`) with the last state. After a reboot it serves the
+  customers at once, before the panel answers. It adds and removes clients on the running core live, and
+  restarts the core only when an inbound itself changed (or a live call failed).
+- **Traffic is counted once.** The agent reads the core's counters (as deltas, the same code the panel uses for
+  its own core), puts them into a numbered batch and resends that batch until the panel confirms it. The panel
+  stores the last batch number per node and applies a batch in one transaction: a batch it already has is
+  confirmed again without being added, a batch that skips a number is refused with the panel's own number so
+  the agent renumbers. Usage is credited only to clients on that node's inbounds.
+- The subscription (and the direct link and QR) of a client on a node uses the node's address, and its name
+  starts with the flag and the node's name (`🇩🇪 Berlin-main-alice`). A switched-off node drops out of
+  subscriptions and nothing is sold on it.
+- The panel's own core is built from its own inbounds only (`xray.LocalOnly`); creating, editing or deleting a
+  node's inbound or client never restarts the panel's core.
+- Health: last contact, core running, core version, agent version and the last error the agent hit are shown
+  on the Nodes page. A node counts as online when its agent was in touch in the last 45 seconds.
+- A disabled node gets an empty state: it stops serving at its next sync.
+
+## What 2.1.0 does not do (known gaps)
+
+- **Plans with locations.** A purchase still creates one client on the default inbound
+  (`default_inbound_id`, which may be a node's inbound). A customer on two servers has two client rows that
+  the owner makes by hand with the same subscription id.
+- **Quota across nodes.** Quota and expiry are per client row. Two rows are two quotas.
+- **Device limit, online page and live speed** work on the panel's own core only. A client on a node shows as
+  offline there and its device limit is not enforced (the client form says so).
+- **TLS inbounds** (WebSocket/gRPC with a certificate) are refused on nodes: a node has no certificate. Reality
+  and no-security inbounds work. **Ad blocker and WARP** are not applied on nodes.
+- **Reality scan** runs from the panel's network, not from the node (the form says so).
+- **IPv6** node addresses are refused (the link builder does not bracket them).
+- A batch of traffic that was in the agent's memory when the agent was killed is lost (up to about 10 seconds
+  of traffic). The panel and the agent can disagree on the batch number only if the panel database was
+  restored from an older backup or two agents use one token; the agent renumbers in the first case, the
+  second is not detected.
+- Ports on a node are not checked against what else runs there. The panel only avoids its own inbounds on
+  that node and 10085 (the agent's control port); a clash shows up as the node's last error.
+- **Operations (step 5):** no drain, no remote update of agents, no check that panel and agent versions
+  match. Update a node by running the same install command again.
+- **Not tested:** a node on a real second server, real latency or packet loss, install.sh in node mode (it is
+  syntax-checked and its argument checks were run, nothing more), and whether any node is reachable from Iran.
+  The tests use a real Xray as the agent's core on the same machine, over loopback.
+
+## Where it differs from the design below
+
+| Design | Built |
+|---|---|
+| Enrollment token exchanged for a long-lived token | One token, shown once, replaceable ("new token" cuts the old agent off at once). Simpler; a leaked install command is a leaked node token until it is replaced |
+| Version number and `PATCH` with a base version | Derived state and a hash (see above) |
+| Absolute counters plus a boot id from the agent | Deltas in numbered batches, resent until confirmed |
+| Pinned panel certificate when the panel has none | Not built: the agent refuses `http://` unless started with `--insecure`, and the panel page warns when the panel has no SSL |
+| `GET health`, `POST restart` calls from the panel | Health arrives with every report; there is no remote restart |
+
+## The original design (written against 2.0.0)
+
+### What the goal is, and what it is not
 
 Goal: one panel, several servers ("nodes") in different countries, one subscription link per customer that
 lists a connection for every node the customer has paid for.

@@ -157,7 +157,8 @@ func (s *Service) CreateClient(c *store.Client) error {
 		return err
 	}
 	// The sale/creation is already durable; a sync problem is logged and healed by the watchdog job.
-	if inb.Enable && xray.Eligible(*c, time.Now().Unix()) {
+	// A client on a node is not touched here: that node's agent sees it at its next sync (within a second).
+	if inb.NodeID == 0 && inb.Enable && xray.Eligible(*c, time.Now().Unix()) {
 		if err := s.X.AddUser(inb, *c); err != nil {
 			if err := s.X.Restart(); err != nil {
 				log.Printf("xray sync after create failed: %v", err)
@@ -193,7 +194,7 @@ func (s *Service) RotateSub(id int64) (c store.Client, told bool, err error) {
 
 func (s *Service) removeLive(c store.Client) {
 	inb, err := s.St.Inbound(c.InboundID)
-	if err != nil {
+	if err != nil || inb.NodeID != 0 { // a node drops the client by itself: it is no longer in the state it pulls
 		return
 	}
 	if err := s.X.RemoveUser(inb, c.Email); err != nil {
@@ -227,9 +228,21 @@ func (s *Service) DeleteClient(id int64) error {
 
 // ---------- orders ----------
 
+// nodeUsable is false for an inbound whose node is switched off: nobody can connect there, so nothing should be sold on it.
+func (s *Service) nodeUsable(i store.Inbound) bool {
+	if i.NodeID == 0 {
+		return true
+	}
+	n, err := s.St.Node(i.NodeID)
+	return err == nil && n.Enable
+}
+
+// DefaultInboundForTest exposes the inbound a new purchase would go to.
+func (s *Service) DefaultInboundForTest() (int64, error) { return s.defaultInbound() }
+
 func (s *Service) defaultInbound() (int64, error) {
 	if id := int64(s.St.SettingInt("default_inbound_id", 0)); id > 0 {
-		if i, err := s.St.Inbound(id); err == nil && i.Enable {
+		if i, err := s.St.Inbound(id); err == nil && i.Enable && s.nodeUsable(i) {
 			return id, nil
 		}
 	}
@@ -238,7 +251,7 @@ func (s *Service) defaultInbound() (int64, error) {
 		return 0, err
 	}
 	for _, i := range inbs {
-		if i.Enable {
+		if i.Enable && s.nodeUsable(i) {
 			return i.ID, nil
 		}
 	}
@@ -306,7 +319,7 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 			return revert(err)
 		}
 		inb, ierr := s.St.Inbound(c.InboundID)
-		if ierr == nil && inb.Enable && !wasEnabled {
+		if ierr == nil && inb.NodeID == 0 && inb.Enable && !wasEnabled {
 			if err := s.X.AddUser(inb, c); err != nil {
 				if err := s.X.Restart(); err != nil {
 					log.Printf("xray sync after renew failed: %v", err)

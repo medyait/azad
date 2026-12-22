@@ -325,3 +325,44 @@ func Aggregate(rs []SNIReport, dismissed map[string]bool) []SNICandidate {
 	})
 	return out
 }
+
+// dropStaffOrdersRight removes the "orders" right that early 2.0 builds could give to team members. Purchases
+// are the owner's alone now; an account that still carries the word would be misleading, and it must never
+// matter if the word comes back by an old backup. Runs on every start; it changes nothing when none is left.
+func dropStaffOrdersRight(db *sql.DB) error {
+	rows, err := db.Query("SELECT id,perms FROM staff WHERE perms LIKE '%orders%'")
+	if err != nil {
+		return err
+	}
+	type fix struct {
+		id    int64
+		perms string
+	}
+	var todo []fix
+	for rows.Next() {
+		var id int64
+		var perms string
+		if err := rows.Scan(&id, &perms); err != nil {
+			rows.Close()
+			return err
+		}
+		var keep []string
+		for _, p := range strings.Split(perms, ",") {
+			if p = strings.TrimSpace(p); p != "" && p != "orders" {
+				keep = append(keep, p)
+			}
+		}
+		todo = append(todo, fix{id, strings.Join(keep, ",")})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+	for _, f := range todo {
+		if _, err := db.Exec("UPDATE staff SET perms=? WHERE id=?", f.perms, f.id); err != nil {
+			return err
+		}
+	}
+	return nil
+}

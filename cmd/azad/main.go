@@ -21,6 +21,7 @@ import (
 	"azad/internal/job"
 	"azad/internal/limit"
 	"azad/internal/live"
+	"azad/internal/node"
 	"azad/internal/notify"
 	"azad/internal/service"
 	"azad/internal/store"
@@ -53,10 +54,12 @@ func main() {
 		backupCmd(dir, args)
 	case "restore":
 		restoreCmd(dir, args)
+	case "node":
+		nodeCmd(dir, args)
 	case "version", "-v", "--version":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "usage: azad [run|setting|backup|restore|version]\n")
+		fmt.Fprintf(os.Stderr, "usage: azad [run|node|setting|backup|restore|version]\n")
 		os.Exit(2)
 	}
 }
@@ -251,4 +254,29 @@ func restoreCmd(dir string, args []string) {
 		log.Fatalf("restore failed: %v", err)
 	}
 	fmt.Println("restored. start the service again.")
+}
+
+// nodeCmd runs this machine as a node of another panel: it serves the inbounds the panel assigned to it and
+// reports traffic back. It never opens a panel, a bot or a database of customers.
+func nodeCmd(dir string, args []string) {
+	fs := flag.NewFlagSet("node", flag.ExitOnError)
+	panel := fs.String("panel", env("AZAD_NODE_PANEL", ""), "panel address with its path, e.g. https://panel.example.com:2053/k3j2h (env AZAD_NODE_PANEL)")
+	token := fs.String("token", env("AZAD_NODE_TOKEN", ""), "node token shown once when the node was created (env AZAD_NODE_TOKEN)")
+	insecure := fs.Bool("insecure", env("AZAD_NODE_INSECURE", "") == "1", "allow a plain http:// panel address")
+	_ = fs.Parse(args)
+	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		log.Fatalf("node: %v", err)
+	}
+	bin := env("XRAY_BIN", "/usr/local/azad/bin/xray")
+	a, err := node.NewAgent(*panel, *token, dir, bin, *insecure)
+	if err != nil {
+		log.Fatalf("node: %v", err)
+	}
+	a.Version = version
+	defer a.St.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	log.Printf("Azad node %s — panel %s", version, a.Panel)
+	_ = a.Run(ctx)
 }

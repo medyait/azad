@@ -43,11 +43,10 @@ func code(e *env, method, path string, body any) int {
 func TestStaffRightsMatrix(t *testing.T) {
 	e := newEnv(t)
 	e.login()
-	e.newStaff("ann", []string{"orders"}, 0)
 	e.newStaff("vic", []string{"view"}, 0)
 	e.newStaff("cal", []string{"clients"}, 0)
 	e.newStaff("sam", []string{"sni"}, 0)
-	ann, vic, cal, sam := e.asUser("ann", "staff-pass-1"), e.asUser("vic", "staff-pass-1"), e.asUser("cal", "staff-pass-1"), e.asUser("sam", "staff-pass-1")
+	vic, cal, sam := e.asUser("vic", "staff-pass-1"), e.asUser("cal", "staff-pass-1"), e.asUser("sam", "staff-pass-1")
 
 	type row struct {
 		method, path string
@@ -63,11 +62,13 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"GET", "clients/1/links", nil, map[*env]bool{cal: true}},
 		{"POST", "clients/1/reset", nil, map[*env]bool{cal: true}},
 		{"POST", "clients", map[string]any{}, map[*env]bool{cal: true}},
-		{"GET", "orders", nil, map[*env]bool{ann: true}},
-		{"POST", "orders/999/approve", nil, map[*env]bool{ann: true}},
 		{"GET", "sni", nil, map[*env]bool{sam: true}},
-		{"GET", "me", nil, map[*env]bool{ann: true, vic: true, cal: true, sam: true}},
-		// owner only
+		{"GET", "me", nil, map[*env]bool{vic: true, cal: true, sam: true}},
+		{"GET", "nodes/brief", nil, map[*env]bool{vic: true, cal: true}},
+		// owner only. Purchases are in this group: no right gives a team member access to them.
+		{"GET", "orders", nil, nil}, {"POST", "orders/1/approve", nil, nil}, {"POST", "orders/1/reject", nil, nil},
+		{"GET", "nodes", nil, nil}, {"POST", "nodes", map[string]any{}, nil}, {"PUT", "nodes/1", map[string]any{}, nil},
+		{"POST", "nodes/1/token", nil, nil}, {"DELETE", "nodes/1", nil, nil},
 		{"GET", "settings", nil, nil}, {"POST", "settings", map[string]string{"support_text": "x"}, nil},
 		{"GET", "staff", nil, nil}, {"POST", "staff", map[string]any{}, nil}, {"GET", "audit", nil, nil},
 		{"GET", "plans", nil, nil}, {"POST", "plans", map[string]any{"name": "x"}, nil},
@@ -77,7 +78,7 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"POST", "sni/use", map[string]any{}, nil}, {"POST", "sni/dismiss", map[string]any{}, nil},
 		{"POST", "panel/restart", nil, nil}, {"POST", "bot/test", nil, nil},
 	}
-	names := map[*env]string{ann: "ann(orders)", vic: "vic(view)", cal: "cal(clients)", sam: "sam(sni)"}
+	names := map[*env]string{vic: "vic(view)", cal: "cal(clients)", sam: "sam(sni)"}
 	for _, r := range rows {
 		for who, name := range names {
 			got := code(who, r.method, r.path, r.body)
@@ -109,7 +110,7 @@ func TestStaffRightsMatrix(t *testing.T) {
 	}
 	_, b, _ = e.do("GET", "/secret/api/me", nil)
 	_ = json.Unmarshal(b, &me)
-	if !me.Owner || len(me.Perms) != 4 {
+	if !me.Owner || len(me.Perms) != 3 {
 		t.Errorf("me for the owner: %+v", me)
 	}
 }
@@ -169,13 +170,14 @@ func TestStaffAccountLifecycle(t *testing.T) {
 		"bad name":       {"username": "a b", "password": "staff-pass-1"},
 		"owner's name":   {"username": "ADMIN", "password": "staff-pass-1"},
 		"unknown right":  {"username": "bob2", "password": "staff-pass-1", "perms": []string{"root"}},
+		"orders right":   {"username": "bob3", "password": "staff-pass-1", "perms": []string{"orders"}},
 	} {
 		if c := post(body); c != 400 {
 			t.Errorf("%s accepted: %d", name, c)
 		}
 	}
-	st := e.newStaff("Bob", []string{"view", "view", "orders"}, 0)
-	if strings.Join(st.Perms, ",") != "orders,view" {
+	st := e.newStaff("Bob", []string{"view", "view", "sni"}, 0)
+	if strings.Join(st.Perms, ",") != "sni,view" {
 		t.Errorf("rights should be sorted and unique: %v", st.Perms)
 	}
 	if c := post(map[string]any{"username": "bob", "password": "staff-pass-1"}); c != 400 {
@@ -187,8 +189,8 @@ func TestStaffAccountLifecycle(t *testing.T) {
 	}
 
 	bob := e.asUser("BOB", "staff-pass-1") // names are not case sensitive
-	if c := code(bob, "GET", "orders", nil); c != 200 {
-		t.Fatalf("orders: %d", c)
+	if c := code(bob, "GET", "sni", nil); c != 200 {
+		t.Fatalf("sni: %d", c)
 	}
 	id := strconv.FormatInt(st.ID, 10)
 
@@ -196,7 +198,7 @@ func TestStaffAccountLifecycle(t *testing.T) {
 	if c, b, _ := e.do("PUT", "/secret/api/staff/"+id, map[string]any{"perms": []string{"view"}}); c != 200 {
 		t.Fatalf("update: %d %s", c, b)
 	}
-	if c := code(bob, "GET", "orders", nil); c != 403 {
+	if c := code(bob, "GET", "sni", nil); c != 403 {
 		t.Errorf("a removed right still works: %d", c)
 	}
 	// disabling ends the session for good, even after enabling again
@@ -257,7 +259,7 @@ func TestStaffAccountLifecycle(t *testing.T) {
 	}
 }
 
-func TestStaffOrderApprovalIsAuditedAndTheOwnerIsTold(t *testing.T) {
+func TestOnlyTheOwnerDecidesPurchases(t *testing.T) {
 	e := newEnv(t)
 	e.login()
 	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20661, "protocol": "vless", "network": "tcp", "security": "none"})
@@ -274,23 +276,40 @@ func TestStaffOrderApprovalIsAuditedAndTheOwnerIsTold(t *testing.T) {
 		told = append(told, strconv.FormatInt(chat, 10)+": "+text)
 		mu.Unlock()
 	}
-	e.newStaff("ann", []string{"orders"}, 0)
-	ann := e.asUser("ann", "staff-pass-1")
 
+	// every right that exists, in one account each and all together
+	e.newStaff("all", []string{"view", "clients", "sni"}, 444)
+	all := e.asUser("all", "staff-pass-1")
 	o := store.Order{TgUserID: 777, TgUsername: "bob", PlanID: 1, PlanName: "30GB", Amount: 150000, Status: "review"}
 	_ = e.st.InsertOrder(&o)
-	if c := code(ann, "POST", "orders/"+strconv.FormatInt(o.ID, 10)+"/approve", nil); c != 200 {
-		t.Fatalf("approve by staff: %d", c)
+	id := strconv.FormatInt(o.ID, 10)
+	for _, p := range []string{"GET orders", "POST orders/" + id + "/approve", "POST orders/" + id + "/reject"} {
+		sp := strings.SplitN(p, " ", 2)
+		if c := code(all, sp[0], sp[1], nil); c != 403 {
+			t.Errorf("%s by a team member: %d, want 403", p, c)
+		}
 	}
-	if c := code(ann, "POST", "orders/"+strconv.FormatInt(o.ID, 10)+"/approve", nil); c != 409 {
+	if got, _ := e.st.Order(o.ID); got.Status != "review" {
+		t.Fatalf("a refused request changed the order: %q", got.Status)
+	}
+	// the order count on the dashboard is a number, not the orders themselves; a member with view may see it
+	if c := code(all, "GET", "status", nil); c != 200 {
+		t.Errorf("status: %d", c)
+	}
+
+	// the owner decides, once, and the log says who
+	if c := code(e, "POST", "orders/"+id+"/approve", nil); c != 200 {
+		t.Fatalf("owner approve: %d", c)
+	}
+	if c := code(e, "POST", "orders/"+id+"/approve", nil); c != 409 {
 		t.Errorf("second approval: %d", c)
 	}
 	o2 := store.Order{TgUserID: 778, PlanID: 1, PlanName: "30GB", Amount: 150000, Status: "review"}
 	_ = e.st.InsertOrder(&o2)
-	if c := code(ann, "POST", "orders/"+strconv.FormatInt(o2.ID, 10)+"/reject", nil); c != 200 {
-		t.Fatalf("reject: %d", c)
+	if c := code(e, "POST", "orders/"+strconv.FormatInt(o2.ID, 10)+"/reject", nil); c != 200 {
+		t.Fatalf("owner reject: %d", c)
 	}
-	_, b, _ = e.do("GET", "/secret/api/audit?actor=staff:ann", nil)
+	_, b, _ = e.do("GET", "/secret/api/audit", nil)
 	var log []store.AuditEntry
 	_ = json.Unmarshal(b, &log)
 	var approve, reject int
@@ -298,39 +317,24 @@ func TestStaffOrderApprovalIsAuditedAndTheOwnerIsTold(t *testing.T) {
 		switch a.Action {
 		case "order.approve":
 			approve++
-			if !strings.Contains(a.Detail, "#"+strconv.FormatInt(o.ID, 10)) || !strings.Contains(a.Detail, "150000") {
-				t.Errorf("audit detail: %q", a.Detail)
+			if a.Actor != "owner" || !strings.Contains(a.Detail, "#"+id) || !strings.Contains(a.Detail, "150000") {
+				t.Errorf("audit entry: %+v", a)
 			}
 		case "order.reject":
 			reject++
 		}
 	}
 	if approve != 1 || reject != 1 {
-		t.Errorf("want exactly one approve and one reject in the log (the 409 must not count), got %d/%d: %+v", approve, reject, log)
+		t.Errorf("want one approve and one reject in the log (the 409 must not count): %d/%d", approve, reject)
 	}
+	// nothing is sent to the owner about the owner's own decisions, and nothing about money goes to the member
 	mu.Lock()
-	n := 0
+	defer mu.Unlock()
 	for _, m := range told {
-		if strings.HasPrefix(m, "900: ") && strings.Contains(m, "ann") && strings.Contains(m, "order.") {
-			n++
+		if strings.HasPrefix(m, "900: ") || strings.HasPrefix(m, "444: ") {
+			t.Errorf("unexpected message: %q", m)
 		}
 	}
-	mu.Unlock()
-	if n != 2 {
-		t.Errorf("the owner (id 900) should hear about both decisions, got %d: %q", n, told)
-	}
-	// the owner's own approval is logged but does not message the owner
-	o3 := store.Order{TgUserID: 779, PlanID: 1, PlanName: "30GB", Amount: 1, Status: "review"}
-	_ = e.st.InsertOrder(&o3)
-	before := len(told)
-	e.do("POST", "/secret/api/orders/"+strconv.FormatInt(o3.ID, 10)+"/approve", nil)
-	mu.Lock()
-	for _, m := range told[before:] {
-		if strings.HasPrefix(m, "900: ") {
-			t.Errorf("the owner was messaged about their own action: %q", m)
-		}
-	}
-	mu.Unlock()
 }
 
 func TestStaffChangesLandInTheAuditLog(t *testing.T) {
@@ -367,57 +371,5 @@ func TestStaffChangesLandInTheAuditLog(t *testing.T) {
 	}
 	if mine != 1 || login != 1 || owner != 0 {
 		t.Errorf("audit log: staff reset=%d login=%d owner reset=%d: %+v", mine, login, owner, log)
-	}
-}
-
-func TestNotifyStaffSwitchSilencesTheOwnerButNotTheLog(t *testing.T) {
-	e := newEnv(t)
-	e.login()
-	c, b, _ := e.do("POST", "/secret/api/inbounds", map[string]any{"port": 20691, "protocol": "vless", "network": "tcp", "security": "none"})
-	mustCode(t, 200, c, b)
-	var inb store.Inbound
-	_ = json.Unmarshal(b, &inb)
-	_ = e.st.SetSetting("default_inbound_id", strconv.FormatInt(inb.ID, 10))
-	c, b, _ = e.do("POST", "/secret/api/plans", map[string]any{"name": "30GB", "totalGb": 30, "days": 30, "price": 1, "active": true})
-	mustCode(t, 200, c, b)
-	var toOwner int
-	var mu sync.Mutex
-	e.svc.Notify = func(chat int64, text string) {
-		if chat == 900 {
-			mu.Lock()
-			toOwner++
-			mu.Unlock()
-		}
-	}
-	if c, b, _ := e.do("POST", "/secret/api/settings", map[string]string{"notify_staff": "0"}); c != 200 {
-		t.Fatalf("settings: %d %s", c, b)
-	}
-	if v := e.st.Setting("notify_staff"); v != "0" {
-		t.Fatalf("stored %q", v)
-	}
-	e.newStaff("ann", []string{"orders"}, 0)
-	ann := e.asUser("ann", "staff-pass-1")
-	o := store.Order{TgUserID: 777, PlanID: 1, PlanName: "30GB", Amount: 1, Status: "review"}
-	_ = e.st.InsertOrder(&o)
-	if c := code(ann, "POST", "orders/"+strconv.FormatInt(o.ID, 10)+"/approve", nil); c != 200 {
-		t.Fatalf("approve: %d", c)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if toOwner != 0 {
-		t.Errorf("the owner was messaged %d times with the switch off", toOwner)
-	}
-	found := false
-	l, _ := e.st.AuditList(10, "staff:ann")
-	for _, a := range l {
-		found = found || a.Action == "order.approve"
-	}
-	if !found {
-		t.Errorf("the log must still have the approval: %+v", l)
-	}
-	// anything but "0" turns it back on
-	e.do("POST", "/secret/api/settings", map[string]string{"notify_staff": "1"})
-	if e.st.Setting("notify_staff") != "1" {
-		t.Error("switch back on")
 	}
 }

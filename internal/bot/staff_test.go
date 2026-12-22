@@ -15,9 +15,9 @@ import (
 	"azad/internal/xray"
 )
 
-// A staff member with the orders right and a linked Telegram account gets the receipt, can approve it from
-// the chat, is written to the audit log by name and the owner is told. Someone without that right is refused.
-func TestStaffApproveReceiptsInTelegram(t *testing.T) {
+// Receipts go to the owners only. A team member with a linked Telegram account gets no copy and cannot approve
+// by tapping a button someone forwards, even with an old "orders" word still stored on the account.
+func TestTeamMembersNeverHandleReceipts(t *testing.T) {
 	bin := os.Getenv("XRAY_TEST_BIN")
 	if bin == "" {
 		t.Skip("XRAY_TEST_BIN not set")
@@ -44,8 +44,8 @@ func TestStaffApproveReceiptsInTelegram(t *testing.T) {
 	plan := store.Plan{Name: "Gold", TotalGB: 50, Days: 30, Price: 99000, Active: true}
 	_ = st.SavePlan(&plan)
 	for _, s := range []store.Staff{
-		{Username: "ann", PasswordHash: "h", Perms: []string{"orders"}, TgUserID: 444, Enable: true},
-		{Username: "vic", PasswordHash: "h", Perms: []string{"view"}, TgUserID: 445, Enable: true},
+		{Username: "ann", PasswordHash: "h", Perms: []string{"view", "clients", "sni"}, TgUserID: 444, Enable: true},
+		{Username: "old", PasswordHash: "h", Perms: []string{"orders"}, TgUserID: 445, Enable: true},
 	} {
 		s := s
 		if err := st.InsertStaff(&s); err != nil {
@@ -81,42 +81,41 @@ func TestStaffApproveReceiptsInTelegram(t *testing.T) {
 		}
 	}
 	wait(t, "receipt to the owner", copied(999))
-	wait(t, "receipt to the staff member with the orders right", copied(444))
-	if tg.find("copyMessage", func(c call) bool { return chatOf(c) == 445 }) != nil {
-		t.Error("a read-only staff member received a receipt")
+	for _, tgid := range []int64{444, 445} {
+		if tg.find("copyMessage", func(c call) bool { return chatOf(c) == tgid }) != nil {
+			t.Errorf("a team member (%d) received a receipt", tgid)
+		}
 	}
 
-	// read-only staff cannot approve, the order stays in review
-	tg.push(cbq(445, "ap:1"))
+	// a tap by a team member does nothing
+	for _, tgid := range []int64{444, 445} {
+		tg.push(cbq(tgid, "ap:1"))
+	}
 	wait(t, "denied", func() bool {
-		return tg.find("answerCallbackQuery", func(c call) bool {
+		return tg.count("answerCallbackQuery", func(c call) bool {
 			s, _ := c.JSON["text"].(string)
 			return strings.Contains(s, "دسترسی ندارید")
-		}) != nil
+		}) >= 2
 	})
 	if o, _ := st.Order(1); o.Status != "review" {
-		t.Fatalf("order changed by someone without the right: %q", o.Status)
+		t.Fatalf("order changed by a team member: %q", o.Status)
 	}
 
-	// the staff member approves
-	tg.push(cbq(444, "ap:1"))
+	// the owner approves
+	tg.push(cbq(999, "ap:1"))
 	wait(t, "delivery", func() bool {
 		return tg.find("sendMessage", func(c call) bool { return chatOf(c) == 555 && strings.Contains(text(c), "آماده شد") }) != nil
 	})
 	if o, _ := st.Order(1); o.Status != "delivered" {
 		t.Errorf("status after approval: %q", o.Status)
 	}
-	wait(t, "owner told", func() bool {
-		return tg.find("sendMessage", func(c call) bool {
-			return chatOf(c) == 999 && strings.Contains(text(c), "ann") && strings.Contains(text(c), "order.approve")
-		}) != nil
-	})
-	l, _ := st.AuditList(10, "staff:ann")
+	wait(t, "audit entry", func() bool { l, _ := st.AuditList(10, "owner:tg999"); return len(l) == 1 })
+	l, _ := st.AuditList(10, "owner:tg999")
 	if len(l) != 1 || l[0].Action != "order.approve" || !strings.Contains(l[0].Detail, "#1") {
 		t.Errorf("audit: %+v", l)
 	}
 	// a second tap does nothing and logs nothing
-	tg.push(cbq(444, "ap:1"))
+	tg.push(cbq(999, "ap:1"))
 	wait(t, "already processed", func() bool {
 		return tg.find("answerCallbackQuery", func(c call) bool {
 			s, _ := c.JSON["text"].(string)
@@ -124,7 +123,7 @@ func TestStaffApproveReceiptsInTelegram(t *testing.T) {
 		}) != nil
 	})
 	time.Sleep(100 * time.Millisecond)
-	if l, _ := st.AuditList(10, "staff:ann"); len(l) != 1 {
+	if l, _ := st.AuditList(10, "owner:tg999"); len(l) != 1 {
 		t.Errorf("a repeated tap was logged again: %d", len(l))
 	}
 	if cs, _ := st.Clients("tg_user_id=?", 555); len(cs) != 1 {

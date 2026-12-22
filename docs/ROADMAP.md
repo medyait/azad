@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.0.0 (one server, SQLite, Xray, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.1.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -24,11 +24,28 @@ guess that needs a real measurement first.
 
 ## Done in 2.0: team accounts and the SNI test
 
-- Staff accounts with four rights (approve purchases, SNI test, view status, manage clients), an activity log,
-  and a Telegram message to the owners whenever a team member approves or rejects a purchase.
+- Staff accounts with three rights (SNI test, view status, manage clients) and an activity log. Purchases,
+  receipts and plans are the owner's alone (in 2.0.0 there was a fourth right, "approve purchases"; 2.1.0 removed
+  it and strips it from existing accounts when the panel starts).
 - The SNI test: team members test sites from their own network in Iran, the owner compares the results and puts
   the best into a Reality inbound.
 - Design for the multi-node phase: `docs/MULTINODE.md`.
+
+## Done in 2.1: nodes
+
+- Other servers run `azad node` and serve inbounds for the panel; one subscription lists connections on all of
+  them; traffic of each node is counted once; a client is added to or removed from a node's running core
+  without a restart. What is built, what is not, and where it differs from the design: `docs/MULTINODE.md`.
+
+## Next for nodes (in this order)
+
+1. **Run it on a real second server** and look at the node's last error, restarts and traffic for a week
+   before building more on it. Everything so far ran on loopback.
+2. **Plans with locations** (one purchase, a client on each chosen node) and **quota across nodes**. Needs the
+   decision in MULTINODE.md: all locations in a plan, or the customer chooses one.
+3. **Online page and device limit for node clients.** The agent already has the core's online list; it has to
+   be sent with the report and merged.
+4. **Operations:** drain, version check between panel and agent, update agents from the panel.
 
 ## Still open from the 1.5 plan
 
@@ -38,8 +55,10 @@ guess that needs a real measurement first.
   there is no evidence of drift yet. Start when "usage in the panel" and the provider's traffic bill disagree
   by more than a few percent over a month.
 - **Real-server checklist.** `azad update`, WARP test, device limit 2 with 3 IPs, online page, admin test,
-  Telegram mini app inside the real app, rotate a link, `azad restore --check` on a real backup. Everything
-  above was tested against a real Xray in a sandbox, none of it on the production server.
+  Telegram mini app inside the real app, rotate a link, `azad restore --check` on a real backup, the first
+  start of 2.1.0 on the production database (it rebuilds the `inbounds` table), a node on a second server
+  (install, online state, a client's traffic, a new client within a second). Everything above was tested
+  against a real Xray in a sandbox, none of it on the production server.
 
 ## Later, each with its trigger
 
@@ -48,17 +67,16 @@ guess that needs a real measurement first.
 | Client routing profile in the subscription (Iran direct, ads blocked) | Customers do not set routing in the app; Iranian traffic goes through the proxy | You pick the client apps to support. Profile formats differ per app, so this needs a test with each app. *unverified* which apps honour a routing block delivered through a subscription |
 | Connection reports from customers | The panel cannot see what a customer in Iran sees | After the routing item. A bot command or mini-app button that sends a short report (ISP, app, result). This is the only honest source of "works from Iran" data |
 | Probe agent | Same, automatically | A second machine inside Iran exists (a VPS or a volunteer). Without it a health state would be a guess presented as a fact. Do not build it before then |
-| Second server (multi-node) | One server is one point of failure and one IP to block | Planned as the next phase: the design, the order of work and the costs are in `docs/MULTINODE.md`. Step 1 (a node table and the local core behind one interface, no new behaviour) can start now |
 | sing-box core | Protocols Xray lacks (Hysteria2, TUIC) | A concrete customer need for such a protocol. A `Core` interface is extracted from the code then |
 | Split `app.js` / `web.go` | Size | Do it file by file when a change touches the file, not as a project |
 | Canary and rollback of core versions | A bad Xray release | There is more than one server. On one server the existing `azad update` plus the previous binary kept as `xray.old` covers it |
 
 ## Team accounts: known limits
 
-- A member with "approve purchases" can approve a fake receipt. The log and the Telegram message make it
-  visible, they do not prevent it. If money matters more than speed, keep approval with the owner.
+- Team members cannot see or approve purchases at all (2.1.0), so a fake receipt can only be approved by
+  the owner. The cost is speed: every purchase waits for the owner.
 - Reading the log is not a control by itself; someone has to look at it.
-- The mini app stays owner-only. Staff use the panel (and the Telegram receipt buttons).
+- The mini app stays owner-only. Staff use the panel only; Telegram receipts do not reach them.
 - The SNI test measures reachability of a site from the tester's browser. Success there is not proof that a
   Reality connection through this server works; the last check is a real client.
 
