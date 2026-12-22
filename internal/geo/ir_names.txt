@@ -1,0 +1,882 @@
+# "<asn>\t<handle>\t<description>" for Iranian AS numbers. Source: ipverse/as-metadata.
+1756	HAMYAR-AS	Shiraz Hamyar Co.
+3263	PISHGAMAN	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+5484	CIS	Shabakeh Gostar Shahriyar Co. (Ltd.)
+5542	MINISTRY-OF-HEALTH	Ministry of Health Treatment and Medical Education
+5618	DPI	DP IRAN PLC
+5627	SHAHROODUT-AS1	Shahrood University of Technology
+6736	IRANET-IPM	Institute for Research in Fundamental Sciences
+8604	DWCI-CORE-BACKBONE-IR	Pardazeshgaran Almas Pasargad Co. Pjs
+8868	IRCDN	Khallagh Borhan Market Development for Creative Industries Co
+9147	JN-AS	Homaye Jahan Nama Co. ( Private Joint Stock)
+12660	SHARIF-EDU-NET	Sharif University Of Technology
+12697	PARSUN-SINDAD-ANCHOR	Tose Masiryabi Shabake Aria PJSC
+12880	DCI-AS	Iran Information Technology Company PJSC
+13231	BAHARAN	Baharan PLC
+13235	NIKRANET	Nik Rayan Parsian Computer Services Cooperative Company
+15402	PTS	Pishgaman Tejarat Sayar Company (Private Joint Stock)
+15611	IROST-AS	Iranian Research Organization for Science & Technology
+15907	IKIU-ASN	Imam Khomeini International University of Qazvin
+16018	SEPAHBANK-AS	Public JSC Bank Sepah
+16235	POYANAZM-AS	Pouya Nazm Najafabad Computer Co(PJS)
+16286	UOKASHAN	University of Kashan
+16292	KUMS	Kermanshah University of Medical Science and Health Service
+16320	ENIAC-TECH-AS	Fanavaran Eniac Rayaneh PJSC
+16322	PARSONLINE	Parsan Lin Co. PJS
+20744	IRPOST-SISVBAL	Islamic Republic of Iran Post PJSC
+20749	IRPOST-KGVBA	Islamic Republic of Iran Post PJSC
+20801	IRPOST-LORESTAN	Islamic Republic of Iran Post PJSC
+21005	AKO-FANAVARAN	Gostaresh Dade AKO Fanavaran Co LLC
+21071	IRPOST-KERMANSHAH	Islamic Republic of Iran Post PJSC
+21112	IRPOST-BOJNOORD	Islamic Republic of Iran Post PJSC
+21121	IRPOST-SHAHREKORD	Islamic Republic of Iran Post PJSC
+21170	ARPC	Shazand Petrochemical Company (Private Joint Stock)
+21341	SINET-AS	Soroush Rasanheh Company Ltd
+21419	PISHTAZEJADIDINFOMRATION	PISHTAZE E JADID INFORMATION COMPANY (Ltd.)
+24631	FANAPTELECOM-FCP	Tose'h Fanavari Ertebabat Pasargad Arian Co. PJS
+24707	NIOPDC	Melli Pakhsh Faravardehay Nafti Iran PJSC
+24737	IRPOST-QAZVIN	Islamic Republic of Iran Post PJSC
+24741	IRPOST-KURDESTAN	Islamic Republic of Iran Post PJSC
+24779	IRPOST-KERMAN	Islamic Republic of Iran Post PJSC
+24988	IRPOST-HORMOZGAN	Islamic Republic of Iran Post PJSC
+25124	DATAK	Datak Company LLC
+25184	AFRANET	Afranet
+25202	IRPOST-GOLESTAN	Islamic Republic of Iran Post PJSC
+25207	IRPOST-RAZAVI	Islamic Republic of Iran Post PJSC
+25239	IRPOST-HAMEDAN	Islamic Republic of Iran Post PJSC
+25243	IRPOST-YAZD	Islamic Republic of Iran Post PJSC
+25264	AADP	Afagh Andish Dadeh Pardis Co. Ltd
+25306	INSTITUTE-ISIRAN	IsIran
+29068	UT-AS	University of Tehran
+29077	PARSCYBERIAN-AS	MOSHAVERIN PARSAYE BARIN Company Ltd.
+29079	IRNA-AS	IRNA
+29350	IRPOST-QOM	Islamic Republic of Iran Post PJSC
+29577	IUT-AS	Isfahan University of Technology
+30902	NEDA-AS	Moasese Gostaresh Etelaat Va Ertebatat Farhangi Neda Rayaneh
+31175	SEO	Securities and Exchange Organization
+31182	SB24-AS	Saman Bank PJSC
+31303	NIOC-AS	National Iranian Oil Company
+31476	MORVA-AS	Morva System Engineering Technical Company Private Joint Stock
+31549	RASANA	Aria Shatel PJSC
+34078	TN-AS	TOSE'EH ERTEBATAT NOVIN ARIA CO PJS
+34369	AS-SHATELMOBILE	Aria Shatel PJSC
+34412	SABA-HOST	Saba Abr Mizban LLC
+34513	TSTONLINE-AS	Tarashe Sabz Tehran Co. Ltd.
+34592	IRIPO-NET	Iranian Presidential Administration
+34636	LASER-AS	Asiatech Data Transmission company
+34837	IRANET-IPM	Institute for Research in Fundamental Sciences
+34871	PART-FINANCIAL-INFORMATION-PROCESSING	Part Financial Information Processing Co.
+34918	PISHGAMAN-DATACENTER	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+34947	ALIBABA-TRAVELS-COMPANY	Alibaba Travel Company (LTD)
+35043	ALLAMEH-UNIVERSITY-AS	Allameh Tabataba'i University
+35088	RAHYAB-AS	Rahyab Rayaneh Gostar
+35285	IRNIC-AS	Institute for Research in Fundamental Sciences
+35570	PARSCYBERIAN	MOSHAVERIN PARSAYE BARIN Company Ltd.
+35615	MEB-AS	Middle East Bank (PJSC)
+35690	IRANINSURANCE-AS	IRAN INSURANCE JOINT STOCK COMPANY
+35766	MABNA-CLOUD	Mizbani Dadehaye Mabna PJSC
+39074	IR-SEPANTA	Sepanta Communication Development Co. Ltd
+39164	FIDC	Dade Samane Fanava Company (PJS)
+39200	IRNICANYCAST-AS	Institute for Research in Fundamental Sciences
+39308	ASK-AS	ANDISHE SABZ KHAZAR CO. P.J.S.
+39364	HORMOZ-IT	Hormoz IT & Network Waves Connection Co. (PJS)
+39454	SINDAD	Sindad Network Technology PJSC
+39466	ASSABZ	Ahang Rayan Malayer Co. LTD
+39501	NGSAS-NEDAGOSTARSABA	Parvaresh Dadeha Co. Private Joint Stock
+39571	SADAD-AS	Sadad Informatics Corporation PJSC
+39650	ATRINCOMMUNICATION	Atrin Information & Communications Technology Company PJS
+41061	IZBANK	Iran Zamin Bank PJSC
+41152	AFTAB	Ertebatat Fara Gostar Shargh PJSC
+41620	IUSTCC-AS	Iran University Of Science and Technology
+41689	EDGE-NETWORK	Asiatech Data Transmission company
+41797	ACN-AS	Apadana Ceram Co PJSC
+41856	BITA	Pardazesh Rayaneh Bita Co.Ltd
+41881	FANAVA-AS	Fanava Group
+41900	NETAFRAZIRANIAN-ASN	Netafraz Iranian Ltd.
+42019	AFTAB	Aftab Communications and Informatics Private Joint Stock Company
+42043	BERTINATECHNOLOGYCOMPANY	Parsian High Tech Company PJSC
+42143	IR-IRANAIRPORTS	Iran Airports & Air Navigation Company (Private Joint Stock)
+42170	MOHANDESI-ERTEBATAT-DOURBORD-FARS-SERVCO-100-95-63	Pooya Parto Qeshm Cooperative Company
+42288	MIZBANDADEPARDIS	Shahkar Towse'e Tejarat Mana PJSC
+42337	RESPINA-AS	Respina Networks & Beyond PJSC
+42440	RDG-AS	Rayaneh Danesh Golestan Complex P.J.S. Co.
+42468	MIZ	Behin Ertebatat Faragir Co. Ltd
+42586	IRIB-AS	IRIB (Islamic Republic of Iran Broadcasting)
+42750	MARUN	Marun Petrochemical Co.
+42867	NIOCI-AS	National Iranian Oil Company PJSC
+42907	RIPI	Research Institute Of Petroleum Industry
+42915	SAPCO-AS	Engeneering Designing and Supply the parts of Iran Khodro PJSC
+42990	SADERAT-BANK	Bank Saderat Iran PJSC
+43005	FCP-CONSORTIUM	Pishgaman Tejarat Sayar Company (Private Joint Stock)
+43135	EIRIB	Moavenate rasaneh majazi seda va sima
+43211	DIGIKALA	Noavaran Fan Avazeh Co. PJS
+43212	PEJVAK-ERTEBATAT	Pejvak Ertebatat Atiyeh Roshan Company (P.J.S.)
+43233	FARANET	Fara Negar Pardaz Noor Khuzestan Co.JSP
+43245	DATAKIX	Datak Company LLC
+43343	FANAPTELECOM	Tose'h Fanavari Ertebabat Pasargad Arian Co. PJS
+43358	MCCI	Mobile Communication Company of Iran PLC
+43395	ERTEBATAT-DOORBORD-FARS	Pooya Parto Qeshm Cooperative Company
+43415	SITSCO-AS	Secure Infrastructure of Transactional Services Company PJSC
+43487	IR-SEP	Saman Electronic Payment Kish PJS
+43510	MEHVARMACHINE-AS	Mehvar Machine
+43528	BEHPARDAZ	Behpardaz Jahan PJSC
+43546	IRPOST-ALBORZ	Islamic Republic of Iran Post PJSC
+43657	NOVIN	Novin Insurance Co. PJS
+43689	FCA	Patron Technology Persia Ltd
+43754	ASIATECH	Asiatech Data Transmission company
+43965	TUMS-IR-AS	Tehran University of Medical Science
+44045	KICCC-ASN	Kish Iran Credit Card Corporation (Public Corporation)
+44090	MAHANNET-AS	Enteghal Dadeh Mahan Co. PJSC
+44208	FARAHOOSH	Farahoosh Dena PLC
+44243	SHOOKA	Iman Hamrah Behpardaz Company- Ltd
+44244	IRANCELL-AS	Iran Cell Service and Communication Company
+44285	SEFROYEKPARDAZENG-AS	Sefroyek Pardaz Engineering PJSC
+44375	AISDP	Asmanfaraz Sepahan Company (P.J.S)
+44400	IR-FCP	Ertebatat Sabet Parsian Co. PJS
+44410	ENTEKHAB-AS	Towse'eh Sarmayeh Gozari Entekhab Group PJSC
+44436	TED	Toosee Ertebatat Damavand
+44498	KISHITGROUP	Kish It Group Company Ltd.
+44531	AS12280	Rayanmehr Danesh Sanj Company Ltd
+44607	BORHANNOVINDEV	Khallagh Borhan Market Development for Creative Industries Co
+44609	FNA	Fars News Agency Cultural Arts Institute
+44650	BLUBANK	BISTALK TELECUMUNICATION SYSTEMS COMPANY (P.J.S.)
+44685	DEDSERVERNET	Patron Technology Persia Ltd
+44889	AZMA-AS	Farhang Azma Communications Company LTD
+44932	SABAIDEA	Fannavaran-e Idea Pardaz-e Saba PJSC
+44966	FANAP-INFRA-ASN	Zirsakht Fanavari Etelaat va Ertebatat Pasargad Aryan PJS
+44983	FARASOSAMANEHPASARGAD	Faraso Samaneh Pasargad Ltd.
+47162	QESHM-MOHANDESI-ERTEBATAT-DOURBORD-FARS-SERVCO-100-95-63	Pooya Parto Qeshm Cooperative Company
+47188	PRESSTV	Press TV Co.
+47216	TOOKANTECH	Ettelaat Fanavarn-E Tookan Co Ltd
+47262	HAMARA-AS	Hamara System Tabriz Engineering Company
+47285	PTP	Patron Technology Persia Ltd
+47308	DADE-PARDAZI-ARIA-SEPEHR-UTELCO	Web Gostaran Bandar Company (PJS)
+47330	MOBINNET-AS	Mobin Net Communication Company (Private Joint Stock)
+47376	WGB-LLC	Web Gostaran Bandar Company (PJS)
+47430	ARMAN	Arman White Water Way PJS
+47539	JALAL-MAZAHERI	Kimiya Ertebat Dana Company Ltd
+47554	ALMASNET-AS	Pardazeshgaran Almas Pasargad Co. Pjs
+47558	KNTU-AS	Kajeh Nasir Toosi University of Technology
+47603	DAMAVAND	Zirsakht Pishro Abr Damavand Private Joint Stock Company
+47643	BORHANMOBINDEV	Khallagh Borhan Market Development for Creative Industries Co
+47817	PSRGD-AS	Bank Pasargad PJSC
+47843	TANA-AS	TOSE'EH ERTEBATAT NOVIN ARIA CO PJS
+47981	IUMS-AS	Iran University of Medical Sciences
+47990	MOHANDESI-ERTEBATAT-DOURBORD-FARS-SERVCO-100-95-63	Pooya Parto Qeshm Cooperative Company
+48029	PARSDADE-NETWORK	NOAVARAN SHABAKEH SABZ MEHREGAN (Ltd.)
+48121	CRSIIS-ISFAHANIDC	Computer research center of Islamic seminary of Isfahan
+48147	AMINIDC	Asre Pardazeshe Ettelaate Amin Institute
+48159	TIC-AS	Telecommunication Infrastructure Company
+48203	NREN-IDC	Simorgh Scientific Network Services and Communication Company PJS
+48214	GAJNET-CDN-IRAN	Atis Omran Sevin PSJ
+48281	DARYAGROUP	Abr Tose'eh Darya Group Company PJSC
+48289	DSA-AS	Dadeh Pardazan Sabz Alborz Co.(P.J.S.)
+48309	AGS-AS	Ariana Gostar Spadana (PJSC)
+48356	IPROCESSINGINDUSTRY-ASN	Moein Dadosetad Golestan Co. (P.J S)
+48359	HESABGAR-AS	Hesabgar Pardaz Gharb PJSC
+48391	PDP	Pars Data Processing Company (LTD)
+48410	TEV	Tamin Ertebatat Venus PJS
+48431	MAXNET-AS	Bozorg Net-e Aria
+48434	TEBYAN	Tebyan-e-Noor Cultural-Artistic Institute
+48551	SINDAD	Sindad Network Technology PJSC
+48555	IRITCO-AS	Iranian Information Technology PJSC
+48597	ABRBARANIDC	Ali Abedi
+48601	NOVIN-VIRA	Mobtaker Tejarat Novin Vira Ltd
+48608	MELLAT-AS	Mellat Insurance Public Joint Stock Company
+48677	RAJMAN	Rajman Information Structures PJSC
+48715	SEFROYEKPARDAZENG-AS	Sefroyek Pardaz Engineering PJSC
+48762	IAA-AS	Iran Aseman Airlines PJSC
+48820	IRNIX-AS	Ali Niknam
+48898	KAUMS-ASN	Medical Science University Of Kashan
+48903	MEHRFCP	Rasaneh Mehr Vatan Co. PJS
+48944	ASKHALIJFARSONLINE	Khalij Fars Ettela Resan LTD
+49022	PM	Patron Technology Persia Ltd
+49099	TADBIR-AS	Tadbir Pardaz IT Group LTD
+49100	IR-THR-PTE	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+49103	IR-ASRETELECOM-AS	Asr-e Enteghal-e Dadeha Company (Private J.S.)
+49148	ADPDIGITAL-AS	Atieh Dadeh Pardaz PJSC
+49207	SANGANCO-AS	Sangan Khorasan Steel Mineral Industry Company (JSC)
+49228	HUOM	Hormozgan University Of Medical Sciences
+49382	PAYDA	FANAVARI HAMRAH PAYDA Co. ( Private J.S.)
+49433	RFB-AS	Bank Refah Kargaran
+49517	ASIA-INSURANCE	Asia Insurance Co. (Publicly Traded)
+49556	WEBDADE	Web Dadeh Paydar Co (Ltd)
+49596	FARANET	Fara Negar Pardaz Noor Khuzestan Co.JSP
+49613	AWP	Arian Web Pars
+49666	TIC-GW-AS	Telecommunication Infrastructure Company
+49676	SINDAD	Sindad Network Technology PJSC
+49680	DCI	Armaghan Rahe Talaie
+49792	AMIRKABIRUNIVERSITY	Amirkabir University of Technology
+49796	SHAPARAK	Shaparak Electronic Card Payment Network Company PJS
+49801	SOTOON-CLOUD-INFRASTRUCTURE	Hezardastan Unit Cloud Computing PJSC
+49847	RAYAZMA-AS	Pardazeshgar Ray Azma Co. Ltd.
+49872	JAHANONLINE	Jahan Ruye Khat PJSC
+49906	KISHITGROUP	Kish It Group Company Ltd.
+49936	BEHSA	Behsa Communication & Development Co. (Ltd.)
+49972	FANHAB	NAMAVARAN e ASR e Novin Information Technology (FANHAB) Private Joint-Stock Co
+50000	LOTUSTEL	Parsian Hamrah Lotus Co.(Private Joint Stock)
+50041	MIZBANCLOUD	Saba Abr Mizban LLC
+50057	PARVAZ-SYSTEM	Parvaz System Information Technology Company (Ltd)
+50114	KAIC	Sanaye Khodrosazi Kerman (Kerman Car Industry) PLC
+50160	BSG-AS	Behin Saman Gostar Ltd.
+50177	SHETAB	SHETAB INFORMATION PROCESSING CO
+50259	ARMANNET	Information Technology ArmanNet PLC
+50269	GUILANET	GuilaNet
+50460	IBTO	Iranian Blood Transfusion Organization (IBTO)
+50548	RASAABRPARDAZESHIRANIAN	Rasa Abr Pardazesh Iranian
+50558	SYSTEC-AS	Rayaneh Pardazan Baran Co. Ltd.
+50692	IKCO-AS	Iran Khodro Co. P.J.S.
+50722	IR-IX-ASN	Telecommunication Infrastructure Company
+50733	BINA-AS	Ertebat Gostaran Bina PJSC
+50749	YAGHOOT	Yaghoot Pars Asia Cooperative Company
+50795	DOTIN	Datis Arian Gheshm Software Company PJSC
+50810	MOBINNET-AS	Mobin Net Communication Company (Private Joint Stock)
+50855	RQBANK-AS	Resalat Interest-free loaning Bank PJS
+50992	IR-IXP-ASN	Telecommunication Infrastructure Company
+51026	MOBINHOSTINFRASTRUCTURE	Dade Pardazi Mobinhost Co LTD
+51074	MABNA	GOSTARESH-E-ERTEBATAT-E MABNA COMPANY (Private Joint Stock)
+51119	TCI	Iran Telecommunication Company PJS
+51130	JN-AS	Homaye Jahan Nama Co. ( Private Joint Stock)
+51168	GTEP-AS	Greater Tehran Electric Power Distribution PJSC
+51235	ADG-AS	ARAAX DADEH GOSTAR information and communication Development Co (Private Joint Stock)
+51241	IRPOST-TEH	Islamic Republic of Iran Post PJSC
+51280	AS51280	Parsian Electronic Commerce PJSC
+51355	TORKANET	Orum Torkan Rayaneh LLC
+51411	AFRA-RASA	Toos-Ashena Pjsc
+51431	IR-AVABARID-AS	Rasaneh Avabarid Private Joint Stock Company
+51433	ASIATECH-DC-CUSTOMER	Asiatech Data Transmission company
+51460	SINA-AS	Sina Bank
+51469	PETIAK	Petiak System Co JSC
+51554	POGC	Pars Oil & Gas Company (Private Joint Stock)
+51618	ENBANK	Eghtesad Novin Bank PJSC
+51732	MAPNA-AS	MAPNA Power Plants Development & Construction PLC
+51759	PIROOZLEEN	Pirooz Leen LLC
+51777	ALBORZ-AS	Alborz Insurance Company
+51785	KARAFARIN-AS	Karafarin Bank Plc.
+51788	PARTPAYAM	Part Payam Paya LLC
+51828	IR-T-10	Iran Telecommunication Company PJS
+51889	GPDN-AS	Gostaresh Pardazesh Dana Negar Co.(PJSC)
+51897	MIHAN	MIHAN COMMUNICATION SYSTEMS CO. LTD
+52049	IRANIANNET	Iranian Net Communication and Electronic Services Co PJS
+52070	PARSIAN-BANK	Parsian Bank (Public Joint-Stock)
+52133	IRPOST-BOUSHEHR	Islamic Republic of Iran Post PJSC
+52134	IRPOST-ILAM	Islamic Republic of Iran Post PJSC
+52135	IRPOST-ARDABIL	Islamic Republic of Iran Post PJSC
+52136	IRPOST-AZSHARGHI	Islamic Republic of Iran Post PJSC
+52137	IRPOST-AZGH	Islamic Republic of Iran Post PJSC
+52140	UNHCR-IR-AS	United Nations High Commissioner for Refugees
+52155	CASPIAN-LIR	Caspian Applied Systems Services Supplying Company (Private Joint-Stock)
+52196	TREC-AS	Tehran Regional Electricity Joint Stock Company
+52209	LORDVPSNLNETWORKNL	Atis Omran Sevin PSJ
+56375	IKRF	Imam Khomeini Relief Foundation IKRF
+56402	DADEHGOSTAR-AS	Dadeh Gostar Asr Novin P.J.S. Co.
+56461	IR-FAVA-ISF	Information Technology Organization of Isfahan Municipality
+56466	BAHAR-SAMANEH-SHARGH	Pars Fonoun Ofogh Information Technology and Communications Company LTD
+56486	QOM-MUNICIPALITY	Qom Municipality
+56495	MEHRAVA-2	MEHR AVA GOSTAR PARSIAN INFORMATION ENGINEERING CO. LTD
+56503	BADR-AS	PJSC Badr Rayan Jonoob
+56547	TMUNICIPALITY-AS	Tehran Municipality ICT Organization
+56548	NEGINTEL-AS	Negin Ertebatate Ava Company PJS
+56616	SHARIF-AS	Tarahan Shabake Sharif LTD
+56632	ARYANSATELLITE	Aryan Satellite Co. (Private Joint Stock)
+56660	POOYANPISHROLARESTAN	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+56703	MEHRAVA	MEHR AVA GOSTAR PARSIAN INFORMATION ENGINEERING CO. LTD
+56749	ROSHANGARANERTEBATATRAYANEH	Roshangaran Ertebatat Rayaneh PJSC
+56765	SBU-AS	Shahid Beheshti university
+56861	IRITCO	Iranian Information Technology Company PLC
+57027	ARIA	Aria Jahangiri Far
+57067	IRDC-AS	KEYANA Information Technology Co. Ltd.
+57218	RIGHTEL	Rightel Communication Service Company PJS
+57230	ARIAWEBCO-AS	Aria Web Development LLC
+57235	CHAPARRASANEH	Chapar Rasaneh LLC
+57241	MASKANBANK	Maskan Bank
+57292	ITRC	ICT Research Institute (Iran Telecommunications Research Center ITRC)
+57298	POUYASAZAN	Pouyasazan Fanavari-ye Ettela'at LLC
+57366	IRPOST-ESFAHAN	Islamic Republic of Iran Post PJSC
+57385	IRPOST-GILAN	Islamic Republic of Iran Post PJSC
+57386	IRPOST-S-KHORASAN	Islamic Republic of Iran Post PJSC
+57387	IRPOST-MAZANDARAN	Islamic Republic of Iran Post PJSC
+57391	LASER-IDC	Asiatech Data Transmission company
+57405	MIHAN-NOC2	MIHAN COMMUNICATION SYSTEMS CO. LTD
+57457	ASAN-AS	Asan Pardakht Persian Co. LTD
+57461	ERTEBATATDOORBORD	Poshtkar Rayaneh Kharg Company PJS
+57474	NAZHIN	Nazhin Sepahan IT and data processing plc
+57497	FARASOSAMANEHPASARGAD	Faraso Samaneh Pasargad Ltd.
+57543	SHABAKIEH	Shabakieh Isfahan Co PJSC
+57563	MUI	isfahan university of medical sciences & health services
+57574	AGRIBANK-AS	Agriculture Bank PJSC
+57577	TAVANIR	Iran Power Generation transmission & Distribution Management Co.
+57625	EGRK	Pardazeshgaran Almas Pasargad Co. Pjs
+57669	NRP-TEKNOLOJI-DDOS-PROTECTION	Negah Roshan Pars Company (PJS)
+57687	PERSIANTOOLS	Abzarhaye Farsi Shabakeh Co. LTD.
+57745	TMU-ASN	Tarbiat Modares University
+57755	NARIN	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+57816	SAMEN	Samen Ertebat Asr Co. (P.J.S.)
+57831	MANISAFA	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+57880	IR-BARTAR	Bartar Andishan Avaye Bandar PJSC
+57935	NRP-TEKNOLOJI	Negah Roshan Pars Company (PJS)
+57986	SIGMA	Sigma IT Infrastructures Development Co. (Ltd.)
+58030	SORATGOSTARABRDATISLTD	Sorat Gostar Abr Datis LLC
+58053	TAMIKCO-AS	Tam Iran Khodro Company
+58080	HOOR	Honar Rayaneh Pooya Andisheh PJSC
+58081	BCN	Baloot Communication Network Private Limited Company
+58085	TCE-ASN	Iran Telecommunication Company PJS
+58104	UI	University of Isfahan
+58121	ARYAPARS	Arya Pars Internet Gostar LLC
+58125	TPO-AS	Trade Promotion Organization Of Iran
+58142	RASANE-AS	Mizban Dade Pasargad LLC
+58152	MAROONHOST	Woshka Niknam
+58161	IRPOST-FARS	Islamic Republic of Iran Post PJSC
+58167	IR-TAHA	Productive Distributive Farzanegan Dadeh Pardaz Taha Cooperative Company
+58168	IRPOST-KHUZESTAN	Islamic Republic of Iran Post PJSC
+58169	IGMC-AS	Iran Grid Management Company (IGMC)
+58192	DDOS-PROTECTION-GAJNET	Atis Omran Sevin PSJ
+58200	IRPOST-ZANJAN	Islamic Republic of Iran Post PJSC
+58201	IRPOST-SEMNAN	Islamic Republic of Iran Post PJSC
+58205	IR-PARTMEHR	Part Mehr Iranian High-tech and Telecommunication Cooperative
+58216	POYAN-PISHRO-LARESTAN	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+58224	TCI	Iran Telecommunication Company PJS
+58248	IRPOST-MARKAZI	Islamic Republic of Iran Post PJSC
+58249	SKYDRAGONCOMPANYWITHLIMITEDLIABILITY	Sky Dragon Company With Limited Liability
+58256	REFATEC	Rayaneh Gostar Farzanegan Ahwaz Company LTD.
+58262	NRP-NETWORK	Negah Roshan Pars Company (PJS)
+58263	IRPOST-LORESTAN	Islamic Republic of Iran Post PJSC
+58303	IR-RASANAPISHTAZ	Rasana Pishtaz Iranian Service Cooperative Co.
+58331	AFRA-IR	Rayaneh Asr-e Ertebat Bam Technology and Engineering Cooperative Co
+58333	SAMANINSURANCE-AS	Saman Insurance Co. (Public Joint Stock)
+59431	RAV-NET-01	Ravand Tazeh Co .PJS.
+59441	HOSTIRAN-NETWORK	NOAVARAN SHABAKEH SABZ MEHREGAN (Ltd.)
+59442	SSJCO	GOSTARESH-E-ERTEBATAT-E MABNA COMPANY (Private Joint Stock)
+59481	ERFANNETFARSINTERNETANDSUPPORTSERVICESCOMPANY	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+59501	RAHBORDHOOSHMAND-SHAHR-AS	Rahbord Houshmand Shahr PJSC
+59506	IR-SUMS	Shiraz University of Medical Science and Health Care Services
+59553	JAHROMUNIVESITYOFMEDICALSCIENCES	Jahrom Univesity Of Medical Sciences
+59573	SARISYSTEMBANDARABASCOMPANY	Sari System Bandarabas Company LLC
+59587	IR-T-10	Iran Telecommunication Company PJS
+59623	ZARIN-AMOL-GOZAR	Zarrin Amol Gozar Technology Development Company Ltd
+59628	TCGOL	Iran Telecommunication Company PJS
+59635	DADEHPARDAZANMOJTAMEHORMOZCOMPANY	Dadeh Pardazan Mojtame Hormoz Company Ltd.
+59643	AS-SDNC	Abr Afzar Sedna Ertebat Company (LTD.)
+59654	FPGC-AS	Fars Province Gas Company (PJS)
+59691	PCOMTELECOM	Pouya shabakeh Asr Co. (LTD.)
+59703	IRTRANSIT1	Parvaresh Dadeha Co. Private Joint Stock
+59708	RAYANHAMAFZA-AS	Rayan Hamafza Company Public Joint Stock
+59754	BIM	Bank of Industry and Mine PJSC
+59757	SARMADINS-AS	Sarmad Insurance PJSC
+59794	AKU-ASN	Amirkabir University of Technology
+59797	IPMI-AS	Industrial Projects Management Company (P.J.S) of Iran
+59838	NAK-AS	Naghsh Awal Keyfiat PJSC
+59882	PERSIA-ASN	Persia System Kashan Ltd
+59884	PTC-AS	PERSIA TELECOM COMPANY
+59912	ZNU-AS	University of Zanjan
+59914	GERASHINFORMATIONTECHNOLOGY	Gerash Information Technology Co
+59961	RMTO-AS	Road Maintenance & Transportation Organization
+59962	SHIRAZUNIVERSITY-ASN	Shiraz University
+59968	SEGAL	Avaye Resaye Iranian Co. Ltd
+60014	ABRAMAD	Abramad Technological Infrastructures Development Company PJS
+60077	AT-CLOUD	Asre Dadeha Asiatech
+60138	NAROON	Naroon Intelligent Communications LTD.
+60148	ITO-AS	Iran Information Technology Company PJSC
+60178	IRANIANWEBMAN-NETWORK-TECHNOLOGY-LTD	Mohammad Sheikhe Sajadie
+60248	MOBINONE	Sefroyek Pardaz Engineering PJSC
+60249	IRPOST-LASHGAR	Islamic Republic of Iran Post PJSC
+60256	MEGANETWORK-ASN	E-Money Net Developers 24 Company Private Joint Stock
+60315	TSETMC	Tehran Securities Exchange Technology Management Co. PLC
+60340	SAIPA-AS	Iranian company of Saipa automobile manufacturing Public Joint Stock
+60374	JAHESH-SERVER	Aria Web Development LLC
+60394	CDN-MIZBANCLOUD	Saba Abr Mizban LLC
+60407	TOURISMBANK-AS	Tourism Bank (Public Joint Stock)
+60423	DERAK-CLOUD-PJSC	E-Money Net Developers 24 Company Private Joint Stock
+60495	SLS-AS	Smart Land Solutions Co Ltd.
+60512	IME-AS	Bours Kalay Iran PJSC
+60516	GHAVAMIN-AS	Bank Ghavamin (Public Joint Stock)
+60562	FAS-AS	Ministry Of Health and Medical Education
+60577	BEHVAR	Behvar Engineering Design Co.
+60605	ECDCO	Damavand Electronic Card Company (Private J.S)
+60627	RA-AS	Rayankadeh Apadana Company Ltd
+60631	PARVASYSTEM	Vandad Vira Hooman LLC
+60637	FANAVACARD	Fanava Group
+60638	ISC-NET	Informatics Services PJSC
+60778	PSM	Patron Technology Persia Ltd
+60786	AVAMEHR-ASN	Ava Mehr Informatics Company (Private Joint Stock)
+60811	SAIPAYADAK-AS	Saipa Yadak Co. PLC
+60887	IRISA-AS	International Systems Engineering & Automation Company PJS
+60932	DABCO	DADE PARDAZAN AVAYE BANDAR COMPANY
+60976	POL	Parsan Lin Co. PJS
+61008	MIHAN-POP3	MIHAN COMMUNICATION SYSTEMS CO. LTD
+61036	FANAVADP-AS	Fanava Group
+61055	IRANHOST-AS	Roshangar Rayaneh Tehran Co. Ltd.
+61061	PARS-ONLINE	Parsan Lin Co. PJS
+61129	IAUN	Islamic Azad University
+61173	GWSN-AS	Green Web Samaneh Novin PJSC
+61176	CDI-AS	City Development and Innovation PJSC
+61209	USB-AS	University of Sistan and Baluchestan
+61239	NRDC-AS	Naji Research & Development Company Private Join-Stock
+61246	IRIMO-AS	IRAN METEOROLOGICAL ORGANIZATION
+61248	IR-FUM	Ferdowsi University of Mashhad
+61250	AYANDEHBANK	Ayandeh Bank
+61362	MASHHAD-MUNICIPALITY-ITC	Mashhad Municipality Information Technology and Communications Organization
+61386	TASNIM-AS	Ati Sazan Farhang Tasnim Intitute
+61391	IR-NERN	Simorgh Scientific Network Services and Communication Company PJS
+61962	IR-STSP	Sepahan Mapna Equipment Engineering and Manufacturing PJSC
+61974	LOTUSNET	Lotus Net Company (Ltd.)
+62039	MAPNA-AS	Iran Power Plant Projects Management (MAPNA) PJS
+62048	ACAI	Avini cultural and Art Institute
+62132	MANA	MEHREGAN ERTEBATAT NOVIN ASIA CO.
+62137	MANZOOMEH	Manzoomeh Negaran Co. (PJS)
+62140	RIGHTEL-DC	Rightel Communication Service Company PJS
+62157	NICI-AS	National Iranian Copper Industry Company PJS
+62173	SEPEHR	Sepehr Saye Ban Shokoufaei Company (ltd)
+62196	RAYANRAVESH	Rayan Ravesh Sena Ltd
+62198	ACFC-AS	Melal Credit Company (Public Joint Stock)
+62229	FNA-CDN	Fars News Agency Cultural Arts Institute
+62238	SINAICT	Sina Financial & Investment Holding Co (PJS)
+62250	ATINET	SINA ATINET Company (Ltd)
+62263	HOOSHERTEBAT	Ertebat Gostaran Rangin Kaman Co. Ltd
+62265	MAHAN-AIR-AS	Mahan Air PJSC
+62284	ARIANET-ABAZAR	ARIYA NET ABAZAR PJSC
+62318	BIMEH-MA-AS	Bimeh Ma PJSC
+62334	IR-GULFCLOUD-V4-01	Seyed Amir Tabatabaei Anaraki
+62367	PNA-AS	Pardakht Nowin Arian PJSC
+62375	RAYANEGAR	Raya Negar Radin Namdar Information and Technology Company (LTD)
+62401	ALI-HAJYANI	Ali Hajyani
+62442	DADE-SAMANE-FANAVA	Dade Samane Fanava Company (PJS)
+64399	AZMA-IDC	Farhang Azma Communications Company LTD
+64414	IRASANEH	Rasaneh Ayandeh Iranian Co PJS
+64422	SIMRA-AS	SIMA RAYAN SHARIF COMPANY (LTD.)
+64428	MIZBANWEBPAYTAKHT-EHOST	Mizban Web Paytakht Co. Ltd.
+64434	IRANICASERVER	Mizban Amvaj Sahel Sepehr Bushehr PJSC
+64458	ONLINESERVER	Mizban Dade Pasargad LLC
+64460	OCS-AS	Omid Computer Services Co. (PJS)
+197207	MCCI-AS	Mobile Communication Company of Iran PLC
+197330	PARMINCLOUD-ANYCAST	PARMIN CLOUD COMPUTING LLC
+197343	TRLCO	Toloe Rayaneh Loghman Educational and Cultural Co. LTD
+197787	MEHRAN-HEIDARI	Mehran Heidari
+197937	HIDATA	Mizban Dadeh Roham Co
+197946	ANYCAST	Amnpardaz Soft Corporation
+198154	PARSABR	Pars Abr Toseeh Ertebatat LTD
+198341	EZS	Consumers Cooperative Company of Employees of Esfahan Zobahan Company
+198357	PADIDAR	Padidar Technology PJSC
+198569	RAHANET-AS	Rahanet Zanjan Co. (Private Joint-Stock)
+198926	FAZEL	Fazel Rezaei Kalantari
+199082	FAVARAZAVI-AS	Razavi Information and communication technology company Plc
+199137	ANRZ	Ali Norouzi
+199467	HOSSEIN-ZANGOOEI	Hossein Zangooei
+199495	MABNATEJARAT	Mabna Tejarat Economic Development Group Company-Ltd
+199633	FARADAST	Faradast Energy Falat Co. (Private Joint-Stock)
+199690	ABRI	PARDAZESH ABRI RISMAN LTD
+199849	APA-AS	Gostaresh Etrtebatate Apadana Ltd.
+199983	HOOSHMAND-SHABAKE-DEZ-NET-CO-LLC	Hoshmand shabake dez net
+200116	VAHIX-INFRASTRUCTURE	ABBASI Vahid
+200252	CHAKAVAK	Chakavak Pardazesh Hooshmand Alborz
+200296	HOSTANDSERVERPROVIDER	Dadeh Gostar Sina Shiraz PJSC
+200312	GOLRANG-SYSTEM-CO	Golrang System Co. P.J.S
+200324	MIZBANABRI	Mizban Abri Iman Iranian LLC
+200370	FPCC-AS	Farzanegan Pars Communications Company PJS
+200376	TVEDC	Tehran Electric Energy Distribution
+200406	BERBIDSERVER	Javid Berbid Mamasani Information Technology Company PJS
+200436	TEHRANGAMING-COM	Patron Technology Persia Ltd
+200530	RAZAVIHOSPITAL	Razavi Hospital
+200554	KIMIACLOUD-AS	Dade Pardaz Kimia Pouyesh PJS.
+200645	FARAERTEBATMABNA	Fara Ertebat Mabna PJS
+200785	NANO	Nano Systems Engineering Ltd.
+200796	DPA-AS	Data Pardaz Afraz Private Joint Stock Company
+200816	PKA	Pishgaman Kavir Asia Private Joint Stock
+201015	ARYASASOL	Pishgaman Toseeh Fanavari Etelaat Va Ertebatat Jonoub (Joint Stock Company)
+201150	DIDEHABNNET	Didehban Net Company PJS
+201194	DIGITALVPS	Nahor Hadish Design and Architecture Co. Ltd
+201227	ONLINESERVER	Mizban Dade Pasargad LLC
+201259	PEP-ASN	Pardakht Electronic Pasargad (P.J.S)
+201287	SEPIDHOUSH	Sepid Housh Abri Co. Ltd
+201295	VOLCAN	Shabakeh Ertebatat Artak Towseeh PJSC
+201309	SHAYAN-FARAHMAND	Morteza Imani Bidgoli
+201442	IRCAO	IR IRAN Civil Aviation Authority
+201452	MACRONET-CO	Ramtin Ecommerce Development LTD
+201540	PJCO	Pishgaman Toseeh Fanavari Etelaat Va Ertebatat Jonoub (Joint Stock Company)
+201634	SHETABAN	Mizban Dade Shetaban Co. (Ltd)
+201689	LAMERDICT1	Lamerd Information & Communication Technology Co. ltd
+201691	WEIDE	Fannavari Etelaate Samane Kavoshgar Ide Ltd.
+201703	MAHANSERVER	Andisheh Sabz Mahan Co. Ltd
+201810	ARTANET	AmirHosein Karimi
+201871	TIC-AS	Tehran Internet Co.
+201999	SERVERPARS	Fanavari Serverpars Argham Gostar Company Ltd.
+202029	VIRAK	Taknet Afzar Aftab PJSC
+202251	PADIZ-DADERESAN-COMPANY	Padiz-Daderesan-Company
+202319	SOTOON-CDN	Hezardastan Unit Cloud Computing PJSC
+202368	AGAH	Hezardastan Unit Cloud Computing PJSC
+202391	AFRARASA-AS-1	Cooperative Afra ertebatat-e-sabet-e Rasa Co
+202468	ABRARVAN-AS	Noyan Abr Arvan Co. ( Private Joint Stock)
+202571	KHARAZMI-AS	Kharazmi University
+202601	PARDIS-EC	Pardis Etelaresan Sepehr Employee's Cooperative Co.
+202684	PAYA-ASN	Paya Communication Industries (PJSC)
+202697	QOM-MUNICIPALITY-ICT-ORGANIZATION	Homaye Jahan Nama Co. ( Private Joint Stock)
+202735	CRA	Communication Regulatory Authority
+202788	KWPA	Khuzestan Water and Power Authority Co. PJS
+202797	ANYCAST-RESOURCES	Fanavari Serverpars Argham Gostar Company Ltd.
+202798	EITAA-MESSENGER	Andisheh Yavaran Tamadon Emrooz LLC
+202807	AS42337	Navid Bakzadegan Tabrizi
+203000	AMIN-ASIA	Asiatech Data Transmission company
+203010	MEHRFCP-1	Rasaneh Mehr Vatan Co. PJS
+203014	IRANCHAMBER	IRAN CHAMBER OF COMMERCE INDUSTRIES MINES and AGRICULTURE
+203024	GAMELAB	Shakiba Teb Medical Technology LLC
+203026	PORTS	Ports And Martime Organization
+203100	IMANSAMANEH	Iman Samaneh Sepehr LLC
+203102	KMU	Kerman University of Medical Sciences
+203162	CHARISMA	Charisma Financial Information Processing PJSC
+203229	NAHAYATNEGAR	Nahayat Negar Brokerage Co LTD
+203247	AUOS	Islamic Azad University
+203392	AYANDEHGOSTAR	Ayandeh Gostar Bastak Co. (Private Joint Stock)
+203433	ARIYASAMANESAZ	Ariya SamaneSaz FahimNegar Pars Co. Ltd
+203558	FANAP-DC-AS	Tose'h Fanavari Ertebabat Pasargad Arian Co. PJS
+203616	PAYAKIANPARHAM	Paya Kian Parham Co. (PJS)
+203638	NEDC	Noavaran Ertebatat Douran Company (PJS)
+203684	IMEN-SANAT	Imen Sanat Novin Alighapoo Private Joint Stock Company
+203694	BEHPARDAKHTMELAT	Beh Pardakht Melat Co PJS
+203798	MUMS	Mashhad University of Medical Sciences
+203895	PUZZLENET	Pardazeshgaran Etelat Zaban Layeha Co Ltd
+203900	FARAERTEBATMABNA	Fara Ertebat Mabna PJS
+203916	AVINA-GROUP	Hamed Manavi Haghighi
+203951	TOSAN	Toseh Samanehay-e Narmafzari-e Negin (Tosan) PJSC
+204001	YAZDUNI	Yazd University
+204079	SAHRA	Rahpoyan Pardazesh Gostar SAHRA (P.J.S)
+204104	GSC	Giti Secure Cloud LLC
+204105	PAYABASTAR-AS	Paya Bastar Arina Co. Private J.S.
+204203	SEPEHR-SABZ-DC-TEH	Atrin Information & Communications Technology Company PJS
+204213	NETMIHAN	Netmihan Communication Company Ltd
+204270	POORIA	Pouria Jahangirifar
+204377	DAYAN-SHABAKEH	Ertebatdehi Ilam Technical & Services Company PJS
+204393	FARANET-KAVOSHGARAN-AFTAB	Fara Net Gostar Kavoshgaran Aftab
+204402	COMPANY	Saeed Boroumandfar
+204499	ERTEBATDEHI-ILAM	Ertebatdehi Ilam Technical & Services Company PJS
+204533	SOTOON-CLOUD-INFRASTRUCTURE-DC2	Hezardastan Unit Cloud Computing PJSC
+204544	MOBINHOST	Dade Pardazi Mobinhost Co LTD
+204650	ERTEBATATESABETEAVAARVAND	Toloe Rayaneh Loghman Educational and Cultural Co. LTD
+204686	MSC	mobarakeh steel company
+204687	SAMAN-AS	Saman Air Services (Private joint stock)
+204721	MILAD	Milad Mohammadi
+204781	IME-ASN1	BOURS KALAYE IRAN PJSC (Iran Mercantile Exchange)
+204787	NOVINBONYAN	FANAVARAN NOVIN BONYAN PASARGAD Co. (psj)
+204812	PARSTAMIN-AS	Pars Tamin Navid Company (Private Joint-Stock)
+204813	SHAHREKORD-UNIVERSITY	Shahrekord University
+204834	SHABAKIEH-ESFAHAN	Shabakieh Isfahan Co PJSC
+204865	SHABAKIEH-AYRIK	Shabakieh Isfahan Co PJSC
+204904	ART-UNIVERSITY	University Of Art
+204955	VISTASAMANEHASA	Vista Samaneh ASA Company (PJS)
+204981	PADISAR-AS	Padisar Informatics PJSC
+204999	ROOYEKHAT	Rooyekhat Media Company Ltd
+205061	ZAMANI-ASN	Cooperative Afra ertebatat-e-sabet-e Rasa Co
+205118	IME-ASN4	BOURS KALAYE IRAN PJSC (Iran Mercantile Exchange)
+205134	DORSACLOUD	Dorsa Expert System PJS
+205176	ARYAHAMRAH	Arya Hamrah Samaneh PJS
+205207	ABRENIK-CLOUD	Padiz Dadeh Resan PJSC
+205217	DATAPARDAZ	Dadeh Pardaz Pouya-e Sharif LLC
+205229	WIRELESS-CLIENT	Rahnamoun Rayaneh Ertebatat Company (Ltd.)
+205256	FARMAD	Farmad Salamat Paras co. LLC
+205415	HOSSEINASHRAFSEMNANI	Hossein Ashraf Semnani
+205490	RAI	Railways of Islamic Republic of IRAN
+205521	RAHYAB	Rahyab Payam Gostaran Co. P.J.S
+205536	TENP	Tejarat Electronic Nojhan Pardazesh LLC
+205550	TCEC-AS	Tejarat Iranian Technology infrastructure PJSC
+205560	AGAH-GROUP	Agah Brokerage Company (P.J.S)
+205585	ARVANCLOUD-CDN-IR	Noyan Abr Arvan Co. ( Private Joint Stock)
+205588	DAFTARE-TABLIGHATE-ESLAMI	The Islamic Propagation Office of Qom Seminary
+205622	IHIO	Iran Health Insurance Organization
+205643	CENTINSUR	Central Insurance of Iran and Insurance Operations JSC
+205647	AFAGH	PARDIS FANVARI PARTAK LTD
+205833	IR-AL-MUSTAFA	Al-mustafa International University
+205837	SADADPSP-AS	Sadad Electronic Payment Company P.J.S.
+205857	RASANEH-MELLI	IRIB (Islamic Republic of Iran Broadcasting)
+205883	IR-MAPNAOM	Mapna Power Plant Operation and Technical Support PJSC
+205894	EDBI-AS	Export Development Bank of Iran - Public Joint Stock
+205899	HAMIDVAFAEI	Khadamat Ertebati Pishkhan Arvin Chenaran Co.LLC
+205965	MOJTABA	Mojtaba Sohrabi
+206065	FDI	Tose'h Fanavari Ertebabat Pasargad Arian Co. PJS
+206217	ICASAT	Pars Car International Communication Age PJSC
+206325	FANAVARIETKA	Shabakieh Isfahan Co PJSC
+206345	AAK-AS	Ayandeh Afzayeh Karaneh Co PJS
+206367	RISMAN	ERTEBATAT SHABAKEH RISMAN Ltd
+206388	ERTEBATATAZINKIA	Gostaresh Ertebat Azin Kia Company PJSC
+206443	SEWIM-CLOUD	Sasan SalehZadeh
+206495	IR-RESANEHPARDAZ	Gostaresh Ertebat Azin Kia Company PJSC
+206507	NOAVARAN	Noavaran System Sarv Co.Ltd
+206596	NOOR-IDC	Computer Research Center of Islamic Sciences
+206635	EBTEKARANDISHAN	Homaye Jahan Nama Co. ( Private Joint Stock)
+206647	IRANVM	Arsan Technology Development Co Ltd
+206692	FAVA-TABRIZ-MUNICIPALITY	Information and Communication Technology Organization of Tabriz Municipality
+206840	FAVAPAYAM	Favapayam Pars Co. Ltd
+206854	SUNNET	Lesun communication furtherance engineers Co (Ltd.)
+206862	MMR	Fereidoon Hedayatinia
+206929	PEDC	Gostaresh Energy Pasargad Company (PJS)
+206931	DICL	Dana Insurance PJSC
+207125	DGPCO	Dadeh Gostar Parmis PJS Company
+207141	NAKHLJONOOB	Ertebat Gostare Nakhl Jonoob Company PJSC
+207350	FARATECHNOLOGY	Arshia Asadi
+207381	AFRARASA-AS-2	Cooperative Afra ertebatat-e-sabet-e Rasa Co
+207409	STTS	Simorq Tejarat Integrated Systems PJSC
+207655	DTCS	Day Telecom Company (ltd.)
+207680	PDC1	Pars Databan Co
+207724	WEBDADE	Web Dadeh Paydar Co (Ltd)
+207796	SOURENA	Sourena Pardazesh Arya Software co. LLC
+207817	IR-SEP	Saman Kish Electronic Payment Company
+207897	IMENSANA	Gostaresh Ertebat Azin Kia Company PJSC
+207920	FEREIDOON-HEDAYATINIA	Fereidoon Hedayatinia
+208005	RAIMUN-SYSTEM	Gostaresh Ertebat Azin Kia Company PJSC
+208048	MAHANNOVIN	Tejarat Pardaz Mahan Novin Co. Ltd
+208072	ELIGASHT	Eligasht Air Travel & Tourist Services Company Limited
+208124	IR-NEGINNET	Negin Narmafzar Asak Research and Information Cooperative Company
+208161	PARSVDS	Pars Shabakeh Azarakhsh LLC
+208173	MAYA	Maya Rayaneh Ravagh PJSC
+208231	SETARE-AVAL	Pardis-e BeinolmelalNetwork Support Company (P.J.S)
+208246	IFB-AS	Iran Fara Bourse Co. (Public Joint Stock)
+208254	DIDGAH	Tehran Didgah Company Ltd
+208264	FIRESERVER	HAMED SHIRVANI BAGHERI
+208268	PARVAZSYS	Parvaz System Information Technology Company (Ltd)
+208412	TAMIN-EJTEMAEE	Social Security Organization
+208492	KARANEH	Ayandeh Afzayeh Karaneh Co PJS
+208493	PASARGADBANK	Pasargad Bank PJSC
+208519	SAZMAN-SANJESH	Sazman Sanjesh
+208555	MOBINHOST	Dade Pardazi Mobinhost Co LTD
+208560	SEPEHRNET	SEPEHR NET IRANIAN PJSC
+208593	TOSAN-TECHNO	Tosee Fan Afzar Tosan PJSC
+208651	SHAHR-AS	Shahr Bank PJSC
+208675	ZARINPAL	Hamrah Pardaz Zarin PJS
+208703	CSDI	Central Securities Depository and Funds Settlement Public JSC
+208742	NAVACO	Navaco information technology company (P.J.S.)
+208828	PISHGAMAN-FCP	Pishgaman Toseeh Ertebatat Company (Private Joint Stock)
+208896	IR-ADA-AS	Asr-e Danesh Afzar Company (Private J.S.)
+208940	RAHKARPARDAZ	Ashraf Rahimi Khorasgani
+209079	IKAC	Imam Khomeini Airport city company
+209227	TAMIN	Green Web Samaneh Novin PJSC
+209279	POSHTVAR-AS	Padideh Sazan Poshtvar Co. PJS
+209459	ABR-ARVAN-AS	Noyan Abr Arvan Co. ( Private Joint Stock)
+209462	HOSCO-AS	South Hormozgan Steel PJSC
+209544	POUYA-ANDISHAN-RASAM-RAYAN	Kargozari Mobin Sarmaye PJSC
+209596	SAMANTEL	Kish Cell Pars Co. (PJS)
+209638	PTCO	Parsian Technology Innovative Solution Co. PJS.
+209782	DPMOBINIDC	Dade Pardazi Mobinhost Company Ltd
+209783	SEGALNET	Avaye Segal Net Co. PJS
+209814	AFTAB	Faragostar Shargh Communication Company PJS
+209836	NHCO	Toesegaran Shabakeh Arseh Novin Ltd
+209849	IUT-AS	Isfahan University of Technology
+209941	MOBILET	Saman Smart Financial Solutions JSC
+210064	DIMIT-NETWORK-TECHNOLOGY	Dimit Network Technology Company LLC
+210288	ARANIK	Aranik Communications Technology PJSC
+210392	ARIAOXIN-AS	Azarakhsh Ava-e Ahvaz Co
+210405	VIDC	Vira Cloud DataCenter PJSC
+210427	VANDAD	Vandad Vira Hooman LLC
+210460	AS212615	Fatemeh Nekouei
+210470	SBPJ	Sarmayeh Bank Public Joint Stock
+210474	SPAD-ABR-PARDAZESH	Parsway Shomal Company Ltd
+210487	SEPEHRSABZ-IDC	Atrin Information & Communications Technology Company PJS
+210503	MHJAFARZADEH	Mohammadhasan Jafarzadeh
+210547	PARHAN	Karno Tejarat Yasin Company PJS
+210548	ITC-NEW-AS	Iran Information Technology Company PJSC
+210570	CLOUDINATIVE-AS	Rahkarhaye Abri Khalagh Company PJS
+210571	EPF-AS	Razavi Information and communication technology company Plc
+210575	AS-FREEZ	sayan Card Co
+210583	KHATAMUNI-AS	Khatam Academic Institute
+210603	OMID-ENTREPRENEURSHIP-FUND	omid entrepreneurship fund plc
+210609	SAYANCARD	Toloe Rayaneh Loghman Educational and Cultural Co. LTD
+210621	FANAPMOBILE-AS	Novin Hamrah Communication Technology Delevopment PJS Co.
+210642	TIAM	Parvaz System Information Technology Company (Ltd)
+210650	SARMAYEHDANESH	Sarmayeh & Danesh Brokerage Co.
+210695	BPM	Beh Pardakht Melat Co PJS
+210705	ALIMONFARED	Ali Monfared
+210707	COMPANY	Dadeh Pardazesh Boroumand Kerman co. LLC
+210818	WI4I	Ayandeh Gostar Bastak Co. (Private Joint Stock)
+210820	PENTASERVER	Enteghal Dadeh Araz Shomal Company PJSC
+210867	MIDHCO-AS	Middle East Mines and Mineral Industries Development Holding PLC
+210877	IR-TOWSESAMANIT-20201123	Towse'e Saman Information Technology Co. PJS
+210999	NEGIN-AS	Tose'eh Karafarini va Technologyhaye Hoshmand NeginAsia Co PJS
+211021	DERICK	Bazi Gostaran Derick
+211056	KHALIJSERVER	Amir Hosein Maaref
+211081	TSE	Tehran Stock Exchange Company (Public Joint Stock)
+211162	OMPFINEX	Modiriat Saderat Ozhan Mashregh Pars Company PJS
+211228	AMINKOOSHA-ISP	Ertebat Gostar Amin Koosha Co.Ltd.
+211325	ABRAMAD	Abramad Technological Infrastructures Development Company PJS
+211408	HOSTBARAN	Fanavaran Nicsepehr Zenderood Ltd.
+211419	BEHSAZAN-MELLAT	Behsazan Mellat Company PJS
+211421	MOBINONE	Asiatech Data Transmission company
+211491	SCU	Shahid Chamran University of Ahvaz
+211505	PARSPACK	Pars Parva System LLC
+211583	BAZARSARMAYEH	Tose Abzar Bazar Sarmayeh PJSC
+211592	KIAN	Kian Iranian Smart Technologies Development Group (PJS)
+211627	NEGIN-1-1	Negin Narmafzar Asak Research and Information Cooperative Company
+211634	PARINSERVER	Parin Pardaz Payam LLC
+211670	FASA-AS	Fasa University
+211703	FAMASERVER	Fanavaran Asak Mahan Asia Ltd.
+211705	IEC-AS	Iranian Electronic Counter Anzali Free Zone(Private Joint Stock Company)
+211828	ARIANTEL	Ertebatate Arian Tel Co.
+211881	FADAKDATA	Tahlil Dadeh Novin Fadak LLC
+211903	TOMANPAY	Tose'e Vistaye Mohadelat Nadin Company
+211904	CLOUDINOW-SERVICE-CLOUD	Asre Pardazeshe Ettelaate Amin Institute
+211990	SINET	Soroush Rasanheh Company Ltd
+212004	IDEPARDAZIMENARIA	Fanavaran Ideh Pardaz Imenaria
+212036	PARSWAY-SHOMAL	Parsway Shomal Company Ltd
+212040	AS211545	FanAvaran Imen Aria Co. LLc
+212056	RASTACLOUD	Toseeh Shabake Rasta LLC
+212063	RAHKAR-PARDAZESH-KHAVARMIANEH	RAHKAR PARDAZESH KHAVARMIANEH PJSC
+212067	FEKRPARDAZ	Fekr Pardaz Shomal PLC
+212076	PARDISCO	Dadeh Rayanesh Abri Pardis Private Joint Stock Company
+212077	ABRISHAM	Web Gostaran Shaina Shiraz LLC
+212080	NEGIN-AS	Karafarini va FANAVARIHAYEH Novin Negin Pars Co PJS
+212161	OFOGH-KOROUSH	Ofogh Koroush Chain Store Public Joint Stock
+212188	SINAGOSTAR	Sina Gostar MehrDasht Service Company
+212216	NETAFRAZ	Netafraz Iranian Ltd.
+212227	JUNDISHAPUR	Ahvaz Jundishapur University of Medical Sciences
+212248	AB	Abolfazl-Shirdel
+212296	MIZBANFA	Dade Pardazan Fahim Shahin Shahr (Ltd)
+212328	ALMAHOST	Alma Fan Avaran Dehkade Jahani Company Ltd
+212355	EMDADKHODRO-IRAN-AS	Emdadkhodro Iran
+212476	SEPEHRPAYMENT-AS	Barmak Khotvaneh
+212544	DARVAG	Darvag Cloud Infrastructure Innovators Co.PJS
+212607	POUYANIT-AS	Saeid Shahrokhi
+212615	ASRHOSTING	Reza Salehi
+212631	AVAKATAN	Ava Katan Qeshm Co PJSC
+212679	NEGIN-1-1	Negin Narmafzar Asak Research and Information Cooperative Company
+212697	POUYAN-ANDISHAN	Pouya Andishan Rasam Rayan Company
+212847	SEPANTA-SERVER	Sepanta Server Iranian Company (Ltd.)
+212907	SYSTEMGROUP	Hamkaran System Co. PJS
+212939	LAMERDICT	Lamerd Information & Communication Technology Co. ltd
+212978	RAYANMEHR-AS	Rayanmehr Danesh Sanj Company Ltd
+213017	KHALIJONLINE	Khalij Fars Ettela Resan LTD
+213069	MAYAHOST-LLC	Maya Pardazesh Iranian LLC
+213222	TIDA	Tida Data Processing Ltd
+213406	ARKACELL	Arka Ertebat Amir Kabir LLC
+213470	ASPISHGAM	Pishgaman Systemhaye Novin Narmafzari Ofogh Co. Ltd.
+213486	ARASH-NETWORK	Arash Shahbazi
+213531	IRANIANS	Shabakeh Dadehaye Houshmand Iranian LLC
+213551	PHONIXCLOUD724	Noavaran Fanavari Abri Simorgh Ltd
+213575	RAIKA	Maavaraaye Abaade Raika PJSC
+213644	ISPLC	Iranian Server Processing Limited Liability Company
+213645	SPAD-ABR-PARDAZESH	Spad Abr Pardazesh Gilan PJSC
+213665	PARMINCLOUD-IAAS	PARMIN CLOUD COMPUTING LLC
+213682	CHARISMA	Charisma Financial Information Processing PJSC
+213727	VARESH-ASN	Varesh Cloud Hosting Limited Liability Company
+213732	PEP-AS	Peyman Ertebatat Pouya Company (Ltd)
+213745	VASLANDISH	VASLANDISH-AN SEPID PJSC
+213759	TELIA	Tose'eh Lian Yas Ertebat PJSC
+213775	IRANIAN-NETWORK	Shabake Tarh Madar Iranian Private Joint Stock Company
+213807	TEHRANSERVER	Fanavaran Mehr Vatan Tehran Server Group LLC
+213852	LIARA	Tose'e Shabakeh Azad Ltd
+213872	TOSEETAAVONBANK	Tosee Taavon Bank PJSC
+213895	ASPA	Ayande sazan pardazesh amn ltd.
+213916	POSTBANK	Post Bank of Iran (Public Joint Stock)
+213944	TASA	Mahdi Tasa
+213953	MIZBANDADEHPARDIS	Mizban Dadeh Pardis .Ltd
+213960	E1SERVER	Ali Asadi
+213969	SAMANTECH	Rayanesh Pardis Saman PJSC
+214003	STI-AS	Iranian Research Organization for Science & Technology
+214039	IR-VE-AS	Majid Soltanifard Razlighi
+214042	NOVINNEW	Rahkarhaye Shabake Novin Pendar Asia LTD
+214078	PINGBAZ	AMIR MOHAMMAD ZARIFI
+214088	MAHALLAT-NETWORK	Hessam Isaei trading as Mahallat Network
+214090	MILADGH	Milad Ghorbani Chahardeh
+214105	WEBRAMZ	Fannavari Etelaate Samane Kavoshgar Ide Ltd.
+214142	SEPEHR-SABZ-DC-MAIN	Sepehr Sabz International Middle East Engineering Company PJS
+214145	POURIA	Seyed Pouria Mousavizadeh Tehrani
+214151	AMINCLOUD	Amin Asia Cloud Data PJSC
+214171	FOOJAN	Foojan Cloud Computing Co. PJS
+214184	EHSAN-MIRGHAFORI	Seyed M. Ehsan MirGhafori
+214192	ESPYRCLOUDNETWORKS	Milad Ahadpour
+214225	SABZSYSTEM-ASN	Sabz Pardazesh System Ghadir Co. (P.J.S.)
+214263	RAYANBOURSE	Rayan Bours PJSC
+214270	KASHEF	Amn Electronic Kashef Management Co. PJSC
+214276	ERAMCLOUD	Enteghal Dade Arya Sarv Co (Ltd.)
+214277	EMOFID	Mofid Brokerage PJSC
+214357	FIRST-HOST	Abdolmajid Mashayekhi
+214361	MIZBAN-DADEPARDAZ-PASARGAD	Mizban Dadeh Pardazi Pasargad Ltd
+214384	WARZHOST	Shayan Menamen
+214399	PTCO	Parsian Technology Innovative Solution Co. PJS.
+214419	DAMASH-AS	Damash Software Computer Services LTD
+214431	MAHANCLOUD	Mizban Gostar Dade Alvand Ltd
+214475	INTA	Iran Tax Affairs Organisation
+214515	DIGITALVPS	Amir Mohammad Masoudi
+214526	AVIDMEHREGAN	Tose Ertebatat Avid Mehregan Co.pjsc
+214567	BIA2HOST	Mizbani Hooshmand Mehr Afarin PJSC
+214570	PISHGAMRAYAN	Pishgam Rayan Dadeh Pajooh PJSC
+214586	ARVIN-SERVER	Arvin Server Trading PJSC
+214680	BASU	Bu-Ali Sina University
+214735	HAMRAVESH	Pishro Fannavaran-e Hooshmand Ravesh JSC
+214737	IOOC	Iranian Offshore Oil Company
+214751	SAHRA	Rahpooyan Pardazesh Gostar Sahra CO. PJS
+214805	ROYAGARD-AS	Kimiyagaran Padideh Modern Company LLC
+214824	AEP	Abr Gostar Arianet LLC
+214857	ALCHEMYNETWORKS-AS	Kimiyagaran Padideh Modern Company LLC
+214858	EHSAN	Ehsan Hosseini Sabzevar
+214908	NABIC	Mohammad Hassan Ramezani
+214922	FANAVARAN-MIHAN-MIZBAN	FanAvaran Mihan Mizban PJSC
+214923	AMIRABAS-MOGHANLOO	AmirAbbas Moghanloo
+214949	FAMONET	Seyed Ali Moosavi
+214957	NAHOR-HADISH	Nahor Hadish Design and Architecture Co. Ltd
+214993	DPSH	Dade Pardazan Shabake Hamon PJS
+214998	EMKC	Ertebatat Modern Kavir PJSC
+215154	FARDINNETWORK	Fardin Nobakht
+215177	ASBARAK	BABAK KEBRIAE
+215193	LI-TX	mohammad khatibi
+215271	TECHNOLOGY-TOWN	Isfahan Science & Technology Town
+215285	IRHOSTING	Bonyan Sepehr Kasir PJSC
+215350	AYANDE-CLOUD	Abr Ayande Iranian Co. (Private Joint Stock)
+215351	MGADMIN-AS	Mohammadreza Gholami
+215480	TAKANET	Mehrdad Roshanaei
+215496	DYARWEB	DyarWeb Information Technology Ltd
+215515	SORATGOSTAR	Sorat Gostar Abr Datis LLC
+215535	JAHAN-AS	JAHAN NIK PENDAR CO.
+215593	ARIA	Aria Jahangiri Far
+215610	ASJ	Amir Feizi
+215633	ABRBARANIDC	Abr Baran Information Technologists LLC
+215655	DOURBORD	Ertebatat Dourbord Fars Engineering Company PJSC
+215671	OXINTECH	Peimayesh Ertebat Oxin Co.(PJSC)
+215679	ROMAK	Ideh Gozin Ertebatat e Romak Co. LTD
+215700	MABNADP	Mabna Financial Data Processing PJS
+215708	MOBINIDC	Mobin Arvand Infrastructure Company LTD
+215746	WEBIDEH	Dadeh Gostaran Webideh Co. Ltd.
+215767	MPPL2C	Mizban Pardazesh Pouyan LLC
+215779	PEPC	Pasargad Electronic Payment Co.
+215850	EVTSP-AS	PJSC Toseh Etemad Vosoogh Gostar
+215892	POOYESHAXE-IR	Pooyesh Axe Information and Communication Technology PJS
+215938	ERTEBANET-AS	Mizban Pardazesh Nasle Farda PJSC
+215962	HAMED-BAGHERI	Hamed Bagheri
+215974	TALIYA	Taliya Communicational Development Company (Private Joint Stock)
+215978	BOX-CLOUD	MEYSAM SADEGHI KHOYGANI
+216008	PPID	Pishgaman Pouya Investment Developmnet Company PJS
+216054	VIP-HOST	Taymaz Gostaran Naghshe Almas Co. ( Ltd )
+216061	CLOUDINOW	Rasa Samaneh Ofogh LLC
+216074	ARVINCLOUD	Arvin Data Transfer Co. Ltd.
+216110	SOREN	SOREN NETWORK INNOVATOR LTD
+216125	AEAV	Avaye Etminan Asset Management PJSC
+216131	DGP-SH	Dadeh Gostar Parmis PJS Company
+216169	MTSERVER	Mohammad Taha Mashhorrodi
+216205	AMNGOSTAR	Amn Gostare Hasin Co
+216238	AL-AS	Fayegh Mohamad Rahimi
+216281	SETAK-HOOSHMAND-SHARIF	Setak Hooshmand Sharif
+216289	NETREALM-AS	Ehsan Imani Kalkhoran
+216344	ARIYASERVER	Enteghal Dade Arya Sarv Co (Ltd.)
+216380	RAYAN-DADEH	Rayan Dadeh Negar Dena LLC
+216417	HALALSHOP	Mahdi Dehestani
+217797	PARSSAFE	Mehdi Sedighi
+217828	NSIN	MohammadHossein Taherabadi
+218141	KAB	Keivan Abbasi
+218227	TONDI	Ameneh Tondi
+218302	DADEHGOSTAR	Dadeh Gostar Mizban Web LTD
+218356	MEHRAN-ABBASI	Mehran Abbasi
+218411	SADRASHAKIB	Sadra Shakibvand
+218486	HASIN	Hasin Gheshm Technology Engineering Co. (P.J.S.)
+218596	PENGUCLOUD-NET	Yousef Ghovanloo Ghajar
+218626	WI5IR	Ahmad Bayat
+218724	NOYAN-ABR-NEGIN	Noyan Abr Negin
+218732	RAPIDOSERVER	Sajjad Khazaei
+218845	TASNIMKAVOSH-AS	Tasnim Kavosh Information and Communication Technology PJSC
+218848	ROOZARSH-AS	Rooz ARSH E-COMMERCE SERVICES (Private Joint Stock)
+218970	CHOMIK-AS	Amin NezhadKahnoji
+219019	ETEBARSANJI-IRAN	Etebarsanji Iran PJSC
+219060	MIZBANI-MEHR-HAMIN	Mizbani Mehr Hamin PJSC
+219142	MIZBANONLINE	Avrin Telecom Industry Development Company (Private Joint Stock)
+219144	SHAHNEMAT-NETWORKS	Seyed Ahmad Shahnemat Alah Yazdi
+219162	AMIN-DATA-NETWORKS	Amin Data Networks PJSC
+219193	GWB-NEW	Green Web Samaneh Novin PJSC
+219222	ATLASFOOD-NET	ATLAS FOOD SUPPLY SYSTEM MODERN LLC
+219293	POUYESH-DADEH-NOVIN	Pouyesh Dadeh Novin LTD
+219466	MEHRANHOST-AS	Mehran Saeedikia trading as Mehranhost.cloud
+219472	PARSDADEH	Fanavari Azarkhsh Pars Dadeh PJSC
+219544	BOURAN-NETWORK	Shabake Gostaran Bouran LLC

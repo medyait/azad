@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>تست اتصال</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ta/t.css">
+</head>
+<body>
+<main class="card">
+  <h1>تست اتصال</h1>
+
+  <section id="s-load"><p class="mut">در حال آماده‌سازی…</p></section>
+
+  <section id="s-err" hidden>
+    <p class="msg bad" id="err-text"></p>
+  </section>
+
+  <section id="s-ready" hidden>
+    <p>این تست چند سایت معروف را از اینترنت خودت باز می‌کند و نتیجه را برای <b id="who"></b> می‌فرستد. فقط یک دکمه را بزن و صفحه را باز نگه دار.</p>
+    <div class="net">
+      <div>شبکه‌ی تو: <b id="net-name">؟</b></div>
+      <label for="isp" class="mut">اگر درست نیست، انتخاب کن:</label>
+      <select id="isp"></select>
+    </div>
+    <p class="msg warn" id="warn-foreign" hidden>به نظر می‌رسد VPN روشن است یا خارج از ایران هستی. VPN را خاموش کن و این صفحه را دوباره باز کن. اگر با VPN تست کنی، نتیجه به کار نمی‌آید و در رتبه‌بندی حساب نمی‌شود.</p>
+    <p class="msg warn" id="warn-unknown" hidden>شبکه‌ات تشخیص داده نشد. از فهرست بالا اپراتورت را انتخاب کن.</p>
+    <button id="go" class="btn" type="button">شروع تست</button>
+    <p class="mut small">حدود یک تا سه دقیقه طول می‌کشد. چیزی نصب یا وارد نمی‌شود و اطلاعات شخصی‌ات فرستاده نمی‌شود.</p>
+  </section>
+
+  <section id="s-run" hidden>
+    <p>در حال تست… صفحه را نبند.</p>
+    <div class="bar"><i id="bar"></i></div>
+    <p class="mut" id="prog"></p>
+  </section>
+
+  <section id="s-done" hidden>
+    <p class="msg ok" id="done-text"></p>
+    <p class="msg warn" id="done-foreign" hidden>چون به نظر می‌رسد از خارج ایران یا با VPN وصل بودی، این نتیجه در رتبه‌بندی حساب نمی‌شود. VPN را خاموش کن و دوباره تست کن.</p>
+    <p class="mut" id="done-extra"></p>
+    <button id="again" class="btn sec" type="button">تست دوباره</button>
+  </section>
+</main>
+<script src="/ta/t.js"></script>
+</body>
+</html>

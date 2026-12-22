@@ -624,6 +624,17 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  sniUse:'گذاشتن در اینباند',sniPick:'اینباند Reality',sniNoReality:'اینباند Reality نداری',sniApplied:'روی اینباند اعمال شد و Xray ری‌استارت شد',
  sniUseQ:'مقصد و SNI اینباند عوض میشه و Xray چند ثانیه ری‌استارت میشه. ادامه بدم؟',sniDismiss:'کنار گذاشتن',sniUndismiss:'برگردوندن',sniShowDis:'نشون‌دادن کنارگذاشته‌ها',
  sniLast:'آخرین تست',sniReal:'قبل از اینکه همه رو روی این بذاری، با یک کلاینت واقعی وصل شو و ببین کار میکنه.'});
+Object.assign(D.fa,{
+ sniLinks:'لینک تست برای کاربر داخل ایران',sniLinkIntro:'یک لینک بساز و برای کسی که داخل ایران است بفرست. فقط لینک رو باز میکنه و یک دکمه میزنه. تست خودکار انجام میشه و نتیجه با زمان و اپراتور (از روی IP حدس زده میشه) برات میاد. هیچ چیزی خودکار روی اینباند اعمال نمیشه.',
+ sniLinkName:'اسم لینک (برای کی؟)',sniLinkNamePh:'مثلاً علی، تهران، همراه اول',sniLinkDays:'اعتبار',sniLinkDaysN:'روز',sniLinkSites:'سایت‌ها (اختیاری، هر خط یکی)',sniLinkSitesPh:'خالی = لیست پیشنهادی',
+ sniLinkMake:'ساخت لینک',sniLinkNeedName:'یک اسم برای لینک بنویس',sniLinkCreated:'لینک ساخته شد',sniLinkCopy:'کپی لینک',sniLinkCopyMsg:'کپی پیام برای ارسال',
+ sniLinkMsg:'سلام. این لینک رو باز کن، VPN رو خاموش کن و فقط دکمه‌ی «شروع تست» رو بزن. حدود دو دقیقه طول میکشه. ممنون!',
+ sniLinkRevoke:'لغو',sniLinkUnrevoke:'فعال‌کردن',sniLinkDel:'حذف',sniLinkDelQ:'لینک حذف میشه ولی نتیجه‌هایی که فرستاده میمونه. ادامه بدم؟',
+ sniLinkLive:'فعال',sniLinkExpired:'منقضی',sniLinkRevoked:'لغوشده',sniLinkFull:'پر',sniLinkUntil:'تا',sniLinkRuns:'تست',sniLinkLast:'آخرین',sniLinkNone:'هنوز لینکی نساختی',
+ sniLinkProxy:'اگر پنل پشت Cloudflare یا پروکسی دیگه‌ست، آدرس اون رو توی تنظیمات «پروکسی‌های مورد اعتماد» بنویس. وگرنه IP همه یکی دیده میشه و اپراتور درست تشخیص داده نمیشه.',
+ sniRuns:'آخرین تست‌ها',sniRunWhen:'زمان',sniRunWho:'فرستنده',sniRunNet:'شبکه',sniRunSites:'سایت',sniRunOk:'باز شد',sniRunNone:'هنوز تستی نیومده',sniForeign:'خارج از ایران',sniForeignTip:'از خارج ایران یا با VPN فرستاده شده. نگه داشته میشه ولی در رتبه‌بندی حساب نمیشه.',
+ sniDetected:'اپراتور حدس‌زده‌شده از IP',sniNotIran:'IP تو ایرانی نیست. اگه VPN روشنه خاموشش کن.',sniRefresh:'تازه‌سازی'});
+
 Object.assign(D.en,{staff:'Team',sni:'SNI test',
  nodes:'Nodes',server:'Server',thisServer:'This server',
  ndNew:'New node',ndEdit:'Edit node',ndName:'Name (e.g. Berlin)',ndCountry:'Country (two letters, like DE or NL)',ndHost:'Node domain or IP',
@@ -656,6 +667,17 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  sniUse:'Put in inbound',sniPick:'Reality inbound',sniNoReality:'You have no Reality inbound',sniApplied:'Applied to the inbound and Xray restarted',
  sniUseQ:'The inbound target and SNI change and Xray restarts for a few seconds. Continue?',sniDismiss:'Set aside',sniUndismiss:'Bring back',sniShowDis:'Show set-aside sites',
  sniLast:'Last test',sniReal:'Before moving everyone to this, connect with a real client and check that it works.'});
+Object.assign(D.en,{
+ sniLinks:'Test link for someone in Iran',sniLinkIntro:'Make a link and send it to someone inside Iran. They open it and press one button. The test runs by itself and the result reaches you with the time and the operator (guessed from the IP). Nothing is applied to an inbound automatically.',
+ sniLinkName:'Link name (for whom?)',sniLinkNamePh:'e.g. Ali, Tehran, MCI',sniLinkDays:'Valid for',sniLinkDaysN:'days',sniLinkSites:'Sites (optional, one per line)',sniLinkSitesPh:'Empty = the suggested list',
+ sniLinkMake:'Make link',sniLinkNeedName:'Give the link a name',sniLinkCreated:'Link created',sniLinkCopy:'Copy link',sniLinkCopyMsg:'Copy message to send',
+ sniLinkMsg:'Hi. Open this link, turn your VPN off and press the "Start test" button. It takes about two minutes. Thanks!',
+ sniLinkRevoke:'Cancel',sniLinkUnrevoke:'Re-enable',sniLinkDel:'Delete',sniLinkDelQ:'The link is deleted; the results it already sent stay. Continue?',
+ sniLinkLive:'Active',sniLinkExpired:'Expired',sniLinkRevoked:'Cancelled',sniLinkFull:'Full',sniLinkUntil:'until',sniLinkRuns:'tests',sniLinkLast:'last',sniLinkNone:'No links yet',
+ sniLinkProxy:'If the panel sits behind Cloudflare or another proxy, list its address under "trusted proxies" in Settings. Otherwise every visitor looks like the same address and the operator cannot be guessed.',
+ sniRuns:'Latest tests',sniRunWhen:'When',sniRunWho:'From',sniRunNet:'Network',sniRunSites:'Sites',sniRunOk:'Opened',sniRunNone:'No test yet',sniForeign:'Outside Iran',sniForeignTip:'Sent from outside Iran or through a VPN. Kept, but not counted in the ranking.',
+ sniDetected:'Operator guessed from your IP',sniNotIran:'Your IP is not Iranian. If a VPN is on, turn it off.',sniRefresh:'Refresh'});
+
 
 const PERMS=['sni','view','clients'];
 const permTag=p=>html`<span class="tag" key=${p}>${t('pm_'+p)}</span>`;
@@ -747,10 +769,57 @@ function SniTable({rows,owner,reals,onUse,onDismiss}){
         <button class="btn ghost" onClick=${()=>onDismiss(c)}>${t(c.dismissed?'sniUndismiss':'sniDismiss')}</button></td>`}</tr>`)}</tbody></table></div>`;
 }
 
+function SniLinks(){
+  const [L,setL]=useState(null),[name,setName]=useState(''),[days,setDays]=useState('7'),[sites,setSites]=useState(''),[busy,setBusy]=useState(false);
+  const load=()=>api('sni/links','GET',null,true).then(setL).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!L)return null;
+  const make=async()=>{
+    if(!name.trim()){toast(t('sniLinkNeedName'));return}
+    setBusy(true);
+    try{await api('sni/links','POST',{label:name,days:+days,domains:sites.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean)});setName('');setSites('');toast(t('sniLinkCreated'),'ok');await load()}catch{}
+    setBusy(false);
+  };
+  const revoke=async l=>{try{await api('sni/links/'+l.id+'/revoke','POST',{revoked:!l.revoked});load()}catch{}};
+  const del=async l=>{if(!await confirmBox(t('sniLinkDelQ')+'\n'+l.label))return;try{await api('sni/links/'+l.id,'DELETE');load()}catch{}};
+  const stTag=l=>html`<span class=${'tag '+(l.status==='live'?'ok':'bad')}>${t({live:'sniLinkLive',expired:'sniLinkExpired',revoked:'sniLinkRevoked',full:'sniLinkFull'}[l.status])}</span>`;
+  const links=L.links||[];
+  return html`<div class="card" style="margin-top:12px"><b>${t('sniLinks')}</b>
+    <div class="sub" style="margin:6px 0">${t('sniLinkIntro')}</div>
+    <div class="fgrid">
+      <div><label>${t('sniLinkName')}</label><input id="snilink-name" value=${name} maxlength="40" placeholder=${t('sniLinkNamePh')} onInput=${e=>setName(e.target.value)}/></div>
+      <div><label>${t('sniLinkDays')}</label><select id="snilink-days" value=${days} onChange=${e=>setDays(e.target.value)}>${['1','3','7','14','30'].map(d=>html`<option key=${d} value=${d}>${d} ${t('sniLinkDaysN')}</option>`)}</select></div>
+    </div>
+    <label>${t('sniLinkSites')}</label><textarea id="snilink-sites" class="ltr" rows="3" value=${sites} placeholder=${t('sniLinkSitesPh')} onInput=${e=>setSites(e.target.value)}></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="snilink-make" disabled=${busy} onClick=${make}>${t('sniLinkMake')}</button></div>
+    <div class="sub" style="margin-top:8px">${t('sniLinkProxy')}</div>
+    ${links.length?html`<div style="margin-top:10px;display:grid;gap:8px">${links.map(l=>html`<div class="card" key=${l.id} style="padding:10px;display:grid;gap:6px">
+      <div class="row" style="justify-content:space-between"><b><bdi>${l.label}</bdi></b>${stTag(l)}</div>
+      <div class="sub"><bdi>${t('sniLinkUntil')} ${fmtDT(l.expiresAt)}</bdi> · <bdi>${l.runs} ${t('sniLinkRuns')}</bdi>${l.lastAt?html` · <bdi>${t('sniLinkLast')} ${fmtDT(l.lastAt)}</bdi>`:''} · <bdi>${(l.domains||[]).length} ${t('sniRunSites')}</bdi></div>
+      <input class="ltr" readonly value=${l.url} onFocus=${e=>e.target.select()}/>
+      <div class="row"><button class="btn" onClick=${()=>copy(l.url)}>${t('sniLinkCopy')}</button>
+        <button class="btn" onClick=${()=>copy(t('sniLinkMsg')+'\n'+l.url)}>${t('sniLinkCopyMsg')}</button>
+        <button class="btn ghost" onClick=${()=>revoke(l)}>${t(l.revoked?'sniLinkUnrevoke':'sniLinkRevoke')}</button>
+        <button class="btn bad" onClick=${()=>del(l)}>${t('sniLinkDel')}</button></div></div>`)}</div>`:html`<div class="sub" style="padding:10px 0">${t('sniLinkNone')}</div>`}</div>`;
+}
+
+function SniRuns(){
+  const [R,setR]=useState(null);
+  const load=()=>api('sni/runs','GET',null,true).then(x=>setR(x.runs||[])).catch(()=>{});
+  useEffect(()=>{load();const i=setInterval(load,20000);return()=>clearInterval(i)},[]);
+  if(!R)return null;
+  return html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>${t('sniRuns')}</b><button class="btn ghost" onClick=${load}>${t('sniRefresh')}</button></div>
+    ${R.length?html`<div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>${t('sniRunWhen')}</th><th>${t('sniRunWho')}</th><th>${t('sniRunNet')}</th><th>${t('sniRunSites')}</th><th>${t('sniRunOk')}</th></tr></thead><tbody>
+      ${R.map((r,i)=>html`<tr key=${i} style=${r.foreign?'opacity:.6':''}><td style="white-space:nowrap"><bdi>${fmtDT(r.at)}</bdi></td><td><bdi>${r.staff}</bdi></td>
+        <td><bdi>${r.isp||'—'}</bdi>${r.asn?html` <span class="sub ltr">AS${r.asn}</span>`:''}${r.foreign&&html` <span class="tag bad" title=${t('sniForeignTip')}>${t('sniForeign')}</span>`}</td>
+        <td>${r.sites}</td><td><span class=${'tag '+(r.ok+r.fail&&r.ok/(r.ok+r.fail)>=.99?'ok':r.ok/Math.max(1,r.ok+r.fail)<.5?'bad':'warnt')}>${Math.round(r.ok*100/Math.max(1,r.ok+r.fail))}%</span></td></tr>`)}</tbody></table></div>`:html`<div class="sub" style="padding:10px 0">${t('sniRunNone')}</div>`}</div>`;
+}
+
 function SniPage(){
   const [S,setS]=useState(null),[isp,setIsp]=useState(ls('az_isp')||''),[txt,setTxt]=useState(''),[run,setRun]=useState(false),[prog,setProg]=useState([0,0]),[reals,setReals]=useState([]),[showDis,setShowDis]=useState(false);
   const stop=useRef(false),owner=ME.owner;
   const load=()=>api('sni','GET',null,true).then(setS).catch(()=>{});
+  useEffect(()=>{if(S&&!isp&&S.detected&&S.detected.operator)setIsp(S.detected.operator)},[S&&S.detected&&S.detected.operator]);
   useEffect(()=>{load();if(owner)api('inbounds','GET',null,true).then(x=>setReals((x||[]).filter(i=>i.security==='reality'))).catch(()=>{})},[]);
   if(!S)return html`<div class="sub">…</div>`;
   const sites=()=>{const seen=new Set(),out=[];for(const l of txt.split(/[\s,;]+/)){const d=l.trim().replace(/^https?:\/\//i,'').replace(/[\/?#].*$/,'').toLowerCase();if(d&&!seen.has(d)){seen.add(d);out.push(d)}}return out};
@@ -770,7 +839,10 @@ function SniPage(){
   const dismiss=async c=>{try{await api('sni/dismiss','POST',{domain:c.domain,dismissed:!c.dismissed});load()}catch{}};
   const team=(S.team||[]).filter(c=>showDis||!c.dismissed);
   return html`<div class="card"><div class="sub" style="margin-bottom:6px">${t('sniIntro')}</div><div class="sub warn">${t('sniCaveat')}</div>
-    <label>${t('sniNet')}</label><input value=${isp} placeholder=${t('sniNetPh')} maxlength="40" onInput=${e=>setIsp(e.target.value)}/>
+    <label>${t('sniNet')}</label><input id="sni-isp" list="sni-ops" value=${isp} placeholder=${t('sniNetPh')} maxlength="40" onInput=${e=>setIsp(e.target.value)}/>
+    <datalist id="sni-ops">${(S.operators||[]).map(o=>html`<option key=${o} value=${o}/>`)}</datalist>
+    ${S.detected&&S.detected.operator&&html`<div class="sub" id="sni-detected">${t('sniDetected')}: <b><bdi>${S.detected.operator}</bdi></b> <span class="ltr">AS${S.detected.asn}</span></div>`}
+    ${S.detected&&S.detected.foreign&&!owner&&html`<div class="sub warn" id="sni-notiran">${t('sniNotIran')}</div>`}
     <label>${t('sniList')}</label><textarea class="ltr" rows="7" value=${txt} onInput=${e=>setTxt(e.target.value)} placeholder="www.example.com"></textarea>
     <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${run} onClick=${start}>${t('sniRun')}</button>
       ${run&&html`<button class="btn bad" onClick=${()=>{stop.current=true}}>${t('sniStop')}</button>`}
@@ -779,6 +851,7 @@ function SniPage(){
     ${prog[1]>0&&html`<div class="bar"><i style=${'width:'+(prog[1]?prog[0]/prog[1]*100:0)+'%'}></i></div>`}</div>
   <div class="card" style="margin-top:12px"><b>${t('sniMine')}</b>
     ${S.mine&&S.mine.length?html`<div style="margin-top:8px"><${SniTable} rows=${S.mine} owner=${false} reals=${[]}/></div>`:html`<div class="sub" style="padding:10px 0">${t('sniNoRes')}</div>`}</div>
+  ${owner&&html`<${SniLinks}/><${SniRuns}/>`}
   ${owner&&html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>${t('sniTeam')}</b>
       <label class="row" style="margin:0;gap:6px"><input type="checkbox" checked=${showDis} onChange=${e=>setShowDis(e.target.checked)}/>${t('sniShowDis')}</label></div>
     <div class="sub" style="margin:6px 0 8px">${t('sniReal')}${!reals.length?' · '+t('sniNoReality'):''}</div>

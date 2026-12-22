@@ -54,6 +54,7 @@ type Server struct {
 
 	lim   limiter
 	trust trustCache
+	pub   hitWindow // limits on the public test-link pages
 }
 
 // ---------- login rate limiting ----------
@@ -224,6 +225,11 @@ func (s *Server) panelMux() http.Handler {
 	gp(service.PermSNI, "POST /api/sni/report", s.sniReport)
 	g("POST /api/sni/use", s.sniUse)
 	g("POST /api/sni/dismiss", s.sniDismiss)
+	g("GET /api/sni/links", s.sniLinks)
+	g("POST /api/sni/links", s.sniLinkCreate)
+	g("POST /api/sni/links/{id}/revoke", s.sniLinkRevoke)
+	g("DELETE /api/sni/links/{id}", s.sniLinkDelete)
+	g("GET /api/sni/runs", s.sniRuns)
 	g("GET /api/staff", s.listStaff)
 	g("POST /api/staff", s.createStaff)
 	g("PUT /api/staff/{id}", s.updateStaff)
@@ -270,6 +276,7 @@ func (s *Server) SubscriptionHandler() http.Handler {
 	p := s.subPath()
 	root.HandleFunc("GET "+p+"/{id}", s.sub)
 	root.HandleFunc("GET "+p+"/{id}/qr.png", s.subQR)
+	s.mountTester(root) // SNI test links: public, so they live here and not under the panel's secret path
 	if h := s.tgHandler(); h != nil {
 		base := s.tgBase()
 		root.Handle(base+"/", http.StripPrefix(base, h))
@@ -282,6 +289,8 @@ func (s *Server) Handler() http.Handler {
 	root := http.NewServeMux()
 	root.Handle("/", s.panelHandler())
 	root.Handle(s.subPath()+"/", s.SubscriptionHandler())
+	root.Handle("/t/", s.SubscriptionHandler())
+	root.Handle("/ta/", s.SubscriptionHandler())
 	if b := s.tgBase(); b != "" { // the mini app lives on the public listener
 		root.Handle(b+"/", s.SubscriptionHandler())
 	}

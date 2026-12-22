@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	"azad/internal/geo"
 	"azad/internal/scan"
 	"azad/internal/store"
 	"net/http"
@@ -77,7 +78,7 @@ func median(v []int) int {
 func (s *Server) sniState(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalOf(r)
 	dis := s.St.SNIDismissed()
-	out := map[string]any{"candidates": scan.Candidates}
+	out := map[string]any{"candidates": scan.Candidates, "detected": s.guessNet(r), "operators": geo.Operators()}
 	mine, err := s.St.SNIReports(p.Name())
 	if err != nil {
 		fail(w, 500, err)
@@ -102,7 +103,7 @@ type sniResultIn struct {
 	RTTs   []int  `json:"rtts"`
 }
 
-// POST /api/sni/report
+// POST /api/sni/report {isp, results[]}: a team member sends what their own browser measured.
 func (s *Server) sniReport(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalOf(r)
 	var in struct {
@@ -112,9 +113,68 @@ func (s *Server) sniReport(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if len(in.Results) == 0 || len(in.Results) > maxSNIDomains {
-		fail(w, 400, fmt.Errorf("send 1 to %d sites at a time", maxSNIDomains))
+	run := sniRun{Staff: p.Name(), ISP: cleanISP(in.ISP), Results: in.Results}
+	// the network the request came from is recorded next to what the person typed; it never replaces it
+	if ip, err := netip.ParseAddr(s.clientIP(r)); err == nil {
+		if n, ok := geo.Lookup(ip); ok {
+			run.ASN = n.ASN
+		}
+	}
+	reps, err := s.recordSNI(r.Context(), run)
+	if err != nil {
+		failErr(w, err)
 		return
+	}
+	s.St.Audit(p.Actor(), "sni.report", fmt.Sprintf("%d sites, network %q", len(reps), run.ISP))
+	writeJSON(w, 200, sniAnswer(reps))
+}
+
+// sniRun is one test as received, from a team member or from a test link.
+type sniRun struct {
+	Staff   string
+	ISP     string
+	ASN     int
+	Foreign bool
+	LinkID  int64
+	Results []sniResultIn
+	Allowed map[string]bool // when set, only these sites may be reported
+}
+
+type httpError struct {
+	Code int
+	Err  error
+}
+
+func (e *httpError) Error() string { return e.Err.Error() }
+
+func failErr(w http.ResponseWriter, err error) {
+	var he *httpError
+	if errors.As(err, &he) {
+		fail(w, he.Code, he.Err)
+		return
+	}
+	fail(w, 500, err)
+}
+
+func sniAnswer(reps []store.SNIReport) map[string]any {
+	type back struct {
+		Domain string `json:"domain"`
+		Usable int    `json:"usable"`
+		Note   string `json:"note"`
+	}
+	res := []back{}
+	for _, r := range reps {
+		res = append(res, back{r.Domain, r.ScanOK, r.ScanNote})
+	}
+	return map[string]any{"saved": len(reps), "results": res}
+}
+
+// recordSNI checks a test, asks this server whether each site can be a Reality target, and stores one row per
+// site, all with the same time. It returns the stored rows.
+func (s *Server) recordSNI(ctx context.Context, run sniRun) ([]store.SNIReport, error) {
+	bad := func(err error) error { return &httpError{400, err} }
+	if len(run.Results) == 0 || len(run.Results) > maxSNIDomains {
+		return nil, bad(fmt.Errorf("send 1 to %d sites at a time", maxSNIDomains))
 	}
 	type item struct {
 		domain  string
@@ -124,19 +184,20 @@ func (s *Server) sniReport(w http.ResponseWriter, r *http.Request) {
 	var items []item
 	seen := map[string]bool{}
 	var hosts []string
-	for _, x := range in.Results {
+	for _, x := range run.Results {
 		d, err := normSNI(x.Domain)
 		if err != nil {
-			fail(w, 400, fmt.Errorf("%s: %v", x.Domain, err))
-			return
+			return nil, bad(fmt.Errorf("%s: %v", x.Domain, err))
+		}
+		if run.Allowed != nil && !run.Allowed[d] {
+			return nil, bad(fmt.Errorf("%s: this site is not part of the test", d))
 		}
 		if seen[d] {
 			continue
 		}
 		seen[d] = true
 		if x.OK < 0 || x.Fail < 0 || x.OK+x.Fail < 1 || x.OK+x.Fail > 10 || len(x.RTTs) > 10 {
-			fail(w, 400, fmt.Errorf("%s: 1 to 10 attempts per site", d))
-			return
+			return nil, bad(fmt.Errorf("%s: 1 to 10 attempts per site", d))
 		}
 		var rtts []int
 		for _, v := range x.RTTs {
@@ -152,23 +213,18 @@ func (s *Server) sniReport(w http.ResponseWriter, r *http.Request) {
 	// What a browser cannot see: can this site serve as a Reality target (TLS 1.3 + h2)?
 	verdict := map[string]scan.Result{}
 	if len(hosts) > 0 && scanBusy.TryLock() {
-		ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
-		for _, res := range (&scan.Scanner{Timeout: 5 * time.Second}).Many(ctx, hosts, "") {
+		sc, cancel := context.WithTimeout(ctx, 40*time.Second)
+		for _, res := range (&scan.Scanner{Timeout: 5 * time.Second}).Many(sc, hosts, "") {
 			verdict[res.Host] = res
 		}
 		cancel()
 		scanBusy.Unlock()
 	}
-	isp := cleanISP(in.ISP)
 	now := time.Now().Unix()
-	type back struct {
-		Domain string `json:"domain"`
-		Usable int    `json:"usable"`
-		Note   string `json:"note"`
-	}
-	res := []back{}
+	var out []store.SNIReport
 	for _, it := range items {
-		rep := store.SNIReport{At: now, Staff: p.Name(), ISP: isp, Domain: it.domain, OK: it.ok, Fail: it.bad, RTT: it.rtt, ScanOK: -1}
+		rep := store.SNIReport{At: now, Staff: run.Staff, ISP: run.ISP, Domain: it.domain, OK: it.ok, Fail: it.bad, RTT: it.rtt,
+			ScanOK: -1, LinkID: run.LinkID, ASN: run.ASN, Foreign: run.Foreign}
 		if v, ok := verdict[it.domain]; ok {
 			rep.ScanOK, rep.ScanNote = 0, strings.Join(v.Reasons, "; ")
 			switch {
@@ -181,13 +237,11 @@ func (s *Server) sniReport(w http.ResponseWriter, r *http.Request) {
 			rep.ScanOK, rep.ScanNote = okv, note
 		}
 		if err := s.St.AddSNIReport(rep); err != nil {
-			fail(w, 500, err)
-			return
+			return nil, err
 		}
-		res = append(res, back{it.domain, rep.ScanOK, rep.ScanNote})
+		out = append(out, rep)
 	}
-	s.St.Audit(p.Actor(), "sni.report", fmt.Sprintf("%d sites, network %q", len(items), isp))
-	writeJSON(w, 200, map[string]any{"saved": len(items), "results": res})
+	return out, nil
 }
 
 // POST /api/sni/use {domain, inboundId}: the owner puts a tested site into a Reality inbound.

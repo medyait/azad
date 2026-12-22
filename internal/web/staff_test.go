@@ -76,6 +76,8 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"GET", "warp", nil, nil}, {"GET", "backup", nil, nil}, {"POST", "xray/restart", nil, nil},
 		{"GET", "adblock", nil, nil}, {"POST", "reality/scan", map[string]any{"find": true}, nil},
 		{"POST", "sni/use", map[string]any{}, nil}, {"POST", "sni/dismiss", map[string]any{}, nil},
+		{"GET", "sni/links", nil, nil}, {"POST", "sni/links", map[string]any{"label": "x"}, nil},
+		{"POST", "sni/links/1/revoke", map[string]any{"revoked": true}, nil}, {"DELETE", "sni/links/1", nil, nil}, {"GET", "sni/runs", nil, nil},
 		{"POST", "panel/restart", nil, nil}, {"POST", "bot/test", nil, nil},
 	}
 	names := map[*env]string{vic: "vic(view)", cal: "cal(clients)", sam: "sam(sni)"}

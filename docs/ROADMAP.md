@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.1.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.2.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -37,6 +37,15 @@ guess that needs a real measurement first.
   them; traffic of each node is counted once; a client is added to or removed from a node's running core
   without a restart. What is built, what is not, and where it differs from the design: `docs/MULTINODE.md`.
 
+## Done in 2.2: SNI test links
+
+- The owner makes a link, a person in Iran opens it and presses one button; the result comes back with date, time
+  and a guess of the operator (embedded Iranian address table, no third party). See `CHANGELOG.md`.
+- Still open: the guess is by AS number, not by city or by mobile/home line; a test from a phone on Wi-Fi at home
+  and one on mobile data are different networks that the page cannot tell apart except through the AS. The table is a
+  snapshot (`scripts/update-iran-asn.sh`). Nothing is applied automatically, on purpose.
+- Not tested on a real network: a real visitor in Iran, a real browser, Telegram delivery, the page under Cloudflare.
+
 ## Next for nodes (in this order)
 
 1. **Run it on a real second server** and look at the node's last error, restarts and traffic for a week
@@ -57,7 +66,9 @@ guess that needs a real measurement first.
 - **Real-server checklist.** `azad update`, WARP test, device limit 2 with 3 IPs, online page, admin test,
   Telegram mini app inside the real app, rotate a link, `azad restore --check` on a real backup, the first
   start of 2.1.0 on the production database (it rebuilds the `inbounds` table), a node on a second server
-  (install, online state, a client's traffic, a new client within a second). Everything above was tested
+  (install, online state, a client's traffic, a new client within a second), a test link opened from a real phone in
+  Iran on mobile data and on home Wi-Fi (is the operator right, does the Telegram message arrive, does the page load
+  from the subscription port). Everything above was tested
   against a real Xray in a sandbox, none of it on the production server.
 
 ## Later, each with its trigger

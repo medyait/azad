@@ -139,6 +139,10 @@ var schema = []string{
 		scan_ok INTEGER NOT NULL DEFAULT -1, scan_note TEXT NOT NULL DEFAULT '')`,
 	`CREATE INDEX IF NOT EXISTS idx_sni_domain ON sni_reports(domain)`,
 	`CREATE TABLE IF NOT EXISTS sni_dismissed(domain TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS sni_links(
+		id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT NOT NULL UNIQUE, label TEXT NOT NULL, domains TEXT NOT NULL,
+		created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0,
+		runs INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0)`,
 }
 
 func Open(path string) (*Store, error) {
@@ -165,6 +169,12 @@ func Open(path string) (*Store, error) {
 	if err := ensureColumn(db, "clients", "ip_limit", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate ip_limit: %w", err)
+	}
+	for _, c := range [][2]string{{"link_id", "INTEGER NOT NULL DEFAULT 0"}, {"asn", "INTEGER NOT NULL DEFAULT 0"}, {"foreign_ip", "INTEGER NOT NULL DEFAULT 0"}} {
+		if err := ensureColumn(db, "sni_reports", c[0], c[1]); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate sni_reports.%s: %w", c[0], err)
+		}
 	}
 	if err := migrateInboundsPerNode(db); err != nil {
 		db.Close()

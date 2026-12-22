@@ -171,11 +171,14 @@ type SNIReport struct {
 	RTT      int // median of the successful samples, ms
 	ScanOK   int // -1 unknown, 0 not usable as a Reality target from this server, 1 usable
 	ScanNote string
+	LinkID   int64 // the test link the report came through, 0 for a team member's own test
+	ASN      int   // AS number guessed from the sender's address, 0 when unknown
+	Foreign  bool  // the sender's address is not Iranian (a VPN, a proxy, or outside Iran): kept, but never ranked
 }
 
 func (s *Store) AddSNIReport(r SNIReport) error {
-	_, err := s.DB.Exec(`INSERT INTO sni_reports(at,staff,isp,domain,ok_n,fail_n,rtt_med,scan_ok,scan_note) VALUES(?,?,?,?,?,?,?,?,?)`,
-		r.At, r.Staff, r.ISP, r.Domain, r.OK, r.Fail, r.RTT, r.ScanOK, r.ScanNote)
+	_, err := s.DB.Exec(`INSERT INTO sni_reports(at,staff,isp,domain,ok_n,fail_n,rtt_med,scan_ok,scan_note,link_id,asn,foreign_ip) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+		r.At, r.Staff, r.ISP, r.Domain, r.OK, r.Fail, r.RTT, r.ScanOK, r.ScanNote, r.LinkID, r.ASN, b2i(r.Foreign))
 	if err != nil {
 		return err
 	}
@@ -185,7 +188,7 @@ func (s *Store) AddSNIReport(r SNIReport) error {
 
 // SNIReports returns the reports of the last 90 days, newest first; staff != "" keeps only that person's.
 func (s *Store) SNIReports(staff string) ([]SNIReport, error) {
-	q, args := "SELECT at,staff,isp,domain,ok_n,fail_n,rtt_med,scan_ok,scan_note FROM sni_reports", []any{}
+	q, args := "SELECT at,staff,isp,domain,ok_n,fail_n,rtt_med,scan_ok,scan_note,link_id,asn,foreign_ip FROM sni_reports", []any{}
 	if staff != "" {
 		q += " WHERE staff=?"
 		args = append(args, staff)
@@ -198,9 +201,11 @@ func (s *Store) SNIReports(staff string) ([]SNIReport, error) {
 	var out []SNIReport
 	for rows.Next() {
 		var r SNIReport
-		if err := rows.Scan(&r.At, &r.Staff, &r.ISP, &r.Domain, &r.OK, &r.Fail, &r.RTT, &r.ScanOK, &r.ScanNote); err != nil {
+		var fr int
+		if err := rows.Scan(&r.At, &r.Staff, &r.ISP, &r.Domain, &r.OK, &r.Fail, &r.RTT, &r.ScanOK, &r.ScanNote, &r.LinkID, &r.ASN, &fr); err != nil {
 			return nil, err
 		}
+		r.Foreign = fr != 0
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -265,6 +270,9 @@ func Aggregate(rs []SNIReport, dismissed map[string]bool) []SNICandidate {
 	}
 	m := map[string]*acc{}
 	for _, r := range rs {
+		if r.Foreign {
+			continue // measured from outside Iran: it says nothing about the network that matters
+		}
 		a := m[r.Domain]
 		if a == nil {
 			a = &acc{c: SNICandidate{Domain: r.Domain, Usable: -1}, testers: map[string]bool{}, nets: map[string]bool{}}
