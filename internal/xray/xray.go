@@ -51,11 +51,12 @@ type Manager struct {
 	Dir     string
 	APIAddr string
 
-	mu   sync.Mutex
-	emu  sync.Mutex
-	lerr string
-	cmd  *exec.Cmd
-	done chan struct{}
+	mu     sync.Mutex
+	emu    sync.Mutex
+	probeM sync.Mutex // one WARP self-test at a time
+	lerr   string
+	cmd    *exec.Cmd
+	done   chan struct{}
 }
 
 func New(st *store.Store, bin, dir string) *Manager {

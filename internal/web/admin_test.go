@@ -3,6 +3,8 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -173,5 +175,32 @@ func TestManagerChangesAreReported(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("no removal report")
+	}
+}
+
+func TestWarpTestEndpoint(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	if c, _, _ := e.do("POST", "/secret/api/warp/test", map[string]any{}); c != 400 {
+		t.Fatalf("no account: want 400, got %d", c)
+	}
+	dir := filepath.Join(e.dir, "warp")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	profile := "[Interface]\nPrivateKey = priv\nAddress = 172.16.0.2/32\nMTU = 1280\n\n[Peer]\nPublicKey = pub\nAllowedIPs = 0.0.0.0/0\nEndpoint = no-such-host.invalid:2408\n"
+	_ = os.WriteFile(filepath.Join(dir, "wgcf-profile.conf"), []byte(profile), 0600)
+	_ = os.WriteFile(filepath.Join(dir, "wgcf-account.toml"), []byte("access_token = 't'\ndevice_id = 'd'\nclient_id = 'qBoV'\n"), 0600)
+	c, b, _ := e.do("POST", "/secret/api/warp/test", map[string]any{})
+	mustCode(t, 200, c, b)
+	var rep struct {
+		OK       bool   `json:"ok"`
+		Step     string `json:"step"`
+		Error    string `json:"error"`
+		Endpoint string `json:"endpoint"`
+	}
+	_ = json.Unmarshal(b, &rep)
+	if rep.OK || rep.Step != "endpoint" || !strings.Contains(rep.Error, "no-such-host.invalid") || rep.Endpoint != "no-such-host.invalid:2408" {
+		t.Fatalf("an endpoint that cannot be resolved must be reported as such: %s", b)
 	}
 }

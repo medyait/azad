@@ -1,0 +1,238 @@
+// Azad — medyait · designed by Saeed
+
+package xray
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	warpconfig "azad/internal/warp"
+)
+
+// WarpReport is the result of sending real traffic through a WARP profile.
+type WarpReport struct {
+	OK          bool     `json:"ok"`
+	Step        string   `json:"step,omitempty"`  // endpoint, config, start, tunnel: where it broke
+	Error       string   `json:"error,omitempty"` // the reason, as exact as we have it
+	Warp        string   `json:"warp,omitempty"`  // Cloudflare's own verdict: on, plus or off
+	IP          string   `json:"ip,omitempty"`
+	Loc         string   `json:"loc,omitempty"`
+	Colo        string   `json:"colo,omitempty"`
+	DNS         string   `json:"dns,omitempty"` // ok, or why a domain name could not be fetched through the tunnel
+	Endpoint    string   `json:"endpoint,omitempty"`
+	EndpointIPs []string `json:"endpointIps,omitempty"`
+	Log         string   `json:"log,omitempty"`
+	Ms          int64    `json:"ms"`
+}
+
+// traceTargets: Cloudflare's trace page names the egress IP and tells whether the request came through
+// WARP. The first is fetched by address (tunnel only), the second by name (tunnel and DNS).
+var traceTargets = []string{"https://1.1.1.1/cdn-cgi/trace", "https://www.cloudflare.com/cdn-cgi/trace"}
+
+// TestWarp runs the profile in a throw-away core on a local SOCKS port, fetches Cloudflare's trace page
+// through it and reports what happened. It does not touch the running core or the stored settings.
+func (m *Manager) TestWarp(ctx context.Context, p warpconfig.Profile) WarpReport {
+	rep := WarpReport{Endpoint: p.Endpoint}
+	host, _, _ := net.SplitHostPort(p.Endpoint)
+	if ip := net.ParseIP(host); ip != nil {
+		rep.EndpointIPs = []string{ip.String()}
+	} else {
+		rc, cancel := context.WithTimeout(ctx, 6*time.Second)
+		ips, err := net.DefaultResolver.LookupHost(rc, host)
+		cancel()
+		if err != nil || len(ips) == 0 {
+			rep.Step, rep.Error = "endpoint", fmt.Sprintf("this server cannot resolve %s: %v", host, err)
+			return rep
+		}
+		rep.EndpointIPs = ips
+	}
+	rep = m.probe(ctx, p.XrayOutbound("warp"), traceTargets, rep)
+	if rep.OK && rep.Warp != "on" && rep.Warp != "plus" {
+		rep.OK, rep.Step = false, "tunnel"
+		rep.Error = fmt.Sprintf("traffic got out, but Cloudflare says it did not use WARP (warp=%s)", rep.Warp)
+	}
+	return rep
+}
+
+func freePort() (int, error) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return 0, err
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port, nil
+}
+
+var logHint = regexp.MustCompile(`(?i)wireguard|handshake|error|fail|reserved|timeout|refused|denied`)
+
+func hintLines(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	var keep []string
+	for _, l := range strings.Split(string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" && logHint.MatchString(l) {
+			keep = append(keep, l)
+		}
+	}
+	if len(keep) > 6 {
+		keep = keep[len(keep)-6:]
+	}
+	out := strings.Join(keep, " | ")
+	if len(out) > 900 {
+		out = out[len(out)-900:]
+	}
+	return out
+}
+
+func parseTrace(body string) map[string]string {
+	kv := map[string]string{}
+	for _, l := range strings.Split(body, "\n") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(l), "="); ok {
+			kv[k] = v
+		}
+	}
+	return kv
+}
+
+// probe starts a core whose only outbound is `outbound` and fetches each target through it.
+func (m *Manager) probe(ctx context.Context, outbound map[string]any, targets []string, rep WarpReport) WarpReport {
+	m.probeM.Lock()
+	defer m.probeM.Unlock()
+	t0 := time.Now()
+	defer func() { rep.Ms = time.Since(t0).Milliseconds() }()
+
+	dir, err := os.MkdirTemp(m.Dir, "warp-test-")
+	if err != nil {
+		rep.Step, rep.Error = "config", err.Error()
+		return rep
+	}
+	defer os.RemoveAll(dir)
+	port, err := freePort()
+	if err != nil {
+		rep.Step, rep.Error = "config", err.Error()
+		return rep
+	}
+	cfg, _ := json.Marshal(map[string]any{
+		"log": map[string]any{"loglevel": "debug"},
+		"inbounds": []any{map[string]any{"tag": "in", "listen": "127.0.0.1", "port": port, "protocol": "socks",
+			"settings": map[string]any{"auth": "noauth", "udp": false}}},
+		"outbounds": []any{outbound},
+	})
+	cfgPath, logPath := filepath.Join(dir, "config.json"), filepath.Join(dir, "xray.log")
+	if err := os.WriteFile(cfgPath, cfg, 0o600); err != nil {
+		rep.Step, rep.Error = "config", err.Error()
+		return rep
+	}
+	if out, err := m.runCmd(15*time.Second, false, "run", "-test", "-c", cfgPath); err != nil {
+		rep.Step, rep.Error = "config", "xray rejected the WARP configuration: "+strings.TrimSpace(string(out))
+		return rep
+	}
+	logf, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		rep.Step, rep.Error = "config", err.Error()
+		return rep
+	}
+	cmd := exec.Command(m.Bin, "run", "-c", cfgPath)
+	cmd.Env = m.env()
+	cmd.Stdout, cmd.Stderr = logf, logf
+	if err := cmd.Start(); err != nil {
+		logf.Close()
+		rep.Step, rep.Error = "start", err.Error()
+		return rep
+	}
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); logf.Close(); close(done) }()
+	defer func() {
+		_ = cmd.Process.Signal(os.Interrupt)
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			_ = cmd.Process.Kill()
+			<-done
+		}
+	}()
+
+	addr := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	ready := false
+	for i := 0; i < 50 && !ready; i++ {
+		select {
+		case <-done:
+			rep.Step, rep.Error, rep.Log = "start", "xray stopped right after start", hintLines(logPath)
+			return rep
+		case <-ctx.Done():
+			rep.Step, rep.Error = "start", ctx.Err().Error()
+			return rep
+		case <-time.After(100 * time.Millisecond):
+		}
+		if c, err := net.DialTimeout("tcp", addr, 200*time.Millisecond); err == nil {
+			c.Close()
+			ready = true
+		}
+	}
+	if !ready {
+		rep.Step, rep.Error, rep.Log = "start", "the test core did not open its local port", hintLines(logPath)
+		return rep
+	}
+
+	proxy, _ := url.Parse("socks5://" + addr)
+	cl := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true, TLSHandshakeTimeout: 12 * time.Second}}
+	fetch := func(target string) (map[string]string, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := cl.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("answered HTTP %d", resp.StatusCode)
+		}
+		return parseTrace(string(b)), nil
+	}
+	var firstErr error
+	for i, target := range targets {
+		kv, err := fetch(target)
+		if err != nil {
+			if i == 0 {
+				firstErr = err
+			} else if rep.IP != "" {
+				rep.DNS = "failed: " + err.Error() // the tunnel works, name lookups through it do not
+			}
+			continue
+		}
+		if rep.IP == "" {
+			rep.IP, rep.Warp, rep.Loc, rep.Colo = kv["ip"], kv["warp"], kv["loc"], kv["colo"]
+		}
+		if i > 0 {
+			rep.DNS = "ok"
+		}
+	}
+	if rep.IP == "" {
+		rep.Step = "tunnel"
+		rep.Error = "nothing came back through the WARP tunnel"
+		if firstErr != nil {
+			rep.Error += ": " + firstErr.Error()
+		}
+		rep.Log = hintLines(logPath)
+		return rep
+	}
+	rep.OK = true
+	return rep
+}

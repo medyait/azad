@@ -125,3 +125,6 @@ The admin panel includes a **Cloudflare WARP** page. The `wgcf` utility is an un
 `wgcf` does not save the account `client_id`, so the panel asks the Cloudflare API for it (needs outbound HTTPS to `api.cloudflareclient.com`) and stores it in `wgcf-account.toml`. If a half-made profile is left on the server, use **Repair account** on the WARP page; **Delete account** removes the files so you can start over.
 
 WARP account and profile files are stored under `/etc/azad/warp` with restrictive permissions. For the Xray WireGuard outbound, AZAD derives the three WARP reserved bytes from the registered account `client_id`; the standalone system interface uses the standard wgcf profile and wg-quick. The Xray WARP route preserves the existing private-network and BitTorrent block rules. The system tunnel is separate from Xray and is not automatically used by every process on the host.
+
+### تست WARP
+در صفحهٔ WARP دکمهٔ «تست WARP» با یک Xray موقت از مسیر حساب WARP به صفحهٔ trace کلودفلر وصل می‌شود و IP خروجی و `warp=on` را نشان می‌دهد؛ اگر نشد، همان‌جا می‌گوید کجا شکست خورد (DNS، کانفیگ، شروع هسته یا خود تونل). «روشن کردن WARP» هم اول این تست را اجرا می‌کند و تونل مرده را روشن نمی‌کند، چون اینترنت کاربرهای مسیر WARP را قطع می‌کند. اگر تونل برنمی‌گردد، اول UDP خروجی به پورت `2408` کلودفلر را در فایروال سرور و Security Group/ACL بررسی کنید.

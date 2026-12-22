@@ -235,6 +235,7 @@ func (s *Server) panelMux() http.Handler {
 	g("GET /api/warp", s.getWarp)
 	g("POST /api/warp/provision", s.provisionWarp)
 	g("DELETE /api/warp", s.resetWarp)
+	g("POST /api/warp/test", s.testWarp)
 	g("POST /api/warp/xray", s.setWarpXray)
 	g("POST /api/warp/routes", s.setWarpRoutes)
 	g("POST /api/warp/system", s.setWarpSystem)
@@ -1156,6 +1157,19 @@ func (s *Server) resetWarp(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// testWarp sends real traffic through the stored WARP account in a throw-away core and says what happened.
+// Turning WARP on with a dead tunnel would cut the internet of every user routed through it.
+func (s *Server) testWarp(w http.ResponseWriter, r *http.Request) {
+	p, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml"))
+	if err != nil {
+		fail(w, 400, errors.New("create a WARP account first"))
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	defer cancel()
+	writeJSON(w, 200, s.X.TestWarp(ctx, p))
 }
 
 func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
