@@ -23,15 +23,6 @@ panel_link() {
   printf '\033[44;33m  PANEL: %s  \033[0m\n' "$u"
 }
 
-draw_table() {
-  local color=$1 title=$2; shift 2
-  printf '\n%b╔══════════════════════════════════════════════════════════════════════╗%b\n' "$color" '\033[0m'
-  printf '%b║ %-68s ║%b\n' "$color" "$title" '\033[0m'
-  printf '%b╠══════════════════════════════════╦══════════════════════════════════╣%b\n' "$color" '\033[0m'
-  local row left right
-  for row in "$@"; do IFS='|' read -r left right <<< "$row"; printf '%b║%b %-32.32s %b║%b %-32.32s %b║%b\n' "$color" '\033[0m' "$left" "$color" '\033[0m' "$right" "$color" '\033[0m'; done
-  printf '%b╚══════════════════════════════════╩══════════════════════════════════╝%b\n' "$color" '\033[0m'
-}
 die() { red "ERROR: $*"; exit 1; }
 need_root() { [ "$(id -u)" -eq 0 ] || die "run as root"; }
 repo() { cat "$INSTALL_DIR/repo" 2>/dev/null || die "repo not recorded; reinstall with install.sh"; }
@@ -235,44 +226,121 @@ cmd_uninstall() {
   grn "uninstalled"
 }
 
+# ---------- interactive menu ----------
+# Every item is registered once (label + function). Numbers come from the registration order, so they
+# are continuous and unique by construction; 0 is always Exit.
+
+pause() {  # wait for a key on the terminal; never hangs when there is none (cron, pipes)
+  if { : </dev/tty >/dev/tty; } 2>/dev/null; then
+    printf '\nPress any key to continue ...' >/dev/tty
+    IFS= read -r -s -n1 _ </dev/tty || true
+    printf '\n' >/dev/tty
+  fi
+}
+
+# pad TEXT to WIDTH display columns. Labels are plain text; ${#s} counts characters, not bytes, when the
+# locale is UTF-8 (forced below), so the box does not drift when a label contains non-ASCII letters.
+pad() {
+  local s=$1 w=$2 n
+  n=$(( w - ${#s} )); [ "$n" -lt 0 ] && { s=${s:0:w}; n=0; }
+  printf '%s%*s' "$s" "$n" ''
+}
+
+M_SEC=() M_ISEC=() M_NUM=() M_LABEL=() M_FN=()
+m_section() { M_SEC+=("$1"); }
+m_item() {  # m_item LABEL FUNCTION [NUMBER]
+  local n=${3:-$(( ${#M_NUM[@]} + 1 ))}
+  M_ISEC+=("$(( ${#M_SEC[@]} - 1 ))"); M_NUM+=("$n"); M_LABEL+=("$1"); M_FN+=("$2")
+}
+
+# an action runs in a subshell, so a failing helper (die/exit) ends only that action; the result is
+# always summarised and followed by the pause
+run_action() {  # run_action NUMBER
+  local k rc=0
+  for k in "${!M_NUM[@]}"; do
+    [ "${M_NUM[$k]}" = "$1" ] || continue
+    echo
+    ( "${M_FN[$k]}" ) || rc=$?
+    echo
+    if [ "$rc" -eq 0 ]; then grn "✔ ${M_LABEL[$k]}: done"; else red "✘ ${M_LABEL[$k]}: failed (exit code $rc)"; fi
+    pause
+    [ "${M_FN[$k]}" = act_uninstall ] && [ "$rc" -eq 0 ] && exit 0
+    return 0
+  done
+  ylw "Invalid option: $1"
+  pause
+}
+
+draw_menu() {
+  # one box, no blank lines between sections; both columns are 34 wide, so every row is 71 columns
+  local half=34 bar='' i c='\033[36m' z='\033[0m' b='\033[1;33m'
+  for ((i = 0; i < half; i++)); do bar+='═'; done
+  local top="╔${bar}═${bar}╗" plain="╠${bar}═${bar}╣" open="╠${bar}╦${bar}╣" close="╠${bar}╩${bar}╣" end="╚${bar}╩${bar}╝"
+  local s k idx cells L R
+  printf '%b%s%b\n' "$c" "$top" "$z"
+  printf '%b║%b %s %b║%b\n' "$c" "$b" "$(pad "AZAD — SERVER CONTROL CENTER" $((half * 2 - 1)))" "$c" "$z"
+  for s in "${!M_SEC[@]}"; do
+    if [ "$s" -eq 0 ]; then printf '%b%s%b\n' "$c" "$plain" "$z"; else printf '%b%s%b\n' "$c" "$close" "$z"; fi
+    printf '%b║%b %s %b║%b\n' "$c" "$b" "$(pad "${M_SEC[$s]}" $((half * 2 - 1)))" "$c" "$z"
+    printf '%b%s%b\n' "$c" "$open" "$z"
+    cells=()
+    for k in "${!M_NUM[@]}"; do
+      [ "${M_ISEC[$k]}" = "$s" ] && cells+=("$(printf '%2d) %s' "${M_NUM[$k]}" "${M_LABEL[$k]}")")
+    done
+    for ((idx = 0; idx < ${#cells[@]}; idx += 2)); do
+      L=${cells[$idx]}; R=${cells[$((idx + 1))]:-}
+      printf '%b║%b %s %b║%b %s %b║%b\n' "$c" "$z" "$(pad "$L" $((half - 2)))" "$c" "$z" "$(pad "$R" $((half - 2)))" "$c" "$z"
+    done
+  done
+  printf '%b%s%b\n' "$c" "$end" "$z"
+}
+
+act_status()   { systemctl status "$SERVICE" --no-pager | head -12; }
+act_restart()  { need_root; systemctl restart "$SERVICE"; }
+act_stop()     { need_root; systemctl stop "$SERVICE"; }
+act_logs()     { journalctl -u "$SERVICE" -n 80 --no-pager; }
+act_creds() {
+  local u p args=()
+  need_root
+  read -r -p "new username (blank = keep): " u; read -r -s -p "new password (min 8): " p; echo
+  [ -z "$u" ] || args+=(-username "$u"); [ -z "$p" ] || args+=(-password "$p")
+  [ ${#args[@]} -gt 0 ] || { ylw "nothing to change"; return 0; }
+  "$BIN" setting "${args[@]}" >/dev/null; systemctl restart "$SERVICE"
+}
+act_restore()  { local f; read -r -p "backup file: " f; cmd_restore "$f"; }
+act_migrate()  { local t d; read -r -p "target (user@host): " t; read -r -p "domain on new server (blank = none): " d; cmd_migrate "$t" ${d:+--domain "$d"}; }
+act_ssl()      { local d e; read -r -p "domain: " d; read -r -p "email (optional): " e; cmd_ssl --domain "$d" ${e:+--email "$e"}; }
+act_uninstall() { cmd_uninstall; }
+
 menu() {
+  # ${#s} must count characters, not bytes
+  if locale -a 2>/dev/null | grep -qix 'c.utf-\?8'; then export LC_ALL=C.UTF-8; fi
+  m_section "SERVICE / PANEL"
+  m_item "Service status"           act_status
+  m_item "Restart service"          act_restart
+  m_item "Stop service"             act_stop
+  m_item "Show panel URL"           panel_link
+  m_item "View service logs"        act_logs
+  m_item "Reset admin credentials"  act_creds
+  m_section "BACKUP / RECOVERY / MIGRATION"
+  m_item "Create backup"            cmd_backup
+  m_item "Restore backup"           act_restore
+  m_item "Migrate to another server" act_migrate
+  m_section "NETWORK / SECURITY"
+  m_item "Setup or renew SSL"       act_ssl
+  m_item "Cloudflare WARP manager"  cmd_warp_menu
+  m_item "Diagnose server"          cmd_doctor
+  m_section "MAINTENANCE / SYSTEM"
+  m_item "Update AZAD"              cmd_update
+  m_item "Uninstall AZAD"           act_uninstall
+  m_item "Exit"                     true 0
+  local c
   while true; do
     echo
-    grn "                 AZAD — SERVER CONTROL CENTER"
-    draw_table '\033[36m' "SERVICE / PANEL" \
-      "1) Service status|2) Restart service" \
-      "3) Stop service|4) Show panel URL" \
-      "10) View service logs|5) Reset admin credentials"
-    draw_table '\033[35m' "BACKUP / RECOVERY / MIGRATION" \
-      "6) Create backup|7) Restore backup" \
-      "8) Migrate to another server|"
-    draw_table '\033[34m' "NETWORK / SECURITY" \
-      "9) Setup or renew SSL|14) Cloudflare WARP manager" \
-      "13) Diagnose server|"
-    draw_table '\033[33m' "MAINTENANCE / SYSTEM" \
-      "11) Update AZAD|12) Uninstall AZAD" \
-      "0) Exit|"
-    read -r -p "Select an option: " c
-    case "$c" in
-      1) systemctl status "$SERVICE" --no-pager | head -12;;
-      2) need_root; systemctl restart "$SERVICE"; grn "restarted";;
-      3) need_root; systemctl stop "$SERVICE"; ylw "stopped";;
-      4) panel_link;;
-      5) read -r -p "new username (blank = keep): " u; read -r -s -p "new password (min 8): " p; echo
-         args=(); [ -z "$u" ] || args+=(-username "$u"); [ -z "$p" ] || args+=(-password "$p")
-         [ ${#args[@]} -eq 0 ] || { "$BIN" setting "${args[@]}" >/dev/null; need_root; systemctl restart "$SERVICE"; grn "updated"; };;
-      6) cmd_backup;;
-      7) read -r -p "backup file: " f; cmd_restore "$f";;
-      8) read -r -p "target (user@host): " t; read -r -p "domain on new server (blank = none): " d; cmd_migrate "$t" ${d:+--domain "$d"};;
-      9) read -r -p "domain: " d; read -r -p "email (optional): " e; cmd_ssl --domain "$d" ${e:+--email "$e"};;
-      10) journalctl -u "$SERVICE" -n 80 --no-pager;;
-      11) cmd_update;;
-      12) cmd_uninstall; exit 0;;
-      13) cmd_doctor;;
-      14) cmd_warp_menu;;
-      0) exit 0;;
-      *) ylw "Invalid option";;
-    esac
+    draw_menu
+    read -r -p "Select an option: " c || exit 0
+    [ "$c" = 0 ] && exit 0
+    run_action "$c"
   done
 }
 
