@@ -15,7 +15,8 @@ jobs:
       - name: Verify release metadata
         run: |
           test "$(cat VERSION)" = "${GITHUB_REF_NAME#v}"
-          ! grep -Rni --exclude='*.png' --exclude='*.webp' --exclude-dir=.git --exclude='release.yml' 'Saeed Nia' .
+          # the author is credited as Saeed (English) or سعید (Persian), never with a surname
+          ! grep -RniE --exclude='*.png' --exclude='*.webp' --exclude-dir=.git --exclude='release.yml' -e 'Saeed.{0,3}Nia' -e 'سعید.{0,3}نیا' .
       # go.sum is generated here, so you do not need Go installed locally.
       - run: go mod tidy
       - run: go vet ./...

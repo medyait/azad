@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package service holds the business logic shared by the web panel and the Telegram bot,
 // so "buy in bot" and "create in panel" always run exactly the same code path.
@@ -204,6 +204,49 @@ func (s *Service) removeLive(c store.Client) {
 	}
 }
 
+// Siblings returns the other rows of a shared-quota group (empty for a client that is not shared).
+func (s *Service) Siblings(c store.Client) []store.Client {
+	if !c.Shared || c.SubID == "" {
+		return nil
+	}
+	rows, err := s.St.Clients("shared=1 AND sub_id=? AND id<>?", c.SubID, c.ID)
+	if err != nil {
+		return nil
+	}
+	return rows
+}
+
+// PropagateEdit copies what belongs to the customer (limit, expiry, on/off, note, Telegram id, device limit) from
+// c, already saved, to the other rows of its group. It returns the inbounds of the rows whose right to connect
+// changed, so the caller can restart the local core if any of them is on this server.
+func (s *Service) PropagateEdit(c store.Client) ([]int64, error) {
+	var flipped []int64
+	now := time.Now().Unix()
+	for _, g := range s.Siblings(c) {
+		was := xray.Eligible(g, now)
+		g.TotalBytes, g.Expiry, g.Enable, g.Note, g.TgUserID, g.IPLimit = c.TotalBytes, c.Expiry, c.Enable, c.Note, c.TgUserID, c.IPLimit
+		if err := s.St.SaveClient(g); err != nil {
+			return flipped, err
+		}
+		if now2, err := s.St.Client(g.ID); err == nil && xray.Eligible(now2, now) != was {
+			flipped = append(flipped, g.InboundID)
+		}
+	}
+	return flipped, nil
+}
+
+// ResetGroup sets the used traffic of every row in the group of c (c included) back to zero.
+func (s *Service) ResetGroup(c store.Client) error {
+	for _, g := range append(s.Siblings(c), c) {
+		g.Up, g.Down = 0, 0
+		if err := s.St.SaveClient(g); err != nil {
+			return err
+		}
+		s.St.ClearNotice(g.ID, "q80") // the quota warning applies again after a reset
+	}
+	return nil
+}
+
 // DisableClient turns a client off (quota/expiry/admin) and drops it from the running core.
 func (s *Service) DisableClient(c store.Client) error {
 	c.Enable = false
@@ -235,6 +278,37 @@ func (s *Service) nodeUsable(i store.Inbound) bool {
 	}
 	n, err := s.St.Node(i.NodeID)
 	return err == nil && n.Enable
+}
+
+// Locations are the inbounds a purchase of the plan lands on: the plan's own list, or the default inbound when the
+// plan has none. Every place must exist, be switched on and not sit on a switched-off node; the plan is not sold
+// otherwise, because a customer who paid for three locations must not silently get two.
+func (s *Service) Locations(p store.Plan) ([]store.Inbound, error) {
+	if len(p.InboundIDs) == 0 {
+		id, err := s.defaultInbound()
+		if err != nil {
+			return nil, err
+		}
+		i, err := s.St.Inbound(id)
+		return []store.Inbound{i}, err
+	}
+	var out []store.Inbound
+	seen := map[int64]bool{}
+	for _, id := range p.InboundIDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		i, err := s.St.Inbound(id)
+		if err != nil {
+			return nil, fmt.Errorf("a location of this plan no longer exists (inbound %d): edit the plan", id)
+		}
+		if !i.Enable || !s.nodeUsable(i) {
+			return nil, fmt.Errorf("a location of this plan is switched off (%s): switch it on or edit the plan", i.Remark)
+		}
+		out = append(out, i)
+	}
+	return out, nil
 }
 
 // DefaultInboundForTest exposes the inbound a new purchase would go to.
@@ -272,6 +346,9 @@ func (s *Service) DeliveredMessage(c store.Client, planName string, renewed bool
 	if c.TotalBytes > 0 {
 		vol = fmt.Sprintf("%.0f گیگابایت", float64(c.TotalBytes)/(1<<30))
 	}
+	if c.Shared && c.GroupSize > 1 {
+		vol += fmt.Sprintf(" (مشترک بین %d لوکیشن)", c.GroupSize)
+	}
 	return fmt.Sprintf("%s\n\nپلن: %s\nحجم: %s\nانقضا: %s\n\nلینک اشتراک (کپی و در برنامه اضافه کنید):\n<code>%s</code>\n\nبرنامه‌های پیشنهادی: v2rayNG، Hiddify، Streisand",
 		title, html.EscapeString(planName), vol, exp, html.EscapeString(s.SubURL(c.SubID)))
 }
@@ -301,45 +378,71 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 
 	var c store.Client
 	renewed := o.ClientID != 0
+	var expiry int64
+	if plan.Days > 0 {
+		expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
+	}
 	if renewed {
 		c, err = s.St.Client(o.ClientID)
 		if err != nil {
 			return revert(errors.New("client to renew not found"))
 		}
-		c.Up, c.Down = 0, 0
-		c.TotalBytes = plan.TotalGB << 30
-		c.Expiry = 0
-		if plan.Days > 0 {
-			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
-		}
-		wasEnabled := c.Enable
-		c.Enable = true
-		s.St.ClearNotices(c.ID) // a renewed service gets its expiry and quota warnings again
-		if err := s.St.SaveClient(c); err != nil {
-			return revert(err)
-		}
-		inb, ierr := s.St.Inbound(c.InboundID)
-		if ierr == nil && inb.NodeID == 0 && inb.Enable && !wasEnabled {
-			if err := s.X.AddUser(inb, c); err != nil {
-				if err := s.X.Restart(); err != nil {
-					log.Printf("xray sync after renew failed: %v", err)
+		// A renewal covers the rows the customer already has (all rows of a shared group), not the plan's current
+		// locations: adding a location to a plan later does not reach customers who bought before.
+		rows := append(s.Siblings(c), c)
+		for _, g := range rows {
+			g.Up, g.Down = 0, 0
+			g.TotalBytes = plan.TotalGB << 30
+			g.Expiry = expiry
+			wasEnabled := g.Enable
+			g.Enable = true
+			s.St.ClearNotices(g.ID) // a renewed service gets its expiry and quota warnings again
+			if err := s.St.SaveClient(g); err != nil {
+				return revert(err)
+			}
+			if g.ID == c.ID {
+				c = g
+			}
+			inb, ierr := s.St.Inbound(g.InboundID)
+			if ierr == nil && inb.NodeID == 0 && inb.Enable && !wasEnabled {
+				if err := s.X.AddUser(inb, g); err != nil {
+					if err := s.X.Restart(); err != nil {
+						log.Printf("xray sync after renew failed: %v", err)
+					}
 				}
 			}
 		}
+		if c, err = s.St.Client(c.ID); err != nil {
+			return revert(err)
+		}
 	} else {
-		inbID, err := s.defaultInbound()
+		locs, err := s.Locations(plan)
 		if err != nil {
 			return revert(err)
 		}
-		c = store.Client{
-			InboundID: inbID, Email: fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5)),
-			Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername, TotalBytes: plan.TotalGB << 30,
-			IPLimit: s.St.SettingInt("default_ip_limit", 0),
+		base := fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5))
+		var made []store.Client
+		for n, inb := range locs {
+			g := store.Client{
+				InboundID: inb.ID, Email: base, Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername,
+				TotalBytes: plan.TotalGB << 30, Expiry: expiry, IPLimit: s.St.SettingInt("default_ip_limit", 0),
+				Shared: len(locs) > 1,
+			}
+			if n > 0 {
+				g.Email = fmt.Sprintf("%s-%d", base, n+1)
+				g.SubID = made[0].SubID // one subscription lists every location
+			}
+			if err := s.CreateClient(&g); err != nil {
+				for _, m := range made { // a purchase is all or nothing
+					if derr := s.DeleteClient(m.ID); derr != nil {
+						log.Printf("order %d: undo of client %d failed: %v", id, m.ID, derr)
+					}
+				}
+				return revert(err)
+			}
+			made = append(made, g)
 		}
-		if plan.Days > 0 {
-			c.Expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
-		}
-		if err := s.CreateClient(&c); err != nil {
+		if c, err = s.St.Client(made[0].ID); err != nil {
 			return revert(err)
 		}
 	}

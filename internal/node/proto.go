@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"sort"
 
+	"azad/internal/live"
 	"azad/internal/store"
 	"azad/internal/xray"
 )
@@ -79,6 +80,27 @@ type SyncReply struct {
 	State State  `json:"state"`
 }
 
+// Caps tells the panel what an agent can do. An agent from before 2.5.0 sends none, which the panel reads as
+// "cannot update itself".
+type Caps struct {
+	Update    bool   `json:"update"`              // can replace its own binary
+	UpdateWhy string `json:"updateWhy,omitempty"` // when it cannot: the reason, from the agent's own check
+}
+
+// Health is the machine and agent side of a report: what the panel shows as the node's health.
+type Health struct {
+	Sys          live.Sys `json:"sys"`
+	CoreRestarts int      `json:"coreRestarts"` // times the agent had to restart a dead or out-of-sync core since it started
+	Started      int64    `json:"started"`      // when this agent process started, unix seconds
+	Caps         Caps     `json:"caps"`
+}
+
+// UpdateOrder is the owner's request to install a version. ID names the request.
+type UpdateOrder struct {
+	To string `json:"to"`
+	ID int64  `json:"id"`
+}
+
 // ReportReq is what the agent sends every few seconds. Seq 0 means "no traffic in this one".
 type ReportReq struct {
 	Seq      int64               `json:"seq"`
@@ -87,9 +109,16 @@ type ReportReq struct {
 	Error    string              `json:"error,omitempty"`
 	Xray     string              `json:"xray,omitempty"`
 	AgentVer string              `json:"agentVer,omitempty"`
+	Health   *Health             `json:"health,omitempty"`
+	// Progress of the update the panel asked for: the request id, "downloading", "installing", "restarting"
+	// or "failed" with the reason.
+	UpdateID    int64  `json:"updateId,omitempty"`
+	UpdateState string `json:"updateState,omitempty"`
+	UpdateErr   string `json:"updateErr,omitempty"`
 }
 
-// ReportReply carries the last batch number the panel has applied.
+// ReportReply carries the last batch number the panel has applied, and the update the agent must install.
 type ReportReply struct {
-	StatsSeq int64 `json:"statsSeq"`
+	StatsSeq int64        `json:"statsSeq"`
+	Update   *UpdateOrder `json:"update,omitempty"`
 }

@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 package live
 
@@ -100,6 +100,11 @@ func (t *Tracker) Run(ctx context.Context) {
 		}
 	}
 }
+
+// SampleSys reads the machine's health once. dt is the number of seconds since the previous call, for the
+// rates; the first call has no CPU or network rate. It is for a caller that runs no Run loop (a node's agent)
+// and must not be mixed with a running Run on the same Tracker.
+func (t *Tracker) SampleSys(dt float64) Sys { return t.sampleSys(dt) }
 
 func (t *Tracker) sampleSys(dt float64) Sys {
 	s := Sys{Cores: runtime.NumCPU()}

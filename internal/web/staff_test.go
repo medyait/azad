@@ -68,7 +68,7 @@ func TestStaffRightsMatrix(t *testing.T) {
 		// owner only. Purchases are in this group: no right gives a team member access to them.
 		{"GET", "orders", nil, nil}, {"POST", "orders/1/approve", nil, nil}, {"POST", "orders/1/reject", nil, nil},
 		{"GET", "nodes", nil, nil}, {"POST", "nodes", map[string]any{}, nil}, {"PUT", "nodes/1", map[string]any{}, nil},
-		{"POST", "nodes/1/token", nil, nil}, {"DELETE", "nodes/1", nil, nil},
+		{"POST", "nodes/1/token", nil, nil}, {"POST", "nodes/1/update", nil, nil}, {"DELETE", "nodes/1", nil, nil},
 		{"GET", "settings", nil, nil}, {"POST", "settings", map[string]string{"support_text": "x"}, nil},
 		{"GET", "staff", nil, nil}, {"POST", "staff", map[string]any{}, nil}, {"GET", "audit", nil, nil},
 		{"GET", "plans", nil, nil}, {"POST", "plans", map[string]any{"name": "x"}, nil},

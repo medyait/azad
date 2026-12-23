@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 package web
 
@@ -34,6 +34,7 @@ type env struct {
 	st  *store.Store
 	svc *service.Service
 	srv *httptest.Server
+	app *Server // the server behind srv, for tests that change its fields
 	cl  *http.Client
 	dir string
 }
@@ -69,7 +70,7 @@ func newEnv(t *testing.T) *env {
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(func() { ts.Close(); xm.Stop() })
 	jar, _ := cookiejar.New(nil)
-	return &env{t: t, st: st, svc: svc, srv: ts, cl: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, dir: dir}
+	return &env{t: t, st: st, svc: svc, srv: ts, app: s, cl: &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, dir: dir}
 }
 
 func (e *env) do(method, path string, body any, hdr ...string) (int, []byte, http.Header) {

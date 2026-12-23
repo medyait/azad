@@ -170,8 +170,70 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		}
 		last = l
 	}
-	s.St.NoteNodeHealth(n.ID, in.Running, clip(in.Xray, 80), clip(in.AgentVer, 40), in.Error, now)
-	reply(w, http.StatusOK, ReportReply{StatsSeq: last})
+	s.St.NoteNodeHealth(n.ID, in.Running, clip(in.Xray, 80), clip(in.AgentVer, 40), in.Error, healthJSON(in.Health), now)
+	rep := ReportReply{StatsSeq: last}
+	if n.UpdateTo != "" {
+		s.progressUpdate(n, in)
+		if cur, err := s.St.Node(n.ID); err == nil && cur.UpdateTo != "" {
+			rep.Update = &UpdateOrder{To: cur.UpdateTo, ID: cur.UpdateID}
+		}
+	}
+	reply(w, http.StatusOK, rep)
+}
+
+// progressUpdate follows a pending update request by what the agent reports: done when it runs the wanted
+// version, failed when it says so (the request is then cleared, so the agent is not told again), and a
+// state change otherwise.
+func (s *Server) progressUpdate(n store.Node, in ReportReq) {
+	switch {
+	case in.AgentVer == n.UpdateTo:
+		s.St.FinishNodeUpdate(n.ID, "done", "")
+	case in.UpdateID == n.UpdateID && in.UpdateState == "failed":
+		s.St.FinishNodeUpdate(n.ID, "failed", clip(in.UpdateErr, 300))
+	case in.UpdateID == n.UpdateID && (in.UpdateState == "downloading" || in.UpdateState == "installing" || in.UpdateState == "restarting"):
+		s.St.NoteNodeUpdate(n.ID, n.UpdateID, in.UpdateState)
+	}
+}
+
+// healthJSON keeps what the agent sent about the machine, with every number held to a sane range: the panel
+// shows it, so a broken or hostile agent must not be able to put nonsense in the page.
+func healthJSON(h *Health) string {
+	if h == nil {
+		return ""
+	}
+	c := *h
+	f := func(v, lo, hi float64) float64 {
+		if v != v || v < lo { // NaN or too small
+			return lo
+		}
+		if v > hi {
+			return hi
+		}
+		return v
+	}
+	c.Sys.CPU = f(c.Sys.CPU, 0, 100)
+	c.Sys.Load1, c.Sys.Load5, c.Sys.Load15 = f(c.Sys.Load1, 0, 1e6), f(c.Sys.Load5, 0, 1e6), f(c.Sys.Load15, 0, 1e6)
+	if c.Sys.Cores < 0 || c.Sys.Cores > 4096 {
+		c.Sys.Cores = 0
+	}
+	if c.Sys.MemUsed > c.Sys.MemTotal {
+		c.Sys.MemUsed = c.Sys.MemTotal
+	}
+	if c.Sys.DiskUsed > c.Sys.DiskTotal {
+		c.Sys.DiskUsed = c.Sys.DiskTotal
+	}
+	if c.Sys.Uptime < 0 {
+		c.Sys.Uptime = 0
+	}
+	if c.CoreRestarts < 0 {
+		c.CoreRestarts = 0
+	}
+	c.Caps.UpdateWhy = clip(c.Caps.UpdateWhy, 300)
+	b, err := json.Marshal(c)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 func clip(s string, n int) string {

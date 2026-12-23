@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Azad — medyait · designed by Saeed
+# Azad — MedyaIT · designed by Saeed
 # azad management tool (installed as /usr/bin/azad). Run without arguments for the menu.
 set -Eeuo pipefail
 

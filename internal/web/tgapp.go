@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 package web
 
@@ -168,7 +168,10 @@ func (s *Server) tgMy(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().Unix()
 	out := make([]tgService, 0, len(cs))
 	for _, c := range cs {
-		out = append(out, tgService{ID: c.ID, Active: xray.Eligible(c, now), TotalBytes: c.TotalBytes, Used: c.Up + c.Down,
+		if c.Shared && !c.Lead {
+			continue // one service per customer: the other locations are in the same subscription
+		}
+		out = append(out, tgService{ID: c.ID, Active: xray.Eligible(c, now), TotalBytes: c.TotalBytes, Used: c.Used(),
 			Expiry: c.Expiry, IPLimit: c.IPLimit, SubURL: s.Svc.SubURL(c.SubID)})
 	}
 	writeJSON(w, 200, out)

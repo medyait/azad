@@ -70,3 +70,5 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 
 .slogans{display:grid;gap:2px;margin:-4px 0 14px;text-align:center;font-size:12px;color:var(--mut,#8a93a6)}
 label.perm{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--tx);cursor:pointer}label.perm input{margin-top:4px}label.perm>span{display:flex;flex-direction:column;gap:2px}
+
+.credit{display:block;margin-top:12px;text-align:center;font-size:11px;line-height:1.7;color:var(--mut,#8a93a6);text-decoration:none}.credit:hover{text-decoration:underline}.credit b{color:var(--tx)}

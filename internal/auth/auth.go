@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package auth: password hashing (PBKDF2-HMAC-SHA256), signed session tokens, random helpers.
 package auth

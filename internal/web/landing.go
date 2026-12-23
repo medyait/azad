@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 package web
 
@@ -35,7 +35,7 @@ func humanBytes(n int64) string {
 type landingData struct {
 	Name, Status, StatusClass, Used, Total, Expiry, SubURL, QRPath string
 	Percent                                                        int
-	Hiddify, V2rayNG, Streisand                                    template.URL
+	Hiddify, V2rayNG, Streisand, Routing                           template.URL
 	Logo                                                           template.HTML
 	Brand, FA, CKB, EN                                             string
 }
@@ -70,6 +70,7 @@ a.p,button.p{background:var(--pri);border-color:var(--pri);color:#fff}.h{text-al
 <a class="b" href="{{.Hiddify}}">باز کردن در Hiddify</a>
 <a class="b" href="{{.V2rayNG}}">باز کردن در v2rayNG</a>
 <a class="b" href="{{.Streisand}}">باز کردن در Streisand</a>
+{{if .Routing}}<a class="b" href="{{.Routing}}">اعمال مسیریابی (ایران مستقیم، تبلیغات بلاک) — فقط Happ</a>{{end}}
 <div class="h">راهنما: برنامه را نصب کنید، گزینهٔ «افزودن اشتراک / Subscription» را بزنید و QR یا لینک بالا را وارد کنید.</div>
 <div class="slg"><b>{{.FA}}</b><br><b>{{.CKB}}</b><br><span dir="ltr">{{.EN}}</span></div>
 </div>
@@ -86,7 +87,9 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request, cs []store.Clie
 	active := false
 	for _, c := range cs {
 		used += c.Up + c.Down
-		total += c.TotalBytes
+		if !c.Shared || c.Lead {
+			total += c.TotalBytes // a shared quota is one number, not one per location
+		}
 		if c.Expiry > 0 && (expire == 0 || c.Expiry < expire) {
 			expire = c.Expiry
 		}
@@ -125,6 +128,9 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request, cs []store.Clie
 	d.Hiddify = template.URL("hiddify://import/" + d.SubURL)
 	d.V2rayNG = template.URL("v2rayng://install-sub?url=" + esc)
 	d.Streisand = template.URL("streisand://import/" + d.SubURL)
+	if l := s.routingLink(); l != "" {
+		d.Routing = template.URL(l)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
 	_ = landingTpl.Execute(w, d)

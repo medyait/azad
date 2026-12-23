@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 // The page a person inside Iran opens from a test link. It tests the listed sites from this browser and
 // sends the numbers back. It holds no secret: the link in the address bar is the only key, and it can only
 // send results for the sites it lists.

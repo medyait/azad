@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"azad/internal/auth"
+	"azad/internal/live"
 	"azad/internal/node"
 	"azad/internal/store"
 	"azad/internal/xray"
@@ -22,16 +24,149 @@ const nodeOnlineWindow = 45
 
 var hostRe = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
 
-type nodeView struct {
-	store.Node
-	Online bool `json:"online"`
+// nodeHealth is what the Nodes page shows about one node's condition: one level, the reasons behind it, and
+// the numbers the agent reported. Level is "off" (switched off in the panel), "ok", "warn" or "bad".
+type nodeHealth struct {
+	Level        string    `json:"level"`
+	Reasons      []string  `json:"reasons"`
+	Sys          *live.Sys `json:"sys,omitempty"`
+	CoreRestarts int       `json:"coreRestarts"`
+	AgentUptime  int64     `json:"agentUptime"` // seconds since the agent process started; 0 if unknown
 }
 
-func nodeViews(ns []store.Node) []nodeView {
+// nodeUpdate is the version side: whether the agent runs the panel's release, whether the panel may ask it to
+// update now, and how the last request went. Why is a code when it may not: "dev" (this panel has no release
+// number), "offline", "same", "newer", "oldAgent" (before 2.5.0, cannot update itself), "readonly" (its service
+// cannot write the binary; WhyText has the agent's own words) or "busy".
+type nodeUpdate struct {
+	Target   string `json:"target"`
+	Outdated bool   `json:"outdated"`
+	CanAsk   bool   `json:"canAsk"`
+	Why      string `json:"why,omitempty"`
+	WhyText  string `json:"whyText,omitempty"`
+}
+
+type nodeView struct {
+	store.Node
+	Online bool       `json:"online"`
+	Health nodeHealth `json:"health"`
+	Update nodeUpdate `json:"update"`
+}
+
+// Thresholds are deliberately plain: a disk or memory at 90% is worth a look, 97% on the disk is not far from
+// the node failing to write anything.
+const (
+	warnPct     = 90.0
+	badDiskPct  = 97.0
+	loadPerCore = 2.0
+)
+
+func pct(used, total uint64) float64 {
+	if total == 0 {
+		return 0
+	}
+	return 100 * float64(used) / float64(total)
+}
+
+func updateBusy(state string) bool {
+	return state == "pending" || state == "downloading" || state == "installing" || state == "restarting"
+}
+
+// viewOf derives the health and the update options of one node. panelVer is this panel's own version.
+func viewOf(n store.Node, panelVer string) nodeView {
 	now := time.Now().Unix()
+	online := n.Enable && n.LastSeen > 0 && now-n.LastSeen < nodeOnlineWindow
+	v := nodeView{Node: n, Online: online}
+	var h node.Health
+	haveH := n.Health != "" && json.Unmarshal([]byte(n.Health), &h) == nil
+	hl := nodeHealth{Reasons: []string{}}
+	bad, warn := false, false
+	switch {
+	case !n.Enable:
+		hl.Level = "off"
+	case !online:
+		bad = true
+		hl.Reasons = append(hl.Reasons, "offline")
+	default:
+		if !n.Running && n.Inbounds > 0 {
+			bad = true
+			hl.Reasons = append(hl.Reasons, "core")
+		}
+		if n.LastError != "" {
+			warn = true
+			hl.Reasons = append(hl.Reasons, "error")
+		}
+		if haveH {
+			sy := h.Sys
+			hl.Sys, hl.CoreRestarts = &sy, h.CoreRestarts
+			if h.Started > 0 && now >= h.Started {
+				hl.AgentUptime = now - h.Started
+			}
+			if d := pct(sy.DiskUsed, sy.DiskTotal); d >= badDiskPct {
+				bad = true
+				hl.Reasons = append(hl.Reasons, "disk")
+			} else if d >= warnPct {
+				warn = true
+				hl.Reasons = append(hl.Reasons, "disk")
+			}
+			if pct(sy.MemUsed, sy.MemTotal) >= warnPct {
+				warn = true
+				hl.Reasons = append(hl.Reasons, "mem")
+			}
+			if sy.Cores > 0 && sy.Load1 > loadPerCore*float64(sy.Cores) {
+				warn = true
+				hl.Reasons = append(hl.Reasons, "load")
+			}
+		}
+	}
+	u := nodeUpdate{}
+	if _, ok := node.ParseVersion(panelVer); ok {
+		u.Target = panelVer
+	}
+	cmp, comparable := node.CompareVersions(n.AgentVer, panelVer)
+	if comparable && cmp != 0 {
+		u.Outdated = cmp < 0
+		if n.Enable && online {
+			warn = true
+			hl.Reasons = append(hl.Reasons, "version")
+		}
+	}
+	switch {
+	case u.Target == "":
+		u.Why = "dev"
+	case !online:
+		u.Why = "offline"
+	case updateBusy(n.UpdateState) && n.UpdateTo != "":
+		u.Why = "busy"
+	case comparable && cmp == 0:
+		u.Why = "same"
+	case comparable && cmp > 0:
+		u.Why = "newer"
+	case !haveH:
+		u.Why = "oldAgent"
+	case !h.Caps.Update:
+		u.Why, u.WhyText = "readonly", h.Caps.UpdateWhy
+	default:
+		u.CanAsk = true
+	}
+	if hl.Level == "" {
+		switch {
+		case bad:
+			hl.Level = "bad"
+		case warn:
+			hl.Level = "warn"
+		default:
+			hl.Level = "ok"
+		}
+	}
+	v.Health, v.Update = hl, u
+	return v
+}
+
+func (s *Server) nodeViews(ns []store.Node) []nodeView {
 	out := make([]nodeView, len(ns))
 	for k, n := range ns {
-		out[k] = nodeView{Node: n, Online: n.Enable && n.LastSeen > 0 && now-n.LastSeen < nodeOnlineWindow}
+		out[k] = viewOf(n, s.Version)
 	}
 	return out
 }
@@ -42,7 +177,7 @@ func (s *Server) listNodes(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"nodes": nodeViews(ns), "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled()})
+	writeJSON(w, 200, map[string]any{"nodes": s.nodeViews(ns), "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled(), "version": s.Version})
 }
 
 // nodeBrief is what any team member who can see inbounds needs to read the inbound table: which server an
@@ -59,10 +194,11 @@ func (s *Server) nodeBrief(w http.ResponseWriter, r *http.Request) {
 		Country string `json:"country"`
 		Enable  bool   `json:"enable"`
 		Online  bool   `json:"online"`
+		Health  string `json:"health"` // the level only: team members see whether a server is fine, not its numbers
 	}
 	out := []brief{}
-	for _, v := range nodeViews(ns) {
-		out = append(out, brief{v.ID, v.Name, v.Country, v.Enable, v.Online})
+	for _, v := range s.nodeViews(ns) {
+		out = append(out, brief{v.ID, v.Name, v.Country, v.Enable, v.Online, v.Health.Level})
 	}
 	writeJSON(w, 200, out)
 }
@@ -109,7 +245,7 @@ func (s *Server) createNode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.St.Audit(actorOf(r), "node.create", n.Name+" "+n.Host)
-	writeJSON(w, 200, map[string]any{"node": n, "token": tok, "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled()})
+	writeJSON(w, 200, map[string]any{"node": n, "token": tok, "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled(), "version": s.Version})
 }
 
 func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
@@ -156,7 +292,7 @@ func (s *Server) rotateNodeToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.St.Audit(actorOf(r), "node.token", cur.Name)
-	writeJSON(w, 200, map[string]any{"node": cur, "token": tok, "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled()})
+	writeJSON(w, 200, map[string]any{"node": cur, "token": tok, "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled(), "version": s.Version})
 }
 
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
@@ -217,4 +353,38 @@ func (s *Server) served(inb store.Inbound) bool {
 	}
 	n, err := s.St.Node(inb.NodeID)
 	return err == nil && n.Enable
+}
+
+// updateNodeAgent asks a node's agent to install this panel's release. The panel only names the version; the
+// agent downloads that release from its own repository and checks it before it replaces itself.
+func (s *Server) updateNodeAgent(w http.ResponseWriter, r *http.Request) {
+	cur, err := s.St.Node(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("node not found"))
+		return
+	}
+	v := viewOf(cur, s.Version)
+	if !v.Update.CanAsk {
+		msg := map[string]string{
+			"dev":      "this panel was built without a release number, so there is no version to install",
+			"offline":  "the node is offline; an update can only be asked of a node that is connected",
+			"busy":     "an update of this node is already in progress",
+			"same":     "the node already runs this panel's version",
+			"newer":    "the node runs a newer version than this panel; update the panel first",
+			"oldAgent": "this agent is from before 2.5.0 and cannot update itself; run the install command from the Nodes page once on that server",
+			"readonly": "the node's service cannot replace its own binary: " + v.Update.WhyText,
+		}[v.Update.Why]
+		if msg == "" {
+			msg = "this node cannot be updated now"
+		}
+		fail(w, 409, errors.New(msg))
+		return
+	}
+	if err := s.St.AskNodeUpdate(cur.ID, s.Version, time.Now().UnixMilli()); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	s.St.Audit(actorOf(r), "node.update", cur.Name+" "+cur.AgentVer+" -> "+s.Version)
+	cur, _ = s.St.Node(cur.ID)
+	writeJSON(w, 200, viewOf(cur, s.Version))
 }

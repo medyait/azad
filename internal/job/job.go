@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package job: periodic usage flush, quota/expiry enforcement, watchdog and backups.
 package job
@@ -129,7 +129,7 @@ func enforce(st *store.Store, svc *service.Service) {
 			log.Printf("disable %s: %v", c.Email, err)
 			continue
 		}
-		if c.TgUserID != 0 && svc.Notify != nil {
+		if c.TgUserID != 0 && svc.Notify != nil && (!c.Shared || c.Lead) {
 			svc.Notify(c.TgUserID, "⚠️ حجم یا زمان سرویس شما به پایان رسید. برای ادامه از منوی «سرویس‌های من» تمدید کنید.")
 		}
 	}

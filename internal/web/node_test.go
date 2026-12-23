@@ -31,6 +31,8 @@ type nodeMade struct {
 	Node  store.Node `json:"node"`
 	Token string     `json:"token"`
 	Panel string     `json:"panel"`
+	// Version is the panel's own release; the install command pins it so a node never gets a different one.
+	Version string `json:"version"`
 }
 
 func (e *env) makeNode(name, cc, host string) nodeMade {
@@ -342,5 +344,31 @@ func TestNodeEndToEndWithRealXray(t *testing.T) {
 	_, b, _ := e.do("GET", "/secret/api/nodes", nil)
 	if !strings.Contains(string(b), `"xrayVersion":"Xray`) {
 		t.Errorf("node list has no core version: %s", b)
+	}
+}
+
+func TestNodeInstallInfoCarriesThePanelVersion(t *testing.T) {
+	e := newEnv(t)
+	e.login()
+	const want = "test" // newEnv builds the server with Version "test"
+	m := e.makeNode("Frankfurt", "DE", "fra.example.com")
+	if m.Version != want {
+		t.Fatalf("a new node's install info must carry the panel version %q, got %q", want, m.Version)
+	}
+	c, b, _ := e.do("POST", "/secret/api/nodes/"+itoa(m.Node.ID)+"/token", nil)
+	mustCode(t, 200, c, b)
+	var again nodeMade
+	_ = json.Unmarshal(b, &again)
+	if again.Version != want {
+		t.Fatalf("a new token must carry the panel version too, got %q", again.Version)
+	}
+	c, b, _ = e.do("GET", "/secret/api/nodes", nil)
+	mustCode(t, 200, c, b)
+	var list struct {
+		Version string `json:"version"`
+	}
+	_ = json.Unmarshal(b, &list)
+	if list.Version != want {
+		t.Fatalf("the node list must carry the panel version, got %q", list.Version)
 	}
 }

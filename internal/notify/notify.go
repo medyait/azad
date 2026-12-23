@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package notify tells people what is about to happen to their service, once.
 //
@@ -75,6 +75,9 @@ func (n *Notifier) Scan(now time.Time) {
 	}
 	t := now.Unix()
 	for _, c := range cs {
+		if c.Shared && !c.Lead {
+			continue // one customer with several locations gets one message, from the first row
+		}
 		if n.enabled("notify_expiry") && c.Expiry > 0 {
 			left := c.Expiry - t
 			stamp := strconv.FormatInt(c.Expiry, 10)
@@ -97,7 +100,7 @@ func (n *Notifier) Scan(now time.Time) {
 			}
 		}
 		if n.enabled("notify_quota") && c.TotalBytes > 0 {
-			used := c.Up + c.Down
+			used := c.Used()
 			if used < c.TotalBytes && used*100 >= c.TotalBytes*80 && !n.St.NoticeSent(c.ID, "q80", "") {
 				n.St.MarkNotice(c.ID, "q80", "", t)
 				n.tell(c.TgUserID, fmt.Sprintf("📊 بیش از <b>۸۰٪</b> حجم سرویس شما مصرف شده است.\nمصرف: %s از %s گیگابایت.",

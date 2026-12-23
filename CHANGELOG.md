@@ -4,6 +4,69 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-22
+
+### Added
+- **The installer asks "panel or node?"** When `install.sh` runs at a keyboard with no options, it first asks whether this server is a panel or a node. For a node it asks for the panel address and the node token (read without echo; both checked the same way as `--node-panel` and `--node-token`; plain `http://` needs the word `yes`) and for the release (Enter = latest; a number such as `2.5.0` becomes `v2.5.0`). On a server that is already a node, the saved address and token are offered and Enter keeps them. It does not ask when any option is given, with `--update`, on a server that already has a panel database, or without a keyboard (`curl … | bash` stays a panel install; use `--node-panel` and `--node-token` there).
+
+### Not done / limits
+- The questions are in English, like the rest of the installer. The installer itself was driven in a pseudo-terminal only for this question (the extracted function), not end to end on a fresh server.
+
+## [2.5.0] - 2026-12-22
+
+### Added
+- **Node health on the Nodes page.** Each node shows one level (healthy / warning / problem; "off" when switched off) with the reasons: offline, core down (only when the node has inbounds), a reported error, disk over 90% (97% and more is a problem), memory over 90%, load above twice the core count, a version different from the panel's. The agent now sends CPU, memory, disk, load, server uptime, its own start time and the number of core restarts with every report (new `health` field of `POST /node/v1/report`; stored in the new column `nodes.health`). The panel clamps every number it receives. The numbers are owner-only; `GET /api/nodes/brief` (team members with the view right) carries only the level.
+- **Update a node from the panel.** `POST /api/nodes/{id}/update` (owner only) asks the agent to install the panel's own release; the Nodes page has an "Update" button per outdated node and one for all. The agent takes the order from the answer to its next report, downloads `azad_linux_<arch>.tar.gz` and `checksums.txt` from the release of its installed repository, compares the SHA-256, extracts the binary, runs `azad version` and requires the expected number, then renames the old binary to `azad.old`, moves the new one in place and exits; the service (`Restart=always`) starts it. Nothing is replaced unless every check passed. The progress (queued, downloading, installing, restarting) and a failure's reason are shown on the page. A request is cleared when the agent runs the wanted version or reports a failure; a report that carries another request's id cannot end it. The agent refuses a version that is not a release number or is older than its own. New columns `nodes.update_to`, `update_id`, `update_state`, `update_err`.
+- The panel says why an update cannot be asked: no release number (`dev` build), node offline, same version, node newer, an agent from before 2.5.0, a service that cannot write its binary, or one already running.
+
+### Changed
+- The node service installed by `install.sh` may now write `/usr/local/azad` (`ReadWritePaths`), which the update needs.
+- The "Nodes do not have these yet" text on the Nodes page no longer claims a client has no shared quota across servers (true only for clients made by hand).
+
+### Not done / limits
+- **Agents from before 2.5.0 must be reinstalled once** (the install command again) before they can be updated from the panel: they cannot update themselves and their service unit makes `/usr` read-only. The page tells the owner.
+- Only the agent is updated, not the Xray binary on the node.
+- No Telegram alert when a node goes down or recovers; health is only visible on the page.
+- The update downloads from GitHub, so the node needs to reach github.com. The checksum comes from the same release, so it detects a corrupted or incomplete download, not a compromised release.
+- Real GitHub and a real node were not used: the tests use a local release server, a real Xray and a real agent over loopback. Not tried: a real systemd restart after an update.
+
+## [2.4.1] - 2026-12-22
+
+### Changed
+- **The node install command pins the panel's release.** `install.sh` already installed a node from the same binary as the panel, but the command shown on the Nodes page took whatever GitHub calls latest, so a node could end up on a different version than the panel. The panel now sends its own version with the node info (new `version` field in `GET /api/nodes`, node create and new token), and the command carries `--version vX.Y.Z`. A panel built without a release number (`dev`) leaves the flag out, as before. `install.sh` refuses a `--version` with characters other than letters, digits, `.`, `_` and `-`.
+- **The login page has the language and theme buttons**, like the rest of the panel; before, the language could only be changed after logging in, so a visitor with no stored choice saw Persian only. The "wrong username or password" and "too many failed attempts" messages are translated in the page instead of coming from the server in English. The three brand slogans stay as they are.
+
+### Not done / limits
+- The language of the login page is still Persian until the visitor chooses (or has chosen before); it does not follow the browser's language.
+- Nothing checks that an already installed node and the panel run the same version; that comes with the node operations step (version check, update from the panel).
+- Not tried on a real second server.
+
+## [2.4.0] - 2026-12-22
+
+### Added
+- **Plans with locations and a quota shared across them.** A plan can list inbounds (on this server or on nodes); approving a purchase makes one client per location, all with one subscription id, one traffic limit and one expiry. New columns `plans.inbound_ids` and `clients.shared` (added automatically at start-up; existing plans and clients are unchanged: no locations means the default inbound as before, and not shared means a separate quota).
+- The used traffic of a shared group is the sum over its rows, so `xray.Eligible`, the node state, the subscription and the over-quota job all switch every location off together. A client carries `shared`, `groupUsed`, `groupSize` and `lead` (the first row; customer-level Telegram warnings, and the bot and mini-app lists, use it, so a customer gets one message and sees one service).
+- Editing a shared row (limit, expiry, on/off, note, Telegram id, device limit) and resetting its usage apply to every row; a live restart follows if any of them runs on this server. A renewal renews the rows the customer has. Approving a plan whose location is off or gone fails as a whole and leaves the order in review.
+- The subscription shows the shared limit once in `Subscription-Userinfo` instead of once per row.
+- Plans page: ticking locations in the plan form; a "shared ×N" tag on client rows.
+
+### Not done / limits
+- The cut-off is as exact as the sampling: node traffic is batched every 10 seconds.
+- A location added to a plan after the sale does not reach earlier customers, and a renewal does not add it.
+- The Telegram bot's plan list does not show the locations yet. Clients made by hand with one subscription id keep separate quotas (the API accepts `shared: true` at creation, the form has no switch for it).
+- Not tried on a real second server.
+
+## [2.3.0] - 2026-12-22
+
+### Added
+- **Routing profile in the subscription** (Settings → Routing in the subscription; off by default). With it on, every subscription response carries a `Routing: happ://routing/onadd/<base64>` header: Iranian sites and IPs direct, advertising and malware/phishing blocked, plus three custom lists (direct / always through the proxy / blocked), the geo file addresses and the domestic DNS. The browser page of a subscription gets an "Apply routing" button for Happ. New package `internal/routing`; new settings `routing_on`, `routing_ir`, `routing_ads`, `routing_malware`, `routing_direct`, `routing_proxy`, `routing_block`, `routing_geoip`, `routing_geosite`, `routing_dns` (and `routing_rev`, set by the panel).
+- Entries are validated when saved (domains, `geosite:` tags, https geo addresses, an IP for the resolver), the finished header may not exceed 6000 bytes, and `LastUpdated` in the profile moves only when a routing value really changed, so apps can tell the profile is newer.
+- Which apps read it: Happ and INCY, according to their own documentation. Hiddify, v2rayNG, Streisand and other apps ignore the header; the subscription body is unchanged for them. **Not tried in a real app.** The default geo files are `Chocolate4U/Iran-v2ray-rules` (tags `geosite:ir`, `geoip:ir`, `geoip:private`, `geosite:category-ads-all`, `geosite:malware`, `geosite:phishing`, `geosite:cryptominers`, `geoip:malware`, `geoip:phishing`, as listed in that project's README); the default domestic DNS `178.22.122.100` is a public Iranian resolver chosen without testing it from Iran, so check it.
+
+## [2.2.0] - 2026-12-22
+
+This section also carries what 1.2 to 2.1 changed: those releases were collected under "Unreleased" and never given their own headings.
+
 ### Changed
 - **Panel login has two kinds of account now.** The owner (setting `username`) can do everything. Team members (below) get a subset. Sessions of the old format stop working: everybody signs in once more after the update. Changing the owner password still signs everyone out, team members included.
 - The panel's content security policy gains `connect-src 'self' https:`. The SNI test opens `https://<site>/` from the browser to time it, and the browser refuses that without this. Scripts are still limited to `'self'`.
@@ -24,6 +87,9 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 - The old single-file panel (`legacy.html`) and its code are removed. Every page now lives in the new UI: dashboard, inbounds with clients, online users, ad blocker, plans, orders, WARP and settings (including backup download).
 
 ### Added
+- **Maker credit.** The maker is shown as **MedyaIT** (`www.medyait.com`) and the author as "Saeed" in English text and "سعید" in Persian text, never with a surname. It appears on the panel's login page and at the bottom of its menu (a link that opens in a new tab), in the bot's welcome message, the installer banner, the start-up log line, `assets/banner.svg` and the header of every source file. `brand.Company`, `brand.Website`, `brand.Author`, `brand.AuthorFA` hold the values. (`assets/banner.png` is a picture and still shows the old lowercase name until it is exported again from the SVG.)
+- **Bilingual README.** `README.md` now holds the Persian text first and the full English text after it, in one file with jump links between the two parts; the English WARP text was replaced by a Persian section in the Persian part.
+- The release workflow rejects any surname written after the author's first name, in English or in Persian, with a space, an underscore, a zero-width joiner or nothing in between. A test fixture that used a username built that way was renamed.
 - **SNI test links** (panel → SNI test → "Test link for someone in Iran"). The owner makes a link with a name, a lifetime (1 to 30 days) and, if wanted, a list of sites, and sends it to a person inside Iran. That person opens it, presses one button and the page tests the sites from their own browser and sends the result back. No account, nothing to type, nothing to install. The owner gets the result in the panel (new "Latest tests" table: date and time, who, operator and AS number, how many sites opened) and as a Telegram message (Persian date, Tehran time, best three sites). Nothing a visitor sends is ever applied to an inbound; the owner still picks and applies.
 - **The operator is guessed from the visitor's address.** A table of Iranian address ranges per AS number (about 3,600 ranges from 589 AS numbers, `internal/geo`, source ipverse/asn-ip) is embedded in the program, so no address is sent to a third party. The well-known networks get their names (Hamrah-e Avval, Irancell, Rightel, TCI, Shatel, HiWeb, Asiatech, Pars Online, MobinNet, Respina, Afranet); every other Iranian network is "other" with its AS number. The visitor can correct the guess from a list. Team members get the same guess prefilled on their own SNI page. `scripts/update-iran-asn.sh` rebuilds the tables.
 - A test sent from a public address outside Iran (a VPN, a proxy, someone abroad) is stored and shown, marked "outside Iran", and is left out of the ranking. A private address (the panel behind a proxy that is not listed under `trusted_proxies`) is not judged: the report is counted and the network shows as unknown.

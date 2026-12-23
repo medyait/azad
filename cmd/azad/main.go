@@ -1,10 +1,11 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // azad: x-ui-style Xray management panel with an integrated Telegram sales bot.
 package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -149,7 +150,7 @@ func run(dir string) {
 	go lm.Run(ctx, st)
 
 	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Limits: lm, Version: version, Exit: stop}
-	log.Printf("Azad %s by medyait (designed by Saeed) — %s — open %s", version, brand.SloganEN, panelURL(st))
+	log.Printf("Azad %s by %s (designed by %s) — %s — %s — open %s", version, brand.Company, brand.Author, brand.Website, brand.SloganEN, panelURL(st))
 	if err := srv.Run(ctx); err != nil {
 		log.Printf("web server: %v", err)
 	}
@@ -278,5 +279,8 @@ func nodeCmd(dir string, args []string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log.Printf("Azad node %s — panel %s", version, a.Panel)
-	_ = a.Run(ctx)
+	if err := a.Run(ctx); errors.Is(err, node.ErrRestartForUpdate) {
+		// the new binary is in place; a normal exit is enough, the service unit restarts it (Restart=always)
+		log.Printf("node: updated, exiting so the service starts the new version")
+	}
 }

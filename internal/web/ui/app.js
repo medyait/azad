@@ -4,11 +4,11 @@ import {html,render,useState,useEffect,useRef} from './vendor/preact-htm.js';
 const ls=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch{return null}};
 let lang=ls('az_lang')||'fa', theme=ls('az_theme')||'dark';
 const D={
- fa:{dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
+ fa:{madeBy:'طراحی: سعید',ndHealth:'سلامت',ndRes:'منابع',ndVer:'نسخه',ndDisk:'دیسک',ndLoad:'لود',hOk:'سالم',hWarn:'هشدار',hBad:'مشکل',r_offline:'قطع است',r_core:'هستهٔ Xray بالا نیست',r_error:'خطا گزارش شده',r_disk:'دیسک پر است',r_mem:'رم پر است',r_load:'بار سیستم زیاد است',r_version:'نسخه با پنل فرق دارد',ndAgentUp:'آپ‌تایم عامل',ndRestarts:'ری‌استارت هسته',ndUpdate:'آپدیت',ndUpdateAll:'آپدیت نودهای قدیمی ({n})',ndOutdated:'قدیمی',ndUpPending:'در صف آپدیت…',ndUpDownloading:'در حال دانلود…',ndUpInstalling:'در حال نصب…',ndUpRestarting:'در حال ری‌استارت…',ndUpDone:'آپدیت شد',ndUpFailed:'آپدیت ناموفق:',ndUpAsked:'درخواست آپدیت فرستاده شد',ndUpConfirm:'نود {name} به نسخهٔ {v} آپدیت شود؟ عامل از ریلیز رسمی دانلود می‌کند، چک‌سام را می‌سنجد و سرویس نود چند ثانیه ری‌استارت می‌شود؛ کاربرهای همان نود لحظه‌ای قطع و وصل می‌شوند.',ndUpAllConfirm:'{n} نود به نسخهٔ {v} آپدیت شوند؟ هر نود چند ثانیه ری‌استارت می‌شود.',ndWhy_dev:'این پنل شمارهٔ نسخه ندارد (ساخت محلی)، پس نسخه‌ای برای نصب نیست.',ndWhy_offline:'نود آنلاین نیست.',ndWhy_same:'نود همین نسخه را دارد.',ndWhy_newer:'نسخهٔ نود از پنل جدیدتر است؛ اول پنل را آپدیت کن.',ndWhy_oldAgent:'عامل این نود قدیمی است (قبل از 2.5.0) و خودش را آپدیت نمی‌کند. دستور نصب همین صفحه را یک بار روی آن سرور اجرا کن.',ndWhy_readonly:'سرویس نود اجازهٔ نوشتن روی باینری را ندارد. دستور نصب همین صفحه را یک بار روی آن سرور اجرا کن.',ndWhy_busy:'آپدیت در جریان است.',loginBad:'نام کاربری یا رمز عبور اشتباه است',loginMany:'تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره تلاش کنید',shared:'مشترک',sharedTip:'حجم و انقضا بین همهٔ لوکیشن‌های این مشتری مشترک است؛ ویرایش یکی روی همه اعمال می‌شود.',pLocs:'لوکیشن‌ها (هر خرید روی همه‌ی آن‌ها کلاینت می‌سازد)',pLocsHint:'اگر هیچ‌کدام انتخاب نشود، خرید روی اینباند پیش‌فرض یک کلاینت می‌سازد.',pLocsMany:'مشتری روی {n} لوکیشن کلاینت می‌گیرد، با یک لینک اشتراک و یک حجم مشترک. تمدید فقط همین لوکیشن‌ها را تمدید می‌کند.',pLocsOne:'مشتری فقط روی همین یک لوکیشن کلاینت می‌گیرد.',pLocsCol:'لوکیشن',pLocsDefault:'پیش‌فرض',thisServer:'همین سرور',offTag:'خاموش',sRoute:'مسیریابی در اشتراک',routeOn:'ارسال پروفایل مسیریابی همراه اشتراک',routeIr:'سایت‌ها و IPهای ایران مستقیم (بدون پراکسی)',routeAds:'بلاک تبلیغات',routeMal:'بلاک بدافزار، فیشینگ و استخراج‌گر ارز',routeDirect:'دامنه‌های اضافهٔ مستقیم',routeProxy:'دامنه‌های اضافهٔ همیشه از پراکسی',routeBlock:'دامنه‌های اضافهٔ بلاک',routeListHint:'هر خط یک دامنه (مثل shaparak.ir) یا geosite:نام. حداکثر ۱۰۰ مورد در هر لیست.',routeGeoIP:'آدرس geoip.dat',routeGeoSite:'آدرس geosite.dat',routeDns:'DNS داخلی برای نام‌های مستقیم',routeApps:'فقط Happ و INCY این پروفایل را از اشتراک می‌خوانند (طبق مستندات خودشان؛ روی برنامهٔ واقعی امتحان نشده). Hiddify، v2rayNG، Streisand و بقیه آن را نادیده می‌گیرند و مسیریابی را باید کاربر در خود برنامه تنظیم کند. فایل‌های geo را خود برنامه دانلود می‌کند، پس آدرسشان باید از داخل ایران باز شود.',dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
   net:'ارتباط با سرور برقرار نشد',cancel:'انصراف',ok:'تأیید',xray:'Xray',running:'در حال اجرا',stopped:'متوقف',inbounds:'اینباندها',clients:'کاربران',
   active:'فعال',review:'سفارش در انتظار بررسی',up:'آپلود',down:'دانلود',restart:'ری‌استارت Xray',restartQ:'Xray ری‌استارت شود؟ اتصال کاربران چند ثانیه قطع میشود.',
   restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',saved:'ذخیره شد',enabled:'فعال'},
- en:{dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
+ en:{madeBy:'Designed by Saeed',ndHealth:'Health',ndRes:'Resources',ndVer:'Version',ndDisk:'Disk',ndLoad:'Load',hOk:'Healthy',hWarn:'Warning',hBad:'Problem',r_offline:'offline',r_core:'Xray core is down',r_error:'an error was reported',r_disk:'disk is nearly full',r_mem:'memory is nearly full',r_load:'high system load',r_version:'version differs from the panel',ndAgentUp:'Agent uptime',ndRestarts:'Core restarts',ndUpdate:'Update',ndUpdateAll:'Update outdated nodes ({n})',ndOutdated:'outdated',ndUpPending:'Update queued…',ndUpDownloading:'Downloading…',ndUpInstalling:'Installing…',ndUpRestarting:'Restarting…',ndUpDone:'Updated',ndUpFailed:'Update failed:',ndUpAsked:'Update requested',ndUpConfirm:'Update node {name} to version {v}? The agent downloads the official release, checks its checksum, and the node service restarts for a few seconds; users on that node are cut off for a moment.',ndUpAllConfirm:'Update {n} nodes to version {v}? Each node restarts for a few seconds.',ndWhy_dev:'This panel has no release number (local build), so there is no version to install.',ndWhy_offline:'The node is not online.',ndWhy_same:'The node already runs this version.',ndWhy_newer:'The node is newer than the panel; update the panel first.',ndWhy_oldAgent:'This node\'s agent is from before 2.5.0 and cannot update itself. Run the install command from this page once on that server.',ndWhy_readonly:'The node\'s service may not write its own binary. Run the install command from this page once on that server.',ndWhy_busy:'An update is in progress.',loginBad:'Wrong username or password',loginMany:'Too many failed attempts; try again in a few minutes',shared:'shared',sharedTip:'One quota and expiry for all of this customer\'s locations; editing one applies to all.',pLocs:'Locations (a purchase makes a client on each)',pLocsHint:'With none ticked, a purchase makes one client on the default inbound.',pLocsMany:'The customer gets a client on {n} locations, one subscription link and one shared quota. A renewal covers only the locations they already have.',pLocsOne:'The customer gets a client on this one location only.',pLocsCol:'Locations',pLocsDefault:'default',thisServer:'this server',offTag:'off',sRoute:'Routing in the subscription',routeOn:'Send a routing profile with the subscription',routeIr:'Iranian sites and IPs go direct (no proxy)',routeAds:'Block advertising',routeMal:'Block malware, phishing and crypto-miners',routeDirect:'Extra domains: direct',routeProxy:'Extra domains: always through the proxy',routeBlock:'Extra domains: blocked',routeListHint:'One domain per line (like shaparak.ir) or geosite:name. At most 100 per list.',routeGeoIP:'geoip.dat address',routeGeoSite:'geosite.dat address',routeDns:'Domestic DNS for direct names',routeApps:'Only Happ and INCY read this profile from the subscription (per their own documentation; not tried in a real app). Hiddify, v2rayNG, Streisand and the rest ignore it, and the user has to set routing in the app. The app downloads the geo files itself, so those addresses must open from inside Iran.',dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
   net:'Could not reach the server',cancel:'Cancel',ok:'OK',xray:'Xray',running:'Running',stopped:'Stopped',inbounds:'Inbounds',clients:'Clients',
   active:'active',review:'Orders awaiting review',up:'Upload',down:'Download',restart:'Restart Xray',restartQ:'Restart Xray? Clients disconnect for a few seconds.',
   restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',saved:'Saved',enabled:'Enabled'}};
@@ -90,6 +90,7 @@ Object.assign(D.en,{rotLink:'New subscription link',rotQ:'Create a new subscript
  wOnQ:'Route the selected inbounds through WARP? Xray restarts.',wOffQ:'Turn WARP off in Xray? Xray restarts.',wDone:'Done',wXrayOn:'Turn on WARP in Xray',wXrayOff:'Turn off WARP in Xray',wSysQ:'Change the system tunnel?',wRefresh:'Refresh'});
 const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
 const applyPrefs=()=>{const r=document.documentElement;r.lang=lang;r.dir=lang==='fa'?'rtl':'ltr';r.dataset.theme=theme};
+const setPref=(k,v)=>{if(k==='lang'){lang=v;ls('az_lang',v)}else{theme=v;ls('az_theme',v)}applyPrefs()};
 const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++}return n.toFixed(i?2:0)+' '+u[i]};
 
 // ---------- toast / confirm (module-level hooks set by <Root>) ----------
@@ -106,23 +107,28 @@ async function api(path,method='GET',body,quiet){
   catch(e){if(!quiet)toast(t('net'));throw e}
   const x=await r.text();let j={};try{j=JSON.parse(x)}catch{}
   if(r.status===401&&path!=='login'){setAuthed(false);throw new Error('unauthorized')}
-  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet)toast(m);throw new Error(m)}
+  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet)toast(m);const e=new Error(m);e.status=r.status;throw e}
   return j;
 }
 
 // ---------- components ----------
+const Credit=()=>html`<a class="credit" href="https://www.medyait.com" target="_blank" rel="noopener noreferrer"><b>MedyaIT</b> · www.medyait.com<br/>${t('madeBy')}</a>`;
 const Modal=({title,onClose,children,footer,wide})=>html`<div class="back" onClick=${e=>e.target===e.currentTarget&&onClose()}>
   <div class=${'modal'+(wide?' wide':'')} role="dialog" aria-modal="true"><div class="mh"><span>${title}</span><button class="btn" onClick=${onClose} aria-label="close">✕</button></div>
   <div class="mb">${children}</div>${footer&&html`<div class="mf">${footer}</div>`}</div></div>`;
 
-function Login({onDone}){
+function Login({onDone,rerender}){
   const [u,setU]=useState(''),[p,setP]=useState(''),[busy,setBusy]=useState(false);
-  const go=async()=>{setBusy(true);try{await api('login','POST',{username:u,password:p});onDone()}catch{}setBusy(false)};
+  const go=async()=>{setBusy(true);try{await api('login','POST',{username:u,password:p},true);onDone()}
+    catch(e){toast(e.status===401?t('loginBad'):e.status===429?t('loginMany'):e.status?(e.message||t('net')):t('net'))}setBusy(false)};
+  const pref=(k,v)=>{setPref(k,v);rerender()};
   return html`<div class="login"><div class="card"><div class="brand"><img src="logo.svg" alt=""/>Azad</div>
     <div class="slogans"><div>اینترنت حق همگان است</div><div>ئینتەرنێت، مافی هەمووانە</div><div dir="ltr">Internet is everyone's right</div></div>
     <label>${t('user')}</label><input value=${u} onInput=${e=>setU(e.target.value)} autocomplete="username"/>
     <label>${t('pass')}</label><input type="password" value=${p} onInput=${e=>setP(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&go()} autocomplete="current-password"/>
-    <div style="margin-top:16px"><button class="btn pri" style="width:100%" disabled=${busy} onClick=${go}>${t('login')}</button></div></div></div>`;
+    <div style="margin-top:16px"><button class="btn pri" style="width:100%" disabled=${busy} onClick=${go}>${t('login')}</button></div>
+    <div class="row" id="login-prefs" style="margin-top:10px;justify-content:center"><button class="btn" aria-label=${t('theme')} onClick=${()=>pref('theme',theme==='dark'?'light':'dark')}>${theme==='dark'?'☀':'☾'}</button>
+      <button class="btn" onClick=${()=>pref('lang',lang==='fa'?'en':'fa')}>${t('lang')}</button></div><${Credit}/></div></div>`;
 }
 
 const Stat=({k,v,sub})=>html`<div class="card"><div class="k">${k}</div><div class="v">${v}</div>${sub&&html`<div class="sub">${sub}</div>`}</div>`;
@@ -180,7 +186,7 @@ function Dashboard(){
 const GB=1073741824,nowS=()=>Date.now()/1000;
 const fmtExp=e=>e?new Date(e*1000).toISOString().slice(0,10):'∞';
 const lim=n=>n?fmtB(n):'∞';
-const used=c=>c.up+c.down;
+const used=c=>c.shared?Math.max(c.groupUsed||0,c.up+c.down):c.up+c.down;
 const alive=c=>c.enable&&(!c.expiry||c.expiry>nowS())&&(!c.totalBytes||used(c)<c.totalBytes);
 const copy=async x=>{try{await navigator.clipboard.writeText(x)}catch{const a=document.createElement('textarea');a.value=x;document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch{}a.remove()}toast(t('copied'),'ok')};
 async function blobUrl(path){const r=await fetch('api/'+path,{credentials:'same-origin',headers:{'X-Requested-With':'azad'}});if(!r.ok)throw new Error(r.status);return URL.createObjectURL(await r.blob())}
@@ -188,6 +194,8 @@ const Bar=({c})=>html`<div class="bar sm"><i style=${'width:'+(c.totalBytes?Math
 
 const flag=cc=>/^[A-Za-z]{2}$/.test(cc||'')?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
 const nodeName=n=>(flag(n.country)+' '+n.name).trim();
+// the colour of a node's tag in a list: its health level when the server sent one, otherwise just online or not
+const nodeTone=n=>!n?'bad':n.health==='ok'?'ok':n.health==='warn'?'warnt':n.health==='bad'||n.health==='off'?'bad':n.online?'ok':'bad';
 const nodeLabel=(ns,id)=>{const n=(ns||[]).find(x=>x.id===id);return n?nodeName(n):'#'+id};
 function ClientModal({c,inbs,defInb,nodes=[],onClose,onSaved}){
   const isNew=!c.id;
@@ -374,13 +382,13 @@ function Inbounds(){
   ${rows.map(i=>{const cs=of(i.id),on=open[i.id];return html`<tr key=${'a'+i.id}>
     <td><button class="btn ghost" onClick=${()=>setOpen({...open,[i.id]:!on})}>${on?'▾':'▸'}</button></td><td>${i.id}</td>
     <td>${ME.owner?html`<${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/>`:html`<span class=${'tag'+(i.enable?' ok':'')}>${i.enable?'●':'○'}</span>`}</td><td>${i.remark}</td><td>${i.port}</td>
-    ${nodes.length>0&&html`<td>${i.nodeId?html`<span class=${'tag '+((nodes.find(n=>n.id===i.nodeId)||{}).online?'ok':'bad')}>${nodeLabel(nodes,i.nodeId)}</span>`:html`<span class="sub">${t('thisServer')}</span>`}</td>`}
+    ${nodes.length>0&&html`<td>${i.nodeId?html`<span class=${'tag '+nodeTone(nodes.find(n=>n.id===i.nodeId))} title=${(nodes.find(n=>n.id===i.nodeId)||{}).health||''}>${nodeLabel(nodes,i.nodeId)}</span>`:html`<span class="sub">${t('thisServer')}</span>`}</td>`}
     <td><span class="tag">${i.protocol}</span> <span class="tag ok">${i.network}</span> <span class="tag">${i.security}</span></td>
-    <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+used(c),0))}</td>
+    <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+c.up+c.down,0))}</td>
     <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button>`}${ME.owner&&html`<button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button>`}</td></tr>
     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan=${nodes.length>0?9:8} class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
       <td>${can('clients')?html`<${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/>`:html`<span class=${'tag'+(c.enable?' ok':'')}>${c.enable?'●':'○'}</span>`}</td>
-      <td>${c.email}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
+      <td>${c.email}${c.shared&&c.groupSize>1&&html` <span class="tag" title=${t('sharedTip')}>${t('shared')} ×${c.groupSize}</span>`}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
       <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" title=${t('rotLink')} onClick=${()=>rotateSub(c)}>🔗</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button>`}</td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
   </tbody></table></div></div>
   ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div>${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}</div>`}
@@ -430,16 +438,23 @@ const fmtDT=ts=>{const d=new Date(ts*1000),l=lang==='fa'?'fa-IR':'en-GB';return 
 const money=n=>(+n||0).toLocaleString(lang==='fa'?'fa-IR':'en-US');
 function PlanModal({p,onClose,onSaved}){
   const [n,setN]=useState(p.name||''),[g,setG]=useState(p.id?p.totalGb:30),[d,setD]=useState(p.id?p.days:30),[pr,setPr]=useState(p.price||0);
+  const [locs,setLocs]=useState(p.inboundIds||[]),[inbs,setInbs]=useState([]),[nodes,setNodes]=useState([]);
+  useEffect(()=>{api('inbounds').then(x=>setInbs(x||[])).catch(()=>{});api('nodes/brief','GET',null,true).then(x=>setNodes(x||[])).catch(()=>{})},[]);
+  const flip=id=>setLocs(l=>l.includes(id)?l.filter(x=>x!==id):[...l,id]);
   const save=async()=>{
     if(!n.trim()){toast(t('nameReq'));return}
-    const b={name:n.trim(),totalGb:Math.max(0,+g||0),days:Math.max(0,+d||0),price:Math.max(0,+pr||0)};
+    const b={name:n.trim(),totalGb:Math.max(0,+g||0),days:Math.max(0,+d||0),price:Math.max(0,+pr||0),inboundIds:locs};
     try{if(p.id)await api('plans/'+p.id,'PUT',{...p,...b});else await api('plans','POST',{...b,active:true});toast(t('saved'),'ok');onSaved()}catch{}
   };
   return html`<${Modal} title=${p.id?t('planEdit'):t('planNew')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" onClick=${save}>${t('save')}</button>`}>
     <label>${t('pName')}</label><input value=${n} onInput=${e=>setN(e.target.value)}/>
     <label>${t('pGb')}</label><input type="number" min="0" step="any" value=${g} onInput=${e=>setG(e.target.value)}/>
     <label>${t('pDays')}</label><input type="number" min="0" value=${d} onInput=${e=>setD(e.target.value)}/>
-    <label>${t('pPrice')}</label><input type="number" min="0" value=${pr} onInput=${e=>setPr(e.target.value)}/><//>`;
+    <label>${t('pPrice')}</label><input type="number" min="0" value=${pr} onInput=${e=>setPr(e.target.value)}/>
+    <label style="margin-top:10px">${t('pLocs')}</label>
+    <div id="plan-locs" style="display:grid;gap:6px;margin-top:4px">${inbs.map(i=>html`<label class="row" style="gap:8px;flex-wrap:nowrap;font-weight:400"><input type="checkbox" checked=${locs.includes(i.id)} disabled=${!i.enable} onChange=${()=>flip(i.id)}/>
+      <span>${i.remark} · ${i.port}${i.nodeId?' · '+nodeLabel(nodes,i.nodeId):' · '+t('thisServer')}${!i.enable?' ('+t('offTag')+')':''}</span></label>`)}</div>
+    <div class="sub" style="margin-top:6px">${locs.length>1?t('pLocsMany').replace('{n}',locs.length):locs.length?t('pLocsOne'):t('pLocsHint')}</div><//>`;
 }
 function PlansPage(){
   const [L,setL]=useState(null),[edit,setEdit]=useState(null);
@@ -449,9 +464,9 @@ function PlansPage(){
   const run=async f=>{try{await f();load()}catch{}};
   const del=async p=>{if(await confirmBox(t('delPlanQ')))run(()=>api('plans/'+p.id,'DELETE'))};
   return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setEdit({})}>+ ${t('planNew')}</button></div>
-  ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('colName')}</th><th>${t('colGb')}</th><th>${t('colDays')}</th><th>${t('colPrice')}</th><th></th></tr></thead><tbody>
+  ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('colName')}</th><th>${t('colGb')}</th><th>${t('colDays')}</th><th>${t('colPrice')}</th><th>${t('pLocsCol')}</th><th></th></tr></thead><tbody>
     ${L.map(p=>html`<tr key=${p.id}><td><${Switch} on=${p.active} onClick=${()=>run(()=>api('plans/'+p.id,'PUT',{...p,active:!p.active}))}/></td>
-      <td>${p.name}</td><td>${p.totalGb||'∞'}</td><td>${p.days||'∞'}</td><td>${money(p.price)}</td>
+      <td>${p.name}</td><td>${p.totalGb||'∞'}</td><td>${p.days||'∞'}</td><td>${money(p.price)}</td><td>${(p.inboundIds||[]).length||t('pLocsDefault')}</td>
       <td><div class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setEdit(p)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>del(p)}>${t('del')}</button></div></td></tr>`)}</tbody></table></div>`
    :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('noPlans')}</div><div class="sub" style="margin-top:6px">${t('noPlansD')}</div></div>`}</div>
   ${edit&&html`<${PlanModal} p=${edit} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
@@ -474,7 +489,7 @@ function OrdersPage(){
 }
 
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
 function BotTest({r}){
   const why={notStarted:'tNotStarted',blocked:'tBlocked',deactivated:'tDead',token:'tBadTok',network:'tNet'};
   const top=r.tokenCode==='noToken'?t('tNoTok'):r.tokenCode?t(why[r.tokenCode]||'tOther')+(why[r.tokenCode]?'':' '+(r.tokenError||'')):null;
@@ -524,6 +539,14 @@ function SettingsPage(){
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
     <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div>
     <div style="margin-top:10px">${T('trusted_proxies',t('trusted'),2)}<div class="sub" style="margin-top:3px">${t('trustedHint')}</div></div></div>
+  <div class="card" style="margin-top:12px" id="routing-card"><div class="k" style="margin-bottom:6px">${t('sRoute')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.routing_on==='1'} onClick=${()=>set('routing_on',s.routing_on==='1'?'0':'1')}/>${t('routeOn')}</div>
+    ${s.routing_on==='1'&&html`<div>
+      ${[['routing_ir','routeIr'],['routing_ads','routeAds'],['routing_malware','routeMal']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}
+      <div class="fgrid">${T('routing_direct',t('routeDirect'),3)}${T('routing_proxy',t('routeProxy'),3)}${T('routing_block',t('routeBlock'),3)}</div>
+      <div class="sub" style="margin:4px 0 8px">${t('routeListHint')}</div>
+      <div class="fgrid">${F('routing_geoip',t('routeGeoIP'),{ltr:1})}${F('routing_geosite',t('routeGeoSite'),{ltr:1})}${F('routing_dns',t('routeDns'),{ltr:1})}</div></div>`}
+    <div class="sub warn" style="margin-top:8px">${t('routeApps')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
@@ -607,7 +630,7 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  ndCmd:'دستور نصب روی سرور نود (با root)',ndInstallHint:'رو یه سرور تازه اجرا کن. چند ثانیه بعد همین صفحه «آنلاین» نشونش میده. پورت هر اینباندی که برای این نود میسازی رو تو فایروال همون سرور باز کن.',
  ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',ndDelQ:'این نود حذف شود؟',
  ndNone:'هنوز نودی نداری',ndNoneD:'یه سرور دیگه (با کشور یا آی‌پی دیگه) اضافه کن و اینباند روش بساز.',
- ndLimits:'نود فعلاً اینها رو نداره: محدودیت تعداد دستگاه، صفحه آنلاین‌ها، اینباند TLS، ادبلاک و WARP. حجم و انقضای هر کاربر رو همون نودی میشماره که کاربر روش ساخته شده؛ یعنی یه کاربر روی چند سرور حجم جدا نداره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
+ ndLimits:'نود فعلاً اینها رو نداره: محدودیت تعداد دستگاه، صفحه آنلاین‌ها، اینباند TLS، ادبلاک و WARP. حجم و انقضای مشتری با پلنِ چندلوکیشن بین همهٔ لوکیشن‌هاش مشترکه؛ کاربری که دستی روی چند سرور ساخته شده روی هر سرور حجم جدا داره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
  nodeNoTls:'روی نود گواهی TLS نیست. Reality یا بدون امنیت بزن.',nodeScanNote:'اسکن از شبکه‌ی خود پنل انجام میشه، نه از نود. آدرس رو یه بار هم از خود نود امتحان کن.',
  devNodeNote:'تعداد دستگاه روی نود اعمال نمیشه.',
  pm_sni:'تست SNI',pm_sni_d:'دامنه‌ها رو از شبکه‌ی خودش تست میکنه و نتیجه رو برات میفرسته. به اینباندها دست نمیزنه.',
@@ -645,7 +668,7 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  ndCmd:'Install command for the node server (as root)',ndInstallHint:'Run it on a fresh server. A few seconds later this page shows it as online. Open the port of every inbound you make for this node in that server\'s firewall.',
  ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',ndDelQ:'Delete this node?',
  ndNone:'No nodes yet',ndNoneD:'Add another server (other country or IP) and create an inbound on it.',
- ndLimits:'Nodes do not have these yet: device limit, the online page, TLS inbounds, ad blocker and WARP. A client\'s quota and expiry are counted on the node it was created on, so one client does not have a shared quota across servers. The Reality scan runs from the panel, not from the node.',
+ ndLimits:'Nodes do not have these yet: device limit, the online page, TLS inbounds, ad blocker and WARP. For a plan with several locations the quota and expiry are shared across all of its locations; a client made by hand on several servers has a separate quota on each. The Reality scan runs from the panel, not from the node.',
  nodeNoTls:'A node has no TLS certificate. Use Reality or no security.',nodeScanNote:'The scan runs from the panel\'s network, not from the node. Try the address from the node itself once, too.',
  devNodeNote:'The device limit is not applied on nodes.',
  stNew:'New team member',stEdit:'Edit team member',stUser:'Username (letters, digits, dot, dash)',stPass:'Password (8+ characters)',stPassKeep:'Empty = unchanged',stTg:'Telegram numeric ID (optional)',
@@ -860,7 +883,7 @@ function SniPage(){
 
 
 // ---------- Nodes (owner): other servers that run Xray for this panel ----------
-const installCmd=(r)=>'bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --node-panel '+r.panel+' --node-token '+r.token+(r.secure?'':' --node-insecure');
+const installCmd=(r)=>'bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh)'+(/^\d+\.\d+\.\d+$/.test(r.version||'')?' --version v'+r.version:'')+' --node-panel '+r.panel+' --node-token '+r.token+(r.secure?'':' --node-insecure');
 function TokenModal({r,onClose}){
   const cmd=installCmd(r);
   return html`<${Modal} title=${t('ndInstall')+' · '+r.node.name} onClose=${onClose} wide=${true} footer=${html`<button class="btn pri" onClick=${onClose}>${t('ok')}</button>`}>
@@ -882,23 +905,42 @@ function NodeModal({n,onClose,onSaved,onMade}){
     <label>${t('ndCountry')}</label><input class="ltr" value=${f.country} maxlength="2" style="max-width:90px;text-transform:uppercase" onInput=${e=>set('country',e.target.value.replace(/[^A-Za-z]/g,'').slice(0,2))}/>
     <label>${t('ndHost')}</label><input class="ltr" value=${f.host} onInput=${e=>set('host',e.target.value.trim())}/><div class="sub">${t('ndHostHint')}</div><//>`;
 }
+const HL={ok:'tag ok',warn:'tag warnt',bad:'tag bad',off:'tag'},HN={ok:'hOk',warn:'hWarn',bad:'hBad',off:'ndOff'};
+const pctOf=(u,tt)=>tt?Math.round(100*u/tt):0;
 function NodesPage(){
   const [D0,setD]=useState(null),[m,setM]=useState(null),[tok,setTok]=useState(null);
   const load=()=>api('nodes','GET',null,true).then(setD).catch(()=>{});
   useEffect(()=>{load();const i=setInterval(load,5000);return()=>clearInterval(i)},[]);
   if(!D0)return html`<div class="sub">…</div>`;
-  const L=D0.nodes||[];
+  const L=D0.nodes||[],ver=D0.version||'';
   const toggle=async n=>{try{await api('nodes/'+n.id,'PUT',{name:n.name,country:n.country,host:n.host,enable:!n.enable});load()}catch{}};
   const del=async n=>{if(await confirmBox(t('ndDelQ')))try{await api('nodes/'+n.id,'DELETE');load()}catch{}};
   const rot=async n=>{if(!await confirmBox(t('ndRotQ')))return;try{setTok(await api('nodes/'+n.id+'/token','POST'))}catch{}};
-  const state=n=>!n.enable?html`<span class="tag">${t('ndOff')}</span>`:n.online?(n.running?html`<span class="tag ok">${t('ndOnline')}</span>`:html`<span class="tag warnt">${t('ndCoreDown')}</span>`):html`<span class="tag bad">${t('ndOffline')}</span>`;
-  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setM({})}>+ ${t('ndNew')}</button></div>
-    ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('ndName')}</th><th>${t('server')}</th><th></th><th>${t('ndCore')}</th><th>${t('ndSeen')}</th><th>${t('ndInbs')}</th><th>${t('ndClients')}</th><th></th></tr></thead><tbody>
+  const upd=async n=>{if(!await confirmBox(t('ndUpConfirm').replace('{name}',nodeName(n)).replace('{v}',ver)))return;try{await api('nodes/'+n.id+'/update','POST');toast(t('ndUpAsked'),'ok');load()}catch{}};
+  const askable=L.filter(n=>n.update&&n.update.outdated&&n.update.canAsk);
+  const updAll=async()=>{if(!await confirmBox(t('ndUpAllConfirm').replace('{n}',askable.length).replace('{v}',ver)))return;
+    for(const n of askable){try{await api('nodes/'+n.id+'/update','POST')}catch{}}toast(t('ndUpAsked'),'ok');load()};
+  const health=n=>{const h=n.health||{level:'ok',reasons:[]};
+    return html`<span class=${HL[h.level]||'tag'} data-level=${h.level}>${t(HN[h.level]||'hBad')}</span>
+      ${(h.reasons||[]).map(r=>html`<div class="sub" key=${r}>${t('r_'+r)}</div>`)}
+      ${n.lastError&&n.enable&&html`<div class="sub badc ltr" style="max-width:260px;word-break:break-word">${n.lastError}</div>`}`};
+  const res=n=>{const s=n.health&&n.health.sys;if(!s)return html`<span class="sub">—</span>`;
+    return html`<div class="sub" style="line-height:1.7;white-space:nowrap"><bdi class="ltr">CPU ${Math.round(s.cpu)}% · RAM ${pctOf(s.memUsed,s.memTotal)}% · ${t('ndDisk')} ${pctOf(s.diskUsed,s.diskTotal)}%</bdi><br/><bdi class="ltr">${t('ndLoad')} ${(+s.load1||0).toFixed(2)} / ${s.cores||'?'} · ${fmtUp(s.uptime||0)}</bdi>${n.health.coreRestarts>0&&html`<br/>${t('ndRestarts')}: <bdi>${n.health.coreRestarts}</bdi>`}</div>`};
+  const UP={pending:'ndUpPending',downloading:'ndUpDownloading',installing:'ndUpInstalling',restarting:'ndUpRestarting'};
+  const version=n=>{const u=n.update||{};
+    return html`<div><bdi class="ltr">${n.agentVersion||'—'}</bdi>${u.outdated&&html` <span class="tag warnt">${t('ndOutdated')}</span>`}</div>
+      <div class="sub"><bdi class="ltr">Xray ${n.xrayVersion?n.xrayVersion.replace(/ \(.*$/,'').replace(/^Xray /,''):'—'}</bdi></div>
+      ${n.updateTo&&UP[n.updateState]&&html`<div class="sub warn">${t(UP[n.updateState])}</div>`}
+      ${!n.updateTo&&n.updateState==='failed'&&html`<div class="sub badc" style="max-width:240px;word-break:break-word">${t('ndUpFailed')} <bdi class="ltr">${n.updateError}</bdi></div>`}
+      ${!n.updateTo&&n.updateState==='done'&&!u.outdated&&html`<div class="sub okc">${t('ndUpDone')}</div>`}
+      ${u.outdated&&!u.canAsk&&u.why&&u.why!=='busy'&&html`<div class="sub" style="max-width:240px">${t('ndWhy_'+u.why)}${u.why==='readonly'&&u.whyText?html` <bdi class="ltr">(${u.whyText})</bdi>`:''}</div>`}`};
+  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setM({})}>+ ${t('ndNew')}</button>
+      ${askable.length>0&&html`<button class="btn" id="nodes-update-all" onClick=${updAll}>${t('ndUpdateAll').replace('{n}',askable.length)}</button>`}</div>
+    ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('ndName')}</th><th>${t('server')}</th><th>${t('ndHealth')}</th><th>${t('ndRes')}</th><th>${t('ndVer')}</th><th>${t('ndSeen')}</th><th>${t('ndInbs')}</th><th>${t('ndClients')}</th><th></th></tr></thead><tbody>
       ${L.map(n=>html`<tr key=${n.id}><td><${Switch} on=${n.enable} onClick=${()=>toggle(n)}/></td><td><bdi>${nodeName(n)}</bdi></td><td><bdi class="ltr">${n.host}</bdi></td>
-        <td>${state(n)}${n.lastError&&n.enable&&html`<div class="sub badc ltr" style="max-width:260px;word-break:break-word">${n.lastError}</div>`}</td>
-        <td><bdi class="ltr">${n.xrayVersion?n.xrayVersion.replace(/ \(.*$/,''):'—'}</bdi></td>
+        <td>${health(n)}</td><td>${res(n)}</td><td>${version(n)}</td>
         <td style="white-space:nowrap">${n.lastSeen?html`<bdi>${fmtDT(n.lastSeen)}</bdi>`:html`<span class="sub">${t('ndNever')}</span>`}</td><td>${n.inbounds}</td><td>${n.clients}</td>
-        <td class="row" style="flex-wrap:nowrap"><button class="btn" onClick=${()=>setM(n)}>${t('edit')}</button><button class="btn" onClick=${()=>rot(n)}>${t('ndRot')}</button><button class="btn bad ghost" onClick=${()=>del(n)}>${t('del')}</button></td></tr>`)}</tbody></table></div>`
+        <td class="row" style="flex-wrap:nowrap">${n.update&&n.update.outdated&&n.update.canAsk&&html`<button class="btn pri node-update" onClick=${()=>upd(n)}>${t('ndUpdate')}</button>`}<button class="btn" onClick=${()=>setM(n)}>${t('edit')}</button><button class="btn" onClick=${()=>rot(n)}>${t('ndRot')}</button><button class="btn bad ghost" onClick=${()=>del(n)}>${t('del')}</button></td></tr>`)}</tbody></table></div>`
     :html`<div style="text-align:center;padding:26px"><div style="font-weight:600">${t('ndNone')}</div><div class="sub">${t('ndNoneD')}</div></div>`}</div>
     <div class="sub" style="margin:10px 2px">${t('ndLimits')}</div>
     ${m&&html`<${NodeModal} n=${m} onClose=${()=>setM(null)} onSaved=${()=>{setM(null);load()}} onMade=${r=>{setM(null);setTok(r);load()}}/>`}
@@ -915,7 +957,7 @@ const useHash=()=>{const g=()=>(location.hash.slice(2)||'dash');const [h,setH]=u
 function Shell({rerender}){
   const page=useHash(),[open,setOpen]=useState(false),[pw,setPw]=useState(false),Page=PAGES[page];
   const logout=async()=>{try{await api('logout','POST',null,true)}catch{}setAuthed(false)};
-  const pref=(k,v)=>{if(k==='lang'){lang=v;ls('az_lang',v)}else{theme=v;ls('az_theme',v)}applyPrefs();rerender()};
+  const pref=(k,v)=>{setPref(k,v);rerender()};
   return html`<div class="app"><aside class=${'side'+(open?' open':'')}>
     <div class="brand"><img src="logo.svg" alt=""/>Azad</div>
     ${!ME.owner&&html`<div class="sub" style="margin:-6px 4px 8px"><bdi class="ltr">${ME.name}</bdi></div>`}
@@ -924,7 +966,7 @@ function Shell({rerender}){
     <div class="row"><button class="btn" onClick=${()=>pref('theme',theme==='dark'?'light':'dark')}>${theme==='dark'?'☀':'☾'}</button>
       <button class="btn" onClick=${()=>pref('lang',lang==='fa'?'en':'fa')}>${t('lang')}</button></div>
     ${!ME.owner&&html`<button class="btn" style="margin-top:6px" onClick=${()=>setPw(true)}>${t('myPass')}</button>`}
-    <button class="btn" style="margin-top:6px" onClick=${logout}>${t('logout')}</button></aside>
+    <button class="btn" style="margin-top:6px" onClick=${logout}>${t('logout')}</button><${Credit}/></aside>
     <main class="main"><div class="top"><button class="btn" onClick=${()=>setOpen(!open)}>☰</button><b>${t(page)}</b></div>
       <h2 style="margin:0 0 14px">${t(page)}</h2><${Page}/></main>${pw&&html`<${PassModal} onClose=${()=>setPw(false)}/>`}</div>`;
 }
@@ -937,7 +979,7 @@ function Root(){
   const enter=()=>api('me','GET',null,true).then(m=>{ME={name:m.name,owner:!!m.owner,perms:m.perms||[]};if(!allowed((location.hash.slice(2)||'dash')))location.hash='#/'+firstPage();setA(true)}).catch(()=>setA(false));
   useEffect(()=>{enter()},[]);
   const close=v=>{dlg.res(v);setDlg(null)};
-  return html`${authed===null?null:authed?html`<${Shell} rerender=${()=>tick(n=>n+1)}/>`:html`<${Login} onDone=${enter}/>`}
+  return html`${authed===null?null:authed?html`<${Shell} rerender=${()=>tick(n=>n+1)}/>`:html`<${Login} onDone=${enter} rerender=${()=>tick(n=>n+1)}/>`}
     ${dlg&&html`<${Modal} title=${t('ok')} onClose=${()=>close(false)} footer=${html`<button class="btn" onClick=${()=>close(false)}>${t('cancel')}</button><button class="btn pri" onClick=${()=>close(true)}>${t('ok')}</button>`}>${dlg.m}<//>`}
     <div class="toasts">${toasts.map(x=>html`<div key=${x.id} class=${'toast '+(x.kind==='ok'?'ok':'')}>${x.m}</div>`)}</div>`;
 }

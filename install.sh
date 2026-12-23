@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Azad — medyait · designed by Saeed
+# Azad — MedyaIT · designed by Saeed
 # azad installer — Ubuntu/Debian/CentOS/Alma/Rocky (systemd), amd64 + arm64.
 #
 #   bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh)
@@ -49,6 +49,8 @@ Options:
   --node-panel URL     install this server as a NODE of an existing panel (no panel, bot or database here);
   --node-token T       URL and token come from the panel's Nodes page. Run the same command again to update.
   --node-insecure      allow an http:// panel URL (only on a network you trust)
+
+  Run with no options at a keyboard and the installer asks whether this server is the panel or a node.
 U
 }
 
@@ -81,6 +83,62 @@ if [ -n "$NODE_PANEL$NODE_TOKEN" ]; then
   [[ "$NODE_TOKEN" =~ ^[A-Za-z0-9]{32,}$ ]] || die "invalid --node-token"
   [ -z "$RESTORE$DOMAIN$BOT_TOKEN" ] || die "panel options cannot be combined with --node-panel"
 fi
+
+# >>> panel-or-node
+# Asked only when a person is at the keyboard and nothing on the command line already decided it. A server
+# that already runs a panel is never asked (that is an update). A piped install (curl ... | bash) has no
+# keyboard and installs a panel, as before; use --node-panel and --node-token for a node there.
+choose_mode() {
+  local old_panel="" old_tok="" nd=/etc/azad-node
+  if [ -f "$nd/node.env" ]; then
+    old_panel=$(sed -n 's/^AZAD_NODE_PANEL=//p' "$nd/node.env" | head -1)
+    old_tok=$(sed -n 's/^AZAD_NODE_TOKEN=//p' "$nd/node.env" | head -1)
+  fi
+  echo
+  cyn "What do you want to install on this server?"
+  echo "  1) Panel - the main server: panel, Telegram bot and the customer database"
+  echo "  2) Node  - an extra server that only runs Xray for a panel you already have"
+  local def=1 ans
+  [ -z "$old_panel" ] || { def=2; ylw "     (this server is already a node of $old_panel)"; }
+  while :; do
+    ask '\033[36m' "Choose 1 or 2 [$def]: "
+    ans=$(printf '%s' "${REPLY:-$def}" | tr 'A-Z' 'a-z')
+    case "$ans" in 1|panel) return 0;; 2|node) break;; *) ylw "Type 1 for a panel or 2 for a node.";; esac
+  done
+  echo
+  ylw "Open the panel's Nodes page, add this server there, and copy its address and token from the command it shows."
+  while :; do
+    ask '\033[36m' "Panel address (like https://panel.example.com:2053/abc123)${old_panel:+ [$old_panel]}: "
+    NODE_PANEL=${REPLY:-$old_panel}
+    [[ "$NODE_PANEL" =~ ^https?://[A-Za-z0-9._:/-]+$ ]] && break
+    ylw "That is not a panel address. Copy the part after --node-panel."
+  done
+  if [[ "$NODE_PANEL" != https://* ]]; then
+    ylw "This address is plain http: the token and the Reality keys would travel unencrypted. Only do this on a network you trust."
+    ask '\033[33m' "Type yes to continue: "
+    [ "$REPLY" = yes ] || die "cancelled"
+    NODE_INSECURE=1
+  fi
+  while :; do
+    ask_secret "Node token${old_tok:+ (Enter keeps the saved one)}: "
+    NODE_TOKEN=${REPLY:-$old_tok}
+    [[ "$NODE_TOKEN" =~ ^[A-Za-z0-9]{32,}$ ]] && break
+    ylw "That is not a node token. Copy the part after --node-token (letters and digits only)."
+  done
+  if [ "$VERSION" = latest ]; then
+    ask '\033[34m' "Release to install [latest] (use the same version as the panel; the Nodes page shows it): "
+    if [ -n "$REPLY" ]; then
+      case "$REPLY" in [0-9]*) REPLY=v$REPLY;; esac
+      [[ "$REPLY" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid release"
+      VERSION=$REPLY
+    fi
+  fi
+}
+if [ -t 0 ] && [ "$UPDATE" -eq 0 ] && [ "$NO_SSL" -eq 0 ] && [ ! -f "$DATA_DIR/azad.db" ] &&
+   [ -z "$NODE_PANEL$NODE_TOKEN$RESTORE$DOMAIN$EMAIL$BOT_TOKEN$ADMIN_IDS$USERNAME$PASSWORD$CF_TOKEN$PORT$SUB_PORT$SUB_PATH" ]; then
+  choose_mode
+fi
+# <<< panel-or-node
 
 # ---- system detection ----
 case "$(uname -m)" in
@@ -152,7 +210,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 
 grn "  ▲  Azad"
 echo "     Internet is everyone's right"
-echo "     medyait · designed by Saeed"
+echo "     MedyaIT · designed by Saeed · www.medyait.com"
 echo
 echo "==> Installing dependencies"
 install_deps
@@ -194,6 +252,7 @@ fi
 [ "$UPDATE" -eq 0 ] || [ "$FRESH" -eq 0 ] || die "--update: no existing installation found"
 
 # ---- download + verify panel ----
+[ "$VERSION" = latest ] || [[ "$VERSION" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid --version"
 [ "$VERSION" != latest ] || VERSION=$(latest_tag "$REPO")
 [ -n "$VERSION" ] || die "could not determine the latest release of $REPO (is there a published release?)"
 echo "==> Downloading azad $VERSION ($ARCH)"
@@ -246,7 +305,8 @@ RestartSec=3
 LimitNOFILE=1048576
 NoNewPrivileges=true
 ProtectSystem=full
-ReadWritePaths=/etc/azad-node
+# /usr/local/azad is writable so the panel can update this node (Nodes page → Update)
+ReadWritePaths=/etc/azad-node /usr/local/azad
 
 [Install]
 WantedBy=multi-user.target

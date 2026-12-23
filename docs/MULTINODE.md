@@ -1,13 +1,12 @@
 # Multi-node: servers and IPs in several countries
 
 Status: **steps 1 and 2 of the order of work and the subscription part of step 3 are built in 2.1.0** (nodes,
-agent, one subscription across nodes, per-node traffic). Plans with locations, quota summed across nodes and
-the operations step (drain, version check, remote update) are not built. The sections below keep the original design; the first section says
+agent, one subscription across nodes, per-node traffic). **Step 4 (plans with locations, quota summed across nodes) is built in 2.4.0.** Of the operations step, node health, the version check and updating the agent from the panel are built in 2.5.0; drain and updating Xray are not. The sections below keep the original design; the first section says
 where the built version differs from it and what is missing.
 
 ## What 2.1.0 does
 
-- A **node** is another machine that runs `azad node` (installer: `install.sh --node-panel URL --node-token T`).
+- A **node** is another machine that runs `azad node` (installer: `install.sh --node-panel URL --node-token T`, the same script and binary as the panel; the command in the panel adds `--version` with the panel's own release since 2.4.1).
   The owner adds it in the panel (Nodes page), gets a command with a one-time token, and runs it on the other
   server. Nothing of the panel (bot, customers database, login) is installed there.
 - An **inbound** has a server: this one (node 0) or a node. It is chosen when the inbound is made and cannot be
@@ -41,12 +40,22 @@ where the built version differs from it and what is missing.
   on the Nodes page. A node counts as online when its agent was in touch in the last 45 seconds.
 - A disabled node gets an empty state: it stops serving at its next sync.
 
+## What 2.4.0 adds: plans with locations
+
+- A plan lists inbounds (`plans.inbound_ids`). The decision asked in "Questions for the owner" is taken as **all locations in the plan** (a plan is a bundle); letting the customer pick one location at purchase is not built.
+- Approving a purchase creates one client per location, same `sub_id`, `shared=1`, same limit and expiry. `Client.Used()` returns the sum over the group; everything that asked "is it over quota" (`xray.Eligible`, node state, subscription, enforcement job) now goes through it, so the rows switch off together.
+- Customer-level things (editing, reset, renewal, Telegram warnings, bot/mini-app lists) work on the group; the first row is the "lead".
+- Rows made by hand (`shared=0`) are untouched. All or nothing at purchase.
+- Limits: see `CHANGELOG.md` 2.4.0.
+
+## What 2.5.0 adds: health and updates from the panel
+
+- Health: the agent's report carries CPU, memory, disk, load, uptime, restarts of its core and whether it can replace its own binary. The panel derives one level and the reasons (`viewOf` in `internal/web/nodes.go`); thresholds are constants there.
+- Update: the owner's request is a row state on the node (`update_to`, `update_id`, `update_state`); it travels to the agent in the answer to its report and is closed by the agent's next reports. The agent downloads from the release of its own installed repository (`<install dir>/repo`), never from an address the panel names; the panel only names a version number. Checks and limits: `CHANGELOG.md` 2.5.0.
+
 ## What 2.1.0 does not do (known gaps)
 
-- **Plans with locations.** A purchase still creates one client on the default inbound
-  (`default_inbound_id`, which may be a node's inbound). A customer on two servers has two client rows that
-  the owner makes by hand with the same subscription id.
-- **Quota across nodes.** Quota and expiry are per client row. Two rows are two quotas.
+- **Plans with locations and quota across nodes:** built in 2.4.0 (section above); this item was a gap in 2.1.0.
 - **Device limit, online page and live speed** work on the panel's own core only. A client on a node shows as
   offline there and its device limit is not enforced (the client form says so).
 - **TLS inbounds** (WebSocket/gRPC with a certificate) are refused on nodes: a node has no certificate. Reality

@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package qr renders text (subscription links, configs) as QR-code PNG images.
 package qr

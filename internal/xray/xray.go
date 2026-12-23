@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package xray: generates Xray-core config from the database, supervises the process,
 // reads traffic stats and adds/removes users live via the Xray API (CLI based, no gRPC deps).
@@ -40,7 +40,7 @@ func Eligible(c store.Client, now int64) bool {
 	if c.Expiry > 0 && c.Expiry <= now {
 		return false
 	}
-	if c.TotalBytes > 0 && c.Up+c.Down >= c.TotalBytes {
+	if c.TotalBytes > 0 && c.Used() >= c.TotalBytes {
 		return false
 	}
 	return true

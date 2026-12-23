@@ -10,11 +10,13 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
+	"azad/internal/live"
 	"azad/internal/store"
 	"azad/internal/xray"
 )
@@ -33,6 +35,9 @@ type Agent struct {
 	Wait        time.Duration // how long one sync request may be held open by the panel; default 25s
 	HC          *http.Client  // optional
 
+	ExePath    string // the running binary, replaced by an update; default: this process's executable
+	UpdateBase string // release download address up to the version folder's parent; default: GitHub of the installed repo
+
 	St *store.Store
 	X  *xray.Manager
 
@@ -43,6 +48,17 @@ type Agent struct {
 	pend    map[string][2]int64
 	lastErr string
 	xrayVer string
+
+	sysT         *live.Tracker
+	lastSys      time.Time
+	started      int64
+	coreRestarts int
+	cancel       context.CancelFunc
+	updating     bool
+	updated      bool
+	updID        int64 // the last update request this agent took
+	updState     string
+	updErr       string
 
 	restarts, liveOps int // what apply did, for the tests and for the log
 }
@@ -88,7 +104,8 @@ func NewAgent(panel, token, dir, bin string, insecure bool) (*Agent, error) {
 		return nil, err
 	}
 	a := &Agent{Panel: u.String(), Token: strings.TrimSpace(token), Dir: dir, Bin: bin, Insecure: insecure,
-		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}}
+		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}, started: time.Now().Unix()}
+	a.sysT = live.New(a.X, 0)
 	return a, nil
 }
 
@@ -125,6 +142,11 @@ func (a *Agent) setErr(err error) {
 
 // Run blocks until ctx ends.
 func (a *Agent) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	a.mu.Lock()
+	a.cancel = cancel
+	a.mu.Unlock()
 	a.xrayVer = a.X.Version()
 	if inbs, _ := a.St.Inbounds(); len(inbs) > 0 { // serve the last known state at once
 		if err := a.X.Restart(); err != nil {
@@ -137,6 +159,12 @@ func (a *Agent) Run(ctx context.Context) error {
 	a.syncLoop(ctx)
 	<-done
 	a.X.Stop()
+	a.mu.Lock()
+	updated := a.updated
+	a.mu.Unlock()
+	if updated {
+		return ErrRestartForUpdate
+	}
 	return ctx.Err()
 }
 
@@ -314,6 +342,11 @@ func (a *Agent) reportLoop(ctx context.Context) {
 // reportOnce also watches the core: a dead one, or one a failed change left behind, is restarted here.
 func (a *Agent) reportOnce(ctx context.Context) {
 	if !a.X.Running() || a.X.Dirty() {
+		if inbs, _ := a.St.Inbounds(); len(inbs) > 0 {
+			a.mu.Lock()
+			a.coreRestarts++
+			a.mu.Unlock()
+		}
 		if err := a.X.Restart(); err != nil {
 			a.setErr(err)
 		}
@@ -338,6 +371,8 @@ func (a *Agent) reportOnce(ctx context.Context) {
 	if req.Error == "" {
 		req.Error = a.X.LastError()
 	}
+	req.Health = a.health()
+	req.UpdateID, req.UpdateState, req.UpdateErr = a.updID, a.updState, a.updErr
 	if a.batch != nil {
 		req.Seq, req.Deltas = a.batch.seq, a.batch.deltas
 	}
@@ -362,7 +397,6 @@ func (a *Agent) reportOnce(ctx context.Context) {
 		return
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	a.acked = rr.StatsSeq
 	if a.batch != nil {
 		if resp.StatusCode == http.StatusConflict {
@@ -370,5 +404,96 @@ func (a *Agent) reportOnce(ctx context.Context) {
 		} else if rr.StatsSeq >= a.batch.seq {
 			a.batch = nil
 		}
+	}
+	a.mu.Unlock()
+	if rr.Update != nil {
+		a.takeOrder(*rr.Update)
+	}
+}
+
+// health reads the machine once. It is called under a.mu from reportOnce, so it only touches fields of the
+// agent and the sampler, which no other goroutine uses.
+func (a *Agent) health() *Health {
+	now := time.Now()
+	dt := now.Sub(a.lastSys).Seconds()
+	if a.lastSys.IsZero() || dt <= 0 {
+		dt = a.every().Seconds()
+	}
+	a.lastSys = now
+	h := &Health{Sys: a.sysT.SampleSys(dt), CoreRestarts: a.coreRestarts, Started: a.started}
+	if err := CanReplace(a.exe()); err != nil {
+		h.Caps = Caps{Update: false, UpdateWhy: err.Error()}
+	} else {
+		h.Caps = Caps{Update: true}
+	}
+	return h
+}
+
+func (a *Agent) exe() string {
+	if a.ExePath != "" {
+		return a.ExePath
+	}
+	if p, err := os.Executable(); err == nil {
+		return p
+	}
+	return "/usr/local/azad/azad"
+}
+
+func (a *Agent) releaseBase(ver string) string {
+	if a.UpdateBase != "" {
+		return strings.TrimRight(a.UpdateBase, "/") + "/v" + ver
+	}
+	return "https://github.com/" + repoOf(a.exe()) + "/releases/download/v" + ver
+}
+
+// takeOrder starts the update the panel asked for, once per request.
+func (a *Agent) takeOrder(o UpdateOrder) {
+	a.mu.Lock()
+	if a.updating || o.ID == a.updID || o.To == a.Version {
+		a.mu.Unlock()
+		return
+	}
+	a.updID, a.updErr = o.ID, ""
+	if _, ok := ParseVersion(o.To); !ok {
+		a.updState, a.updErr = "failed", fmt.Sprintf("%q is not a release number", o.To)
+		a.mu.Unlock()
+		return
+	}
+	if c, ok := CompareVersions(o.To, a.Version); ok && c < 0 {
+		a.updState, a.updErr = "failed", "refusing to go back to an older version ("+a.Version+" to "+o.To+")"
+		a.mu.Unlock()
+		return
+	}
+	a.updating, a.updState = true, "downloading"
+	a.mu.Unlock()
+	go a.runUpdate(o)
+}
+
+func (a *Agent) runUpdate(o UpdateOrder) {
+	hc := a.HC
+	if hc == nil {
+		hc = &http.Client{Timeout: 10 * time.Minute}
+	}
+	ctx, stop := context.WithTimeout(context.Background(), 12*time.Minute)
+	defer stop()
+	err := InstallRelease(ctx, hc, a.releaseBase(o.To), o.To, a.exe(), func(state string) {
+		a.mu.Lock()
+		a.updState = state
+		a.mu.Unlock()
+	})
+	a.mu.Lock()
+	a.updating = false
+	if err != nil {
+		a.updState, a.updErr = "failed", err.Error()
+		a.mu.Unlock()
+		log.Printf("node: update to %s failed: %v", o.To, err)
+		return
+	}
+	a.updState, a.updated = "restarting", true
+	cancel := a.cancel
+	a.mu.Unlock()
+	log.Printf("node: %s is in place, restarting", o.To)
+	if cancel != nil {
+		cancel()
 	}
 }

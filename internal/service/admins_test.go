@@ -16,7 +16,7 @@ func TestParseAdmins(t *testing.T) {
 		{"123, 456", "123, 456", 0},
 		{"123،456؛ ۷۸۹", "123, 456, 789", 0},           // Persian comma, semicolon, Persian digits
 		{"١٢٣٤٥", "12345", 0},                          // Arabic-Indic digits
-		{"@Saeed_Nia\n42\r\n", "@saeed_nia, 42", 0},    // username, new lines, CRLF
+		{"@Ali_Rad\n42\r\n", "@ali_rad, 42", 0},        // username, new lines, CRLF
 		{"https://t.me/MyAdmin 77", "@myadmin, 77", 0}, // link
 		{"t.me/abcde", "@abcde", 0},
 		{"123 123 @abcde @ABCDE", "123, @abcde", 0}, // duplicates

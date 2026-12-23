@@ -26,16 +26,25 @@ type Node struct {
 	AgentVer  string `json:"agentVersion"`
 	LastError string `json:"lastError"`
 	StatsSeq  int64  `json:"-"`
-	Inbounds  int    `json:"inbounds"` // counts, filled by NodeList
-	Clients   int    `json:"clients"`
+	Health    string `json:"-"` // the agent's last system report, raw JSON; the web layer reads it
+	// The update the owner asked for: UpdateTo is the version the agent must install while it is pending (empty
+	// otherwise); UpdateID names the request so a second press is told apart from the first; UpdateState is
+	// "", "pending", "downloading", "installing", "done" or "failed" with UpdateErr as the reason.
+	UpdateTo    string `json:"updateTo"`
+	UpdateID    int64  `json:"updateId"`
+	UpdateState string `json:"updateState"`
+	UpdateErr   string `json:"updateError"`
+	Inbounds    int    `json:"inbounds"` // counts, filled by NodeList
+	Clients     int    `json:"clients"`
 }
 
-const nodeCols = "id,name,country,host,enable,created_at,last_seen,running,xray_ver,agent_ver,last_error,stats_seq"
+const nodeCols = "id,name,country,host,enable,created_at,last_seen,running,xray_ver,agent_ver,last_error,stats_seq,health,update_to,update_id,update_state,update_err"
 
-func scanNode(sc scanner) (Node, error) {
+func scanNode(sc scanner, extra ...any) (Node, error) {
 	var n Node
-	err := sc.Scan(&n.ID, &n.Name, &n.Country, &n.Host, &n.Enable, &n.CreatedAt, &n.LastSeen, &n.Running,
-		&n.XrayVer, &n.AgentVer, &n.LastError, &n.StatsSeq)
+	dst := append([]any{&n.ID, &n.Name, &n.Country, &n.Host, &n.Enable, &n.CreatedAt, &n.LastSeen, &n.Running,
+		&n.XrayVer, &n.AgentVer, &n.LastError, &n.StatsSeq, &n.Health, &n.UpdateTo, &n.UpdateID, &n.UpdateState, &n.UpdateErr}, extra...)
+	err := sc.Scan(dst...)
 	return n, err
 }
 
@@ -91,10 +100,9 @@ func (s *Store) NodeByToken(token string) (Node, error) {
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var n Node
 		var h string
-		if err := rows.Scan(&n.ID, &n.Name, &n.Country, &n.Host, &n.Enable, &n.CreatedAt, &n.LastSeen, &n.Running,
-			&n.XrayVer, &n.AgentVer, &n.LastError, &n.StatsSeq, &h); err != nil {
+		n, err := scanNode(rows, &h)
+		if err != nil {
 			return Node{}, err
 		}
 		if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
@@ -161,12 +169,44 @@ func (s *Store) NoteNodeSeen(id, now int64) {
 	_, _ = s.DB.Exec("UPDATE nodes SET last_seen=? WHERE id=?", now, id)
 }
 
-func (s *Store) NoteNodeHealth(id int64, running bool, xrayVer, agentVer, lastErr string, now int64) {
+// NoteNodeHealth stores what an agent reported. health is the system report as JSON ("" keeps the last one).
+func (s *Store) NoteNodeHealth(id int64, running bool, xrayVer, agentVer, lastErr, health string, now int64) {
 	if len(lastErr) > 300 {
 		lastErr = lastErr[:300]
 	}
-	_, _ = s.DB.Exec("UPDATE nodes SET last_seen=?,running=?,xray_ver=?,agent_ver=?,last_error=? WHERE id=?",
-		now, running, xrayVer, agentVer, lastErr, id)
+	if health == "" {
+		_, _ = s.DB.Exec("UPDATE nodes SET last_seen=?,running=?,xray_ver=?,agent_ver=?,last_error=? WHERE id=?",
+			now, running, xrayVer, agentVer, lastErr, id)
+		return
+	}
+	_, _ = s.DB.Exec("UPDATE nodes SET last_seen=?,running=?,xray_ver=?,agent_ver=?,last_error=?,health=? WHERE id=?",
+		now, running, xrayVer, agentVer, lastErr, health, id)
+}
+
+// AskNodeUpdate records the owner's request: the agent must install version `to`. It returns the request id.
+func (s *Store) AskNodeUpdate(id int64, to string, reqID int64) error {
+	res, err := s.DB.Exec("UPDATE nodes SET update_to=?,update_id=?,update_state='pending',update_err='' WHERE id=?", to, reqID, id)
+	if err != nil {
+		return err
+	}
+	if k, _ := res.RowsAffected(); k == 0 {
+		return errors.New("node not found")
+	}
+	return nil
+}
+
+// NoteNodeUpdate moves a pending request along ("downloading", "installing") for the request with this id.
+func (s *Store) NoteNodeUpdate(id, reqID int64, state string) {
+	_, _ = s.DB.Exec("UPDATE nodes SET update_state=? WHERE id=? AND update_id=? AND update_to<>''", state, id, reqID)
+}
+
+// FinishNodeUpdate ends a pending request: "done" (the agent runs the wanted version) or "failed" with a reason.
+// The request is cleared so the agent is not told again; pressing the button makes a new one.
+func (s *Store) FinishNodeUpdate(id int64, state, reason string) {
+	if len(reason) > 300 {
+		reason = reason[:300]
+	}
+	_, _ = s.DB.Exec("UPDATE nodes SET update_to='',update_state=?,update_err=? WHERE id=? AND update_to<>''", state, reason, id)
 }
 
 // ApplyNodeStats adds one batch of traffic from a node, once. Batches are numbered by the agent: the next

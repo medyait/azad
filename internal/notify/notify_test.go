@@ -268,3 +268,30 @@ func TestChangedSkipsCustomersWithoutTelegramAndAudits(t *testing.T) {
 		t.Fatalf("removed: %v", *out)
 	}
 }
+
+// One customer with three locations is one customer: one warning, and the 80% mark counts the whole group.
+func TestSharedQuotaWarnsOnceFromTheLeadRow(t *testing.T) {
+	n, f, out := setup()
+	exp := t0.Add(10 * time.Hour).Unix()
+	rows := []store.Client{
+		{ID: 1, Enable: true, TgUserID: 500, Expiry: exp, TotalBytes: 10 << 30, Shared: true, GroupSize: 3, Lead: true, GroupUsed: 9 << 30, Up: 3 << 30},
+		{ID: 2, Enable: true, TgUserID: 500, Expiry: exp, TotalBytes: 10 << 30, Shared: true, GroupSize: 3, GroupUsed: 9 << 30, Up: 3 << 30},
+		{ID: 3, Enable: true, TgUserID: 500, Expiry: exp, TotalBytes: 10 << 30, Shared: true, GroupSize: 3, GroupUsed: 9 << 30, Up: 3 << 30},
+	}
+	f.clients = rows
+	n.Scan(t0)
+	n.Scan(t0.Add(time.Minute))
+	var day, quota int
+	for _, m := range *out {
+		switch {
+		case strings.Contains(m.text, "۲۴ ساعت"):
+			day++
+		case strings.Contains(m.text, "۸۰٪"):
+			quota++
+		}
+	}
+	if day != 1 || quota != 1 || len(*out) != 2 {
+		t.Fatalf("want one expiry and one quota message in total, got %d/%d: %v", day, quota, *out)
+	}
+	// each row alone is at 30%: only the group total (90%) can have raised the quota warning
+}

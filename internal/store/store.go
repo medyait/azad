@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package store: SQLite persistence for settings, inbounds, clients, plans and orders.
 package store
@@ -57,6 +57,22 @@ type Client struct {
 	Note       string `json:"note"`
 	CreatedAt  int64  `json:"createdAt"`
 	IPLimit    int    `json:"ipLimit"` // max simultaneous source IPs ("devices"); 0 = unlimited
+
+	// Shared quota. A purchase of a plan with several locations makes one client per location, all with the same
+	// subscription id and Shared set. The traffic limit and the expiry are those of the customer, not of each row:
+	// the used traffic of the rows is added up. The three fields below are computed when the client is read.
+	Shared    bool  `json:"shared"`
+	GroupUsed int64 `json:"groupUsed"` // up+down of every row of the group (0 when not shared)
+	GroupSize int   `json:"groupSize"` // rows in the group (1 when not shared)
+	Lead      bool  `json:"lead"`      // the first row of its group (always true when not shared); customer-level notices come from it
+}
+
+// Used is the traffic that counts against this client's limit: its own, or the whole group's when the quota is shared.
+func (c Client) Used() int64 {
+	if own := c.Up + c.Down; !c.Shared || c.GroupUsed < own {
+		return own
+	}
+	return c.GroupUsed
 }
 
 type Plan struct {
@@ -66,6 +82,9 @@ type Plan struct {
 	Days    int    `json:"days"`    // 0 = no expiry
 	Price   int64  `json:"price"`
 	Active  bool   `json:"active"`
+	// InboundIDs are the locations: a purchase makes one client on each, all sharing one quota. Empty means the
+	// default inbound (one client), as before locations existed.
+	InboundIDs []int64 `json:"inboundIds"`
 }
 
 type Order struct {
@@ -174,6 +193,15 @@ func Open(path string) (*Store, error) {
 		if err := ensureColumn(db, "sni_reports", c[0], c[1]); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate sni_reports.%s: %w", c[0], err)
+		}
+	}
+	for _, c := range [][3]string{{"clients", "shared", "INTEGER NOT NULL DEFAULT 0"}, {"plans", "inbound_ids", "TEXT NOT NULL DEFAULT ''"},
+		{"nodes", "health", "TEXT NOT NULL DEFAULT ''"}, {"nodes", "update_to", "TEXT NOT NULL DEFAULT ''"},
+		{"nodes", "update_id", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "update_state", "TEXT NOT NULL DEFAULT ''"},
+		{"nodes", "update_err", "TEXT NOT NULL DEFAULT ''"}} {
+		if err := ensureColumn(db, c[0], c[1], c[2]); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("migrate %s.%s: %w", c[0], c[1], err)
 		}
 	}
 	if err := migrateInboundsPerNode(db); err != nil {
@@ -387,12 +415,15 @@ func (s *Store) DeleteInbound(id int64) error {
 
 // ---------- clients ----------
 
-const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit"
+const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared," +
+	"CASE WHEN shared=1 THEN COALESCE((SELECT SUM(g.up+g.down) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id),0) ELSE 0 END," +
+	"CASE WHEN shared=1 THEN (SELECT COUNT(*) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) ELSE 1 END," +
+	"CASE WHEN shared=1 AND id>(SELECT MIN(g.id) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) THEN 0 ELSE 1 END"
 
 func scanClient(sc scanner) (Client, error) {
 	var c Client
 	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
-		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit)
+		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit, &c.Shared, &c.GroupUsed, &c.GroupSize, &c.Lead)
 	return c, err
 }
 
@@ -423,9 +454,9 @@ func (s *Store) Client(id int64) (Client, error) {
 }
 
 func (s *Store) InsertClient(c *Client) error {
-	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
-		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit)
+	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
+		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit, c.Shared)
 	if err != nil {
 		return err
 	}
@@ -434,8 +465,8 @@ func (s *Store) InsertClient(c *Client) error {
 }
 
 func (s *Store) SaveClient(c Client) error {
-	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=? WHERE id=?`,
-		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.ID)
+	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=?,shared=? WHERE id=?`,
+		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.Shared, c.ID)
 	return err
 }
 
@@ -544,7 +575,7 @@ func (s *Store) SubAgents(subID string) ([]SubAgent, error) {
 // ---------- plans ----------
 
 func (s *Store) Plans(onlyActive bool) ([]Plan, error) {
-	q := "SELECT id,name,total_gb,days,price,active FROM plans"
+	q := "SELECT id,name,total_gb,days,price,active,inbound_ids FROM plans"
 	if onlyActive {
 		q += " WHERE active=1"
 	}
@@ -556,9 +587,11 @@ func (s *Store) Plans(onlyActive bool) ([]Plan, error) {
 	out := []Plan{}
 	for rows.Next() {
 		var p Plan
-		if err := rows.Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active); err != nil {
+		var ids string
+		if err := rows.Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active, &ids); err != nil {
 			return nil, err
 		}
+		p.InboundIDs = parseIDs(ids)
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -566,21 +599,42 @@ func (s *Store) Plans(onlyActive bool) ([]Plan, error) {
 
 func (s *Store) Plan(id int64) (Plan, error) {
 	var p Plan
-	err := s.DB.QueryRow("SELECT id,name,total_gb,days,price,active FROM plans WHERE id=?", id).
-		Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active)
+	var ids string
+	err := s.DB.QueryRow("SELECT id,name,total_gb,days,price,active,inbound_ids FROM plans WHERE id=?", id).
+		Scan(&p.ID, &p.Name, &p.TotalGB, &p.Days, &p.Price, &p.Active, &ids)
+	p.InboundIDs = parseIDs(ids)
 	return p, err
+}
+
+// parseIDs reads the comma-separated list stored in plans.inbound_ids. Bad entries are dropped.
+func parseIDs(s string) []int64 {
+	out := []int64{}
+	for _, f := range strings.Split(s, ",") {
+		if n, err := strconv.ParseInt(strings.TrimSpace(f), 10, 64); err == nil && n > 0 {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func joinIDs(a []int64) string {
+	var b []string
+	for _, n := range a {
+		b = append(b, strconv.FormatInt(n, 10))
+	}
+	return strings.Join(b, ",")
 }
 
 func (s *Store) SavePlan(p *Plan) error {
 	if p.ID == 0 {
-		res, err := s.DB.Exec("INSERT INTO plans(name,total_gb,days,price,active) VALUES(?,?,?,?,?)", p.Name, p.TotalGB, p.Days, p.Price, p.Active)
+		res, err := s.DB.Exec("INSERT INTO plans(name,total_gb,days,price,active,inbound_ids) VALUES(?,?,?,?,?,?)", p.Name, p.TotalGB, p.Days, p.Price, p.Active, joinIDs(p.InboundIDs))
 		if err != nil {
 			return err
 		}
 		p.ID, _ = res.LastInsertId()
 		return nil
 	}
-	_, err := s.DB.Exec("UPDATE plans SET name=?,total_gb=?,days=?,price=?,active=? WHERE id=?", p.Name, p.TotalGB, p.Days, p.Price, p.Active, p.ID)
+	_, err := s.DB.Exec("UPDATE plans SET name=?,total_gb=?,days=?,price=?,active=?,inbound_ids=? WHERE id=?", p.Name, p.TotalGB, p.Days, p.Price, p.Active, joinIDs(p.InboundIDs), p.ID)
 	return err
 }
 

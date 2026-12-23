@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package adblock keeps the ad-blocking data fresh: it downloads a new geosite.dat, checks it, tests it with Xray,
 // swaps it in with a rollback, and validates the admin's own list of blocked sites.

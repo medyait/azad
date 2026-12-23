@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package web: admin panel (JSON API + embedded single-page UI) and the public /sub/{id} endpoint.
 package web
@@ -205,6 +205,7 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/nodes", s.createNode)
 	g("PUT /api/nodes/{id}", s.updateNode)
 	g("POST /api/nodes/{id}/token", s.rotateNodeToken)
+	g("POST /api/nodes/{id}/update", s.updateNodeAgent)
 	g("DELETE /api/nodes/{id}", s.deleteNode)
 	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
 	gp(service.PermClients, "POST /api/clients", s.createClient)
@@ -672,6 +673,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	before, beforeInbound := xray.Eligible(cur, time.Now().Unix()), cur.InboundID
 	old := cur
+	groupFlip := false
 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
 	if hasLimit {
 		cur.IPLimit = in.IPLimit
@@ -689,10 +691,23 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if old.TotalBytes != cur.TotalBytes {
 		s.St.ClearNotice(cur.ID, "q80") // a new quota gets its own 80% warning
 	}
+	if cur.Shared {
+		// the limit, expiry and on/off belong to the customer: every location follows
+		flipped, err := s.Svc.PropagateEdit(cur)
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		for _, id := range flipped {
+			if s.runsHere(id) {
+				groupFlip = true
+			}
+		}
+	}
 	s.Svc.NoteChange(old, cur, false)
 	// The running core only depends on who may connect and on which inbound; editing a note or a
 	// device limit must not drop everybody's connections with a restart.
-	if (before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID) &&
+	if groupFlip || (before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID) &&
 		(s.runsHere(beforeInbound) || s.runsHere(cur.InboundID)) {
 		if err := s.X.Restart(); err != nil {
 			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
@@ -721,14 +736,17 @@ func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	old := c
-	c.Up, c.Down = 0, 0
-	if err := s.St.SaveClient(c); err != nil {
+	local := s.runsHere(c.InboundID)
+	for _, g := range s.Svc.Siblings(c) {
+		local = local || s.runsHere(g.InboundID)
+	}
+	if err := s.Svc.ResetGroup(c); err != nil { // a shared quota is reset for every location
 		fail(w, 500, err)
 		return
 	}
-	s.St.ClearNotice(c.ID, "q80") // the quota warning applies again after a reset
+	c.Up, c.Down = 0, 0
 	s.Svc.NoteChange(old, c, true)
-	if s.runsHere(c.InboundID) {
+	if local {
 		if err := s.X.Restart(); err != nil {
 			log.Printf("restart after reset: %v", err)
 		}
@@ -867,7 +885,9 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cs {
 		up += c.Up
 		down += c.Down
-		total += c.TotalBytes
+		if !c.Shared || c.Lead {
+			total += c.TotalBytes // a shared quota is one number, not one per location
+		}
 		if c.Expiry > 0 && (expire == 0 || c.Expiry < expire) {
 			expire = c.Expiry
 		}
@@ -883,6 +903,9 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Header().Set("Subscription-Userinfo", fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", up, down, total, expire))
 	w.Header().Set("Profile-Update-Interval", "12")
+	if l := s.routingLink(); l != "" {
+		w.Header().Set("Routing", l) // read by Happ and INCY; other apps ignore it
+	}
 	_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(lines, "\n")))))
 }
 
@@ -907,6 +930,24 @@ func (s *Server) savePlan(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, errors.New("invalid plan"))
 		return
 	}
+	if len(p.InboundIDs) > 16 {
+		fail(w, 400, errors.New("a plan can have at most 16 locations"))
+		return
+	}
+	seen := map[int64]bool{}
+	ids := []int64{}
+	for _, id := range p.InboundIDs {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if _, err := s.St.Inbound(id); err != nil {
+			fail(w, 400, fmt.Errorf("location %d does not exist", id))
+			return
+		}
+		ids = append(ids, id)
+	}
+	p.InboundIDs = ids
 	if err := s.St.SavePlan(&p); err != nil {
 		fail(w, 500, err)
 		return
@@ -965,7 +1006,8 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies"}
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies",
+	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns"}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
 
@@ -980,7 +1022,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out[k] = all[k]
 	}
 	// switches that are on unless set to "0" must read as on when never saved
-	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "tg_app_enabled"} {
+	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "tg_app_enabled", "routing_ir", "routing_ads", "routing_malware"} {
 		if out[k] == "" {
 			out[k] = "1"
 		}
@@ -996,6 +1038,11 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	restart := false
 	adOld := s.St.Setting("adblock") == "1"
+	routingTouched := false // true only when a routing value really changed
+	if _, err := s.checkRouting(in); err != nil {
+		fail(w, 400, err)
+		return
+	}
 	for _, k := range editable {
 		v, ok := in[k]
 		if !ok {
@@ -1065,10 +1112,16 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				fail(w, 500, err)
 				return
 			}
+			if strings.HasPrefix(k, "routing_") {
+				routingTouched = true
+			}
 			if needsPanelRestart[k] {
 				restart = true
 			}
 		}
+	}
+	if routingTouched {
+		s.bumpRouting()
 	}
 	if v, ok := in["adblock"]; ok && (strings.TrimSpace(v) == "1") != adOld {
 		if err := s.X.Restart(); err != nil {

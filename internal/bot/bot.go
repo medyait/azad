@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package bot: Telegram sales bot using the Bot API over plain HTTPS (no third-party deps).
 // Flow: buy plan -> pay (card-to-card) -> send receipt photo -> admin approves -> service delivered.
@@ -335,7 +335,7 @@ func (b *Bot) menu(chat int64) {
 	if u := b.svc.AppURL(); u != "" {
 		markup = kbApp(u, "📱 مینی‌اپ", rows...)
 	}
-	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n\nیکی از گزینه‌ها را انتخاب کنید:", markup)
+	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n<i>"+brand.Company+" · "+brand.Website+"</i>\n\nیکی از گزینه‌ها را انتخاب کنید:", markup)
 }
 
 func (b *Bot) onMessage(m *message) {
@@ -570,10 +570,16 @@ func (b *Bot) myServices(chat int64, tg int64) {
 	}
 	now := time.Now().Unix()
 	for _, c := range cs {
-		used := float64(c.Up+c.Down) / (1 << 30)
+		if c.Shared && !c.Lead {
+			continue // the other locations of this customer share this service's link and quota
+		}
+		used := float64(c.Used()) / (1 << 30)
 		vol := "نامحدود"
 		if c.TotalBytes > 0 {
 			vol = fmt.Sprintf("%.2f / %.0f GB", used, float64(c.TotalBytes)/(1<<30))
+			if c.GroupSize > 1 {
+				vol += fmt.Sprintf(" (مشترک بین %d لوکیشن)", c.GroupSize)
+			}
 		} else {
 			vol = fmt.Sprintf("%.2f GB مصرف‌شده (نامحدود)", used)
 		}

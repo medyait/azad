@@ -1,4 +1,4 @@
-// Azad — medyait · designed by Saeed
+// Azad — MedyaIT · designed by Saeed
 
 // Package scan checks whether a website is a good Reality "dest": it must answer TLS 1.3 with ALPN h2.
 // The probe is made from this server, so the answer is about this server's network, not the client's.

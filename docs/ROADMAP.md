@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.2.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.5.1 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -46,15 +46,29 @@ guess that needs a real measurement first.
   snapshot (`scripts/update-iran-asn.sh`). Nothing is applied automatically, on purpose.
 - Not tested on a real network: a real visitor in Iran, a real browser, Telegram delivery, the page under Cloudflare.
 
+## Done in 2.3: routing profile in the subscription
+
+- One switch in the settings sends a routing profile (Iran direct, ads and malware blocked, custom lists) with every subscription. Only Happ and INCY read it, per their documentation; other apps ignore it.
+- Still open: nobody has run it in a real Happ yet (format and geo tags are from documentation); the default domestic DNS and geo file address are untested from inside Iran; apps that ignore the header (Hiddify, v2rayNG, Streisand) get nothing. Per-app profiles for those would need a test with each app. A sing-box or Clash-format subscription would carry routing for the apps that read those formats, but is not built.
+
+## Done in 2.4: plans with locations, quota shared across nodes
+
+- A plan names its locations; a purchase makes a client on each, with one subscription link and one shared quota and expiry. Editing, reset, renewal and Telegram warnings act on the whole group.
+- Still open: nobody has run it with a real node (loopback and a real Xray only); the cut-off follows the 10-second batches of node traffic; adding a location to a plan does not reach earlier customers; no "customer picks one location" mode; the bot's plan list does not show locations.
+
+## Done in 2.5: node health, update from the panel
+
+- The Nodes page shows a health level with reasons and the agent's CPU, memory, disk, load and uptime; the owner can update an outdated agent (and all of them) from the panel. The agent checks the release's SHA-256 and the new binary's version before it replaces itself.
+- Still open: agents from before 2.5.0 need one reinstall; Xray itself is not updated; no Telegram alert when a node goes down; no real GitHub download, no real systemd restart, no real second server was used in the tests.
+
 ## Next for nodes (in this order)
 
 1. **Run it on a real second server** and look at the node's last error, restarts and traffic for a week
    before building more on it. Everything so far ran on loopback.
-2. **Plans with locations** (one purchase, a client on each chosen node) and **quota across nodes**. Needs the
-   decision in MULTINODE.md: all locations in a plan, or the customer chooses one.
+2. ~~Plans with locations and quota across nodes~~ — built in 2.4.0 (all locations in a plan; a customer choosing one location is not built).
 3. **Online page and device limit for node clients.** The agent already has the core's online list; it has to
    be sent with the report and merged.
-4. **Operations:** drain, version check between panel and agent, update agents from the panel.
+4. **Operations:** ~~version check between panel and agent, update agents from the panel~~ — built in 2.5.0. Still to do: drain (take a node out of sales without cutting customers), update Xray on nodes, a Telegram alert when a node goes down.
 
 ## Still open from the 1.5 plan
 
@@ -68,15 +82,14 @@ guess that needs a real measurement first.
   start of 2.1.0 on the production database (it rebuilds the `inbounds` table), a node on a second server
   (install, online state, a client's traffic, a new client within a second), a test link opened from a real phone in
   Iran on mobile data and on home Wi-Fi (is the operator right, does the Telegram message arrive, does the page load
-  from the subscription port). Everything above was tested
+  from the subscription port). A real Happ with the routing profile (does an Iranian site open directly, are ads blocked, does `LastUpdated` make it re-apply, do the geo files download from Iran). Everything above was tested
   against a real Xray in a sandbox, none of it on the production server.
 
 ## Later, each with its trigger
 
 | Item | Problem it solves | Start when |
 |---|---|---|
-| Client routing profile in the subscription (Iran direct, ads blocked) | Customers do not set routing in the app; Iranian traffic goes through the proxy | You pick the client apps to support. Profile formats differ per app, so this needs a test with each app. *unverified* which apps honour a routing block delivered through a subscription |
-| Connection reports from customers | The panel cannot see what a customer in Iran sees | After the routing item. A bot command or mini-app button that sends a short report (ISP, app, result). This is the only honest source of "works from Iran" data |
+| Connection reports from customers | The panel cannot see what a customer in Iran sees | Now (routing is built). A bot command or mini-app button that sends a short report (ISP, app, result). This is the only honest source of "works from Iran" data |
 | Probe agent | Same, automatically | A second machine inside Iran exists (a VPS or a volunteer). Without it a health state would be a guess presented as a fact. Do not build it before then |
 | sing-box core | Protocols Xray lacks (Hysteria2, TUIC) | A concrete customer need for such a protocol. A `Core` interface is extracted from the code then |
 | Split `app.js` / `web.go` | Size | Do it file by file when a change touches the file, not as a project |
