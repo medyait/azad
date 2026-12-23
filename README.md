@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.6.1`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.7.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -19,14 +19,14 @@
 ریپو: `github.com/medyait/azad`
 
 ۱. **انتشار نسخه:** پروژه از Semantic Versioning استفاده می‌کند:
-- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.6.1` به `v2.6.2`.
-- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.6.1` به `v2.7.0`.
-- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.6.1` به `v3.0.0`.
+- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.7.0` به `v2.7.1`.
+- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.7.0` به `v2.8.0`.
+- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.7.0` به `v3.0.0`.
 
 شماره نسخه باید هم‌زمان در `VERSION`، بخش نسخه در هر دو بخش `README.md` (فارسی و انگلیسی) و ابتدای `CHANGELOG.md` به‌روزرسانی شود. مقدار نسخه باینری در زمان انتشار از تگ Git توسط GoReleaser تزریق می‌شود. برای انتشار، پس از ثبت تغییرات و اجرای تست‌ها، تگ را بسازید و Push کنید:
 ```bash
-git tag -a v2.6.1 -m "AZAD v2.6.1"
-git push origin v2.6.1
+git tag -a v2.7.0 -m "AZAD v2.7.0"
+git push origin v2.7.0
 ```
 GitHub Actions باینری‌های amd64/arm64 و `checksums.txt` را در Releases می‌سازد. در انتشار بعدی، شماره نمونه بالا را با نسخه جدید جایگزین کنید.
 
@@ -135,7 +135,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 - موقع ساختن اینباند، **سرور** را انتخاب کن (همین سرور یا یکی از نودها). اینباند را بعداً نمی‌شود به سرور دیگر برد. روی نود: Reality یا بدون امنیت (گواهی TLS ندارد). پورت اینباند را در فایروال همان سرور باز کن.
 - کاربر روی نود با اضافه‌شدن، حذف، انقضا یا تمام‌شدن حجم، حدود یک ثانیه بعد روی نود اعمال می‌شود (بدون ری‌استارت Xray نود). ترافیک هر نود دقیقاً یک بار شمرده می‌شود. لینک اشتراک آدرس نود و نام «پرچم + نام نود» را دارد.
 - **پنل باید SSL داشته باشد** (`azad ssl`): توکن و کلیدهای Reality از همین مسیر می‌روند. عامل نود بدون `https://` کار نمی‌کند، مگر با `--node-insecure` روی شبکه‌ای که به آن اعتماد داری.
-- **هنوز نیست:** محدودیت دستگاه و صفحهٔ آنلاین برای کاربران نود، ادبلاک و WARP روی نود، آپدیت Xray نود از پنل، هشدار تلگرام وقتی نودی قطع می‌شود. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
+- **آنلاین و محدودیت دستگاه روی نود (از ۲٫۷٫۰):** کاربرِ نود در صفحهٔ «آنلاین‌ها» و در عددهای زندهٔ داشبورد دیده می‌شود، با اسم نود، IPهایی که نود دیده و سرعتش. محدودیت دستگاه را خودِ نود اجرا می‌کند، چون فقط همان هسته می‌بیند چه IPهایی وصل‌اند: پنل حد هر کاربر را در state می‌فرستد، عامل با همان limiter پنل کار می‌کند و دستگاه‌های نگه‌داشته و مسدودشده را گزارش می‌دهد. وقتی صفحهٔ آنلاین باز نیست، نود هیچ IPای نمی‌فرستد و هزینهٔ اضافه ندارد؛ وقتی باز است، هر ۳ ثانیه گزارش می‌دهد. پیام تلگرام «دستگاه اضافه مسدود شد» برای کاربر نود هم می‌رود. حد برای هر ایمیل است، پس کاربری که روی دو سرور حساب دارد روی هر سرور حد جدا دارد. عامل‌های قبل از ۲٫۷٫۰ این را نمی‌فهمند و باید آپدیت شوند (دکمهٔ «آپدیت» در صفحهٔ نودها).
+- **هنوز نیست:** ادبلاک و WARP روی نود، آپدیت Xray نود از پنل، هشدار تلگرام وقتی نودی قطع می‌شود. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
 
 ## امنیت
 مسیر تصادفی پنل، رمز PBKDF2، سشن امضاشده + کوکی Strict، محافظت CSRF، rate-limit لاگین، تأیید checksum پنل و Xray در نصاب،
@@ -213,7 +214,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.6.1`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.7.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -222,14 +223,14 @@ Written in Go; the output is one binary plus Xray-core. Database: SQLite (a sing
 Repository: `github.com/medyait/azad`
 
 1. **Releasing a version.** The project follows Semantic Versioning:
-   - A small fix or bug fix: raise PATCH, for example `v2.6.1` to `v2.6.2`.
-   - A new feature or a big but compatible change: raise MINOR, for example `v2.6.1` to `v2.7.0`.
-   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.6.1` to `v3.0.0`.
+   - A small fix or bug fix: raise PATCH, for example `v2.7.0` to `v2.7.1`.
+   - A new feature or a big but compatible change: raise MINOR, for example `v2.7.0` to `v2.8.0`.
+   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.7.0` to `v3.0.0`.
 
    The version number must be updated together in `VERSION`, the version line in both language sections of `README.md` (Persian and English), and the top of `CHANGELOG.md`. At release time GoReleaser injects the binary's version from the Git tag. To release, commit, run the tests, then create and push the tag:
    ```bash
-   git tag -a v2.6.1 -m "AZAD v2.6.1"
-   git push origin v2.6.1
+   git tag -a v2.7.0 -m "AZAD v2.7.0"
+   git push origin v2.7.0
    ```
    GitHub Actions builds the amd64/arm64 binaries and `checksums.txt` into Releases. For the next release, replace the example number above with the new version.
 
@@ -337,7 +338,8 @@ After installing, go to the panel → Settings: bot token, admin IDs, card detai
 - When creating an inbound, choose the **server** (this server or one of the nodes). An inbound cannot be moved to another server later. On a node: Reality or no security (it has no TLS certificate). Open the inbound's port in that server's firewall.
 - A user on a node is applied about a second after it is added, deleted, expires or runs out of traffic (without restarting the node's Xray). Each node's traffic is counted exactly once. The subscription link carries the node's address and a "flag + node name" remark.
 - **The panel must have SSL** (`azad ssl`): the token and the Reality keys travel this way. The node agent refuses to run without `https://`, unless you pass `--node-insecure` on a network you trust.
-- **Not there yet:** the device limit and the online page for node users, ad blocking and WARP on a node, updating a node's Xray from the panel, a Telegram alert when a node goes down, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
+- **Online and device limit on nodes (since 2.7.0):** a node's customers appear on the Online page and in the dashboard's live numbers, with the node's name, the addresses the node saw and their speed. The node enforces the device limit itself, because only that core can see which addresses are connected: the panel sends each customer's limit in the state, the agent runs the same limiter as the panel and reports the devices it holds and the ones it refused. While no Online page is open the node sends no addresses and costs nothing extra; while one is open it reports every 3 seconds. The "extra device blocked" Telegram message reaches node customers too. The limit is per email, so a customer with an account on two servers has a separate limit on each. Agents from before 2.7.0 do not understand this and must be updated (the "Update" button on the Nodes page).
+- **Not there yet:** ad blocking and WARP on a node, updating a node's Xray from the panel, a Telegram alert when a node goes down, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
 
 ## Security
 A random panel path, PBKDF2 passwords, a signed session + a Strict cookie, CSRF protection, a login rate limit, checksum verification of the panel and Xray in the installer,

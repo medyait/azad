@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"sort"
 
+	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/store"
 	"azad/internal/xray"
@@ -25,6 +26,10 @@ type NodeClient struct {
 	InboundID int64  `json:"inboundId"`
 	Email     string `json:"email"`
 	UUID      string `json:"uuid"`
+	// Limit is the client's device limit (0 = none). The node enforces it against its own core, since only the
+	// core that carries the connection can see which addresses are connected. Left out when 0, so a panel with
+	// no limits sends exactly the state it always did.
+	Limit int `json:"limit,omitempty"`
 }
 
 // State is the part of the database one node must serve right now. Only clients that may connect are in it,
@@ -70,7 +75,7 @@ func Build(st *store.Store, n store.Node, now int64) (State, error) {
 	}
 	for _, c := range cs {
 		if mine[c.InboundID] && xray.Eligible(c, now) {
-			out.Clients = append(out.Clients, NodeClient{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID})
+			out.Clients = append(out.Clients, NodeClient{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Limit: max(c.IPLimit, 0)})
 		}
 	}
 	sort.Slice(out.Clients, func(a, b int) bool { return out.Clients[a].ID < out.Clients[b].ID })
@@ -118,10 +123,21 @@ type ReportReq struct {
 	UpdateID    int64  `json:"updateId,omitempty"`
 	UpdateState string `json:"updateState,omitempty"`
 	UpdateErr   string `json:"updateErr,omitempty"`
+
+	// What the node sees right now, for the online page and the device limit. Online and Rates are sent only
+	// while a panel page is open (the reply's Watch) or a limit is in force; Limits and Blocked whenever there is
+	// something to say. All of it is untrusted input to the panel and is cleaned before it is kept.
+	Online  map[string][]xray.OnlineIP `json:"online,omitempty"`  // email -> connected source addresses
+	Rates   map[string][2]int64        `json:"rates,omitempty"`   // email -> up, down bytes per second
+	Limits  map[string]limit.Info      `json:"limits,omitempty"`  // email -> slots held and addresses refused
+	Blocked []string                   `json:"blocked,omitempty"` // emails that got a new block since the last report
 }
 
 // ReportReply carries the last batch number the panel has applied, and the update the agent must install.
 type ReportReply struct {
 	StatsSeq int64        `json:"statsSeq"`
 	Update   *UpdateOrder `json:"update,omitempty"`
+	// Watch tells the agent that someone has the online page open, so it should send who is connected, and
+	// report more often for a while.
+	Watch bool `json:"watch,omitempty"`
 }

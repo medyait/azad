@@ -269,7 +269,7 @@ func (s *Store) ReplaceNodeState(inbs []Inbound, clients []Client) error {
 	}
 	for _, c := range clients {
 		if _, err := tx.Exec(`INSERT INTO clients(id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit)
-			VALUES(?,?,?,?,0,0,0,0,1,?,0,'',0,0)`, c.ID, c.InboundID, c.Email, c.UUID, "n-"+c.Email); err != nil {
+			VALUES(?,?,?,?,0,0,0,0,1,?,0,'',0,?)`, c.ID, c.InboundID, c.Email, c.UUID, "n-"+c.Email, max(c.IPLimit, 0)); err != nil {
 			return err
 		}
 	}

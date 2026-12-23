@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.6.1 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.7.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -67,13 +67,17 @@ guess that needs a real measurement first.
 - Still open: real-world checks (browser, Telegram, AWS, Cloudflare, a real certificate for the subscription domain); 2FA for team members; a real probe from outside instead of "who connected"; panel port and subscription port both behind the same IP remain visible to a scan of the server.
 - **The internal tunnel / relay is not built.** Decide first what it is for: hiding the foreign IP, surviving a cut of international internet, or speed. Each needs a different design, and a real Iranian VPS is needed to test any of them.
 
+## Done in 2.7: online page and device limit on nodes
+
+- Node customers show on the Online page and in the live numbers; the node enforces the device limit on its own core and reports blocks, which reach the customer on Telegram like a local one.
+- Still open: the limit is not shared across a customer's servers; agents before 2.7.0 must be updated; only the real core with one real source address and a fake second address was used in the tests, so a node with two real devices has not been seen; no real second server.
+
 ## Next for nodes (in this order)
 
 1. **Run it on a real second server** and look at the node's last error, restarts and traffic for a week
    before building more on it. Everything so far ran on loopback.
 2. ~~Plans with locations and quota across nodes~~ — built in 2.4.0 (all locations in a plan; a customer choosing one location is not built).
-3. **Online page and device limit for node clients.** The agent already has the core's online list; it has to
-   be sent with the report and merged.
+3. ~~Online page and device limit for node clients~~ — built in 2.7.0 (the limit is per email, so a customer with accounts on two servers has a separate limit on each; no shared limit across servers).
 4. **Operations:** ~~version check between panel and agent, update agents from the panel~~ — built in 2.5.0. Still to do: drain (take a node out of sales without cutting customers), update Xray on nodes, a Telegram alert when a node goes down.
 
 ## Still open from the 1.5 plan

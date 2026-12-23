@@ -4,6 +4,22 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-23
+
+### Added
+- **Online page, live numbers and device limit for customers on nodes.** The panel sends each client's device limit in the node's state (left out when 0, so a panel with no limits sends the same state as before). The agent stores it in its own database and runs the panel's limiter against its own core. It reports, in the same report as before: the addresses connected, speed per customer, the devices it holds and the ones it refused, and the customers newly blocked. The Online page and `/api/live` merge all of it with this server's own, and a row carries the node's name. A block on a node reaches the customer on Telegram through the existing notifier and its once-per-period throttle.
+- The panel tells agents when an Online page is open (`watch` in the report reply). Only then does the agent ask its core for addresses and speeds, and it reports every 3 seconds instead of 10. With no page open a node costs nothing extra.
+- What an agent sends is treated as untrusted: only the node's own customers are kept, addresses must parse, numbers are clamped, each user and each report is bounded, and data older than 45 seconds, from a switched-off node or from a deleted node is dropped.
+
+### Changed
+- The client form's note for a node inbound and the "Nodes do not have these yet" text on the Nodes page no longer claim that the device limit and the online page are missing.
+- `ReplaceNodeState` stores the client's limit in the agent's database.
+
+### Not done / limits
+- The limit is per email, so a customer with accounts on two servers has a separate limit on each; there is no shared limit across servers.
+- **Agents from before 2.7.0 must be updated** (the "Update" button on the Nodes page): they ignore the limit and send no addresses.
+- The real core was used for the connection and for the rules; the second "device" over the limit was a made-up address, because the sandbox has one source address. The limiter against real traffic is tested in the `limit` package, not through a node. Not run on a real second server.
+
 ## [2.6.1] - 2026-12-23
 
 ### Changed

@@ -3,13 +3,18 @@ package node
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"azad/internal/limit"
+	"azad/internal/live"
 	"azad/internal/store"
+	"azad/internal/xray"
 )
 
 // Server is the panel side of the node API.
@@ -18,8 +23,14 @@ type Server struct {
 	ClientIP func(*http.Request) string // the address to rate-limit by (the panel's trusted-proxy aware one)
 	Poll     time.Duration              // how often a waiting sync looks for a change; default 1s
 
+	// Watching tells whether someone has the online page open; the answer goes to the agents as "Watch".
+	Watching func() bool
+	// OnBlock is called (in its own goroutine) for each email a node blocked for being over its device limit.
+	OnBlock func(email string)
+
 	mu   sync.Mutex
 	fail map[string][]time.Time
+	live map[int64]NodeLive
 }
 
 // Mount registers the endpoints on the panel's mux (the base path is already stripped there).
@@ -171,7 +182,11 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		last = l
 	}
 	s.St.NoteNodeHealth(n.ID, in.Running, clip(in.Xray, 80), clip(in.AgentVer, 40), in.Error, healthJSON(in.Health), now)
+	s.keepLive(n, in, now)
 	rep := ReportReply{StatsSeq: last}
+	if s.Watching != nil && s.Watching() {
+		rep.Watch = true
+	}
 	if n.UpdateTo != "" {
 		s.progressUpdate(n, in)
 		if cur, err := s.St.Node(n.ID); err == nil && cur.UpdateTo != "" {
@@ -234,6 +249,156 @@ func healthJSON(h *Health) string {
 		return ""
 	}
 	return string(b)
+}
+
+const (
+	liveFresh   = 45 * time.Second // a node that has not reported for this long shows nobody online
+	maxLiveRows = 5000             // users per report that are kept
+	maxLiveIPs  = 64               // addresses per user that are kept
+)
+
+// NodeLive is what one node last said about who is connected to it.
+type NodeLive struct {
+	NodeID int64
+	Name   string
+	At     int64
+	Users  map[string]*live.UserLive
+	Limits map[string]limit.Info
+}
+
+// keepLive stores the node's view of its users. The report is untrusted: only emails that belong to this node
+// are kept, addresses must parse, numbers are held to a sane range and the amount is bounded, because the
+// panel shows all of it.
+func (s *Server) keepLive(n store.Node, in ReportReq, now int64) {
+	if !n.Enable || (len(in.Online) == 0 && len(in.Rates) == 0 && len(in.Limits) == 0 && len(in.Blocked) == 0) {
+		s.mu.Lock()
+		delete(s.live, n.ID) // the agent sent nothing: show nobody rather than stale rows
+		s.mu.Unlock()
+		return
+	}
+	mine := map[string]bool{}
+	if inbs, err := s.St.Inbounds(); err == nil {
+		own := map[int64]bool{}
+		for _, i := range inbs {
+			if i.NodeID == n.ID {
+				own[i.ID] = true
+			}
+		}
+		if cs, err := s.St.Clients(""); err == nil {
+			for _, c := range cs {
+				if own[c.InboundID] {
+					mine[c.Email] = true
+				}
+			}
+		}
+	}
+	nl := NodeLive{NodeID: n.ID, Name: n.Name, At: now, Users: map[string]*live.UserLive{}, Limits: map[string]limit.Info{}}
+	user := func(email string) *live.UserLive {
+		u := nl.Users[email]
+		if u == nil {
+			u = &live.UserLive{IPs: []xray.OnlineIP{}}
+			nl.Users[email] = u
+		}
+		return u
+	}
+	rows := 0
+	for email, ips := range in.Online {
+		if !mine[email] || rows >= maxLiveRows {
+			continue
+		}
+		rows++
+		u := user(email)
+		for _, ip := range ips {
+			if len(u.IPs) >= maxLiveIPs || net.ParseIP(ip.IP) == nil {
+				continue
+			}
+			ls := ip.LastSeen
+			if ls < 0 || ls > now+60 {
+				ls = now
+			}
+			u.IPs = append(u.IPs, xray.OnlineIP{IP: ip.IP, LastSeen: ls})
+		}
+		u.Online, u.LastActive = len(u.IPs) > 0, now
+	}
+	for email, r := range in.Rates {
+		if !mine[email] || (rows >= maxLiveRows && nl.Users[email] == nil) {
+			continue
+		}
+		u := user(email)
+		u.UpBps, u.DownBps = clampRate(r[0]), clampRate(r[1])
+		if u.UpBps+u.DownBps > 0 {
+			u.LastActive = now
+		}
+	}
+	for email, li := range in.Limits {
+		if !mine[email] || len(nl.Limits) >= maxLiveRows {
+			continue
+		}
+		c := limit.Info{Limit: li.Limit, Devices: []string{}, Blocked: []string{}}
+		if c.Limit < 0 || c.Limit > 1000 {
+			c.Limit = 0
+		}
+		for _, d := range li.Devices {
+			if len(c.Devices) < maxLiveIPs && len(d) <= 64 {
+				c.Devices = append(c.Devices, d)
+			}
+		}
+		for _, d := range li.Blocked {
+			if len(c.Blocked) < maxLiveIPs && len(d) <= 64 {
+				c.Blocked = append(c.Blocked, d)
+			}
+		}
+		nl.Limits[email] = c
+	}
+	s.mu.Lock()
+	if s.live == nil {
+		s.live = map[int64]NodeLive{}
+	}
+	s.live[n.ID] = nl
+	s.mu.Unlock()
+	if s.OnBlock != nil {
+		told := map[string]bool{}
+		for _, e := range in.Blocked {
+			if mine[e] && !told[e] && len(told) < 200 {
+				told[e] = true
+				go s.OnBlock(e)
+			}
+		}
+	}
+}
+
+func clampRate(v int64) int64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1<<40 { // 1 TB/s is not a rate any node has
+		return 1 << 40
+	}
+	return v
+}
+
+// Live returns what the nodes that reported recently say about their users, newest data only. A node that has
+// gone quiet, is switched off or was deleted contributes nothing.
+func (s *Server) Live(now int64) []NodeLive {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []NodeLive
+	for id, nl := range s.live {
+		if now-nl.At > int64(liveFresh/time.Second) {
+			delete(s.live, id)
+			continue
+		}
+		out = append(out, nl)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].NodeID < out[j].NodeID })
+	return out
+}
+
+// ForgetLive drops a node's live data at once (it was deleted or switched off).
+func (s *Server) ForgetLive(id int64) {
+	s.mu.Lock()
+	delete(s.live, id)
+	s.mu.Unlock()
 }
 
 func clip(s string, n int) string {

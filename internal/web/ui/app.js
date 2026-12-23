@@ -423,7 +423,7 @@ function OnlinePage(){
     <label class="row" style="margin:0;gap:6px"><input type="checkbox" style="width:auto" checked=${bl} onChange=${e=>setBl(e.target.checked)}/>${t('onlyBlocked')}</label></div>
   ${rows.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('colUser')}</th><th>${t('colAddr')}</th><th>${t('colDev')}</th><th>${t('colSpeed')}</th><th>${t('colUsage')}</th><th></th></tr></thead><tbody>
     ${rows.map(u=>html`<tr key=${u.id}>
-      <td style="min-width:96px"><b>${u.email}</b>${u.note&&html`<div class="sub">${u.note}</div>`}</td>
+      <td style="min-width:96px"><b>${u.email}</b>${u.node&&html` <span class="tag" title=${t('server')}>${u.node}</span>`}${u.note&&html`<div class="sub">${u.note}</div>`}</td>
       <td style="white-space:nowrap">${u.ips.length?u.ips.map(i=>html`<div key=${i.ip} class="row" style="gap:6px;flex-wrap:nowrap"><bdi class="ltr">${i.ip}</bdi>
         ${(i.app||i.os)&&html`<span class="tag" title=${i.ua}>${[i.app,i.os].filter(Boolean).join(' · ')}</span>`}
         ${i.blocked&&html`<span class="tag bad">${t('blockedTag')}</span>`}<span class="sub">${ago(i.lastSeen)}</span></div>`):html`<span class="sub">…</span>`}</td>
@@ -728,9 +728,9 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  ndCmd:'دستور نصب روی سرور نود (با root)',ndInstallHint:'رو یه سرور تازه اجرا کن. چند ثانیه بعد همین صفحه «آنلاین» نشونش میده. پورت هر اینباندی که برای این نود میسازی رو تو فایروال همون سرور باز کن.',
  ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',ndDelQ:'این نود حذف شود؟',
  ndNone:'هنوز نودی نداری',ndNoneD:'یه سرور دیگه (با کشور یا آی‌پی دیگه) اضافه کن و اینباند روش بساز.',
- ndLimits:'نود فعلاً اینها رو نداره: محدودیت تعداد دستگاه، صفحه آنلاین‌ها، اینباند TLS، ادبلاک و WARP. حجم و انقضای مشتری با پلنِ چندلوکیشن بین همهٔ لوکیشن‌هاش مشترکه؛ کاربری که دستی روی چند سرور ساخته شده روی هر سرور حجم جدا داره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
+ ndLimits:'نود فعلاً اینها رو نداره: اینباند TLS، ادبلاک و WARP. حجم و انقضای مشتری با پلنِ چندلوکیشن بین همهٔ لوکیشن‌هاش مشترکه؛ کاربری که دستی روی چند سرور ساخته شده روی هر سرور حجم جدا داره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
  nodeNoTls:'روی نود گواهی TLS نیست. Reality یا بدون امنیت بزن.',nodeScanNote:'اسکن از شبکه‌ی خود پنل انجام میشه، نه از نود. آدرس رو یه بار هم از خود نود امتحان کن.',
- devNodeNote:'تعداد دستگاه روی نود اعمال نمیشه.',
+ devNodeNote:'روی نود، تعداد دستگاه از همون نود شمرده میشه. کاربری که روی چند سرور داره روی هر سرور حد جدا داره.',
  pm_sni:'تست SNI',pm_sni_d:'دامنه‌ها رو از شبکه‌ی خودش تست میکنه و نتیجه رو برات میفرسته. به اینباندها دست نمیزنه.',
  pm_view:'دیدن وضعیت',pm_view_d:'داشبورد، اینباندها و کاربران آنلاین. UUID، لینک اشتراک و کلید خصوصی رو نمیبینه.',
  pm_clients:'مدیریت کاربران',pm_clients_d:'ساخت، ویرایش، ریست و حذف کاربر، لینک و QR. شامل «دیدن وضعیت» هم هست. اینباند و تنظیمات رو نمیبینه.',
@@ -766,9 +766,9 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  ndCmd:'Install command for the node server (as root)',ndInstallHint:'Run it on a fresh server. A few seconds later this page shows it as online. Open the port of every inbound you make for this node in that server\'s firewall.',
  ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',ndDelQ:'Delete this node?',
  ndNone:'No nodes yet',ndNoneD:'Add another server (other country or IP) and create an inbound on it.',
- ndLimits:'Nodes do not have these yet: device limit, the online page, TLS inbounds, ad blocker and WARP. For a plan with several locations the quota and expiry are shared across all of its locations; a client made by hand on several servers has a separate quota on each. The Reality scan runs from the panel, not from the node.',
+ ndLimits:'Nodes do not have these yet: TLS inbounds, ad blocker and WARP. For a plan with several locations the quota and expiry are shared across all of its locations; a client made by hand on several servers has a separate quota on each. The Reality scan runs from the panel, not from the node.',
  nodeNoTls:'A node has no TLS certificate. Use Reality or no security.',nodeScanNote:'The scan runs from the panel\'s network, not from the node. Try the address from the node itself once, too.',
- devNodeNote:'The device limit is not applied on nodes.',
+ devNodeNote:'On a node the limit counts the devices connected to that node. A customer on several servers has a separate limit on each.',
  stNew:'New team member',stEdit:'Edit team member',stUser:'Username (letters, digits, dot, dash)',stPass:'Password (8+ characters)',stPassKeep:'Empty = unchanged',stTg:'Telegram numeric ID (optional)',
  stTgHint:'If set, purchase receipts also go to this person and they can approve from Telegram. Ask @userinfobot for the ID.',
  stRights:'Access',stNone:'No other team members yet',stNoneD:'Create one and give only what is needed.',stLast:'Last login',stNever:'Never signed in',

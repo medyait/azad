@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/store"
 	"azad/internal/xray"
@@ -48,6 +49,11 @@ type Agent struct {
 	pend    map[string][2]int64
 	lastErr string
 	xrayVer string
+
+	lim        *limit.Limiter // the device limit, enforced against this node's own core
+	blocked    []string       // emails that got a new block since the last report
+	watchUntil time.Time      // the panel said someone is looking at the online page, until then
+	lastStats  time.Time
 
 	sysT         *live.Tracker
 	lastSys      time.Time
@@ -106,6 +112,14 @@ func NewAgent(panel, token, dir, bin string, insecure bool) (*Agent, error) {
 	a := &Agent{Panel: u.String(), Token: strings.TrimSpace(token), Dir: dir, Bin: bin, Insecure: insecure,
 		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}, started: time.Now().Unix()}
 	a.sysT = live.New(a.X, 0)
+	a.lim = limit.New(a.X)
+	a.lim.OnBlock = func(email string) {
+		a.mu.Lock()
+		if len(a.blocked) < 200 {
+			a.blocked = append(a.blocked, email)
+		}
+		a.mu.Unlock()
+	}
 	return a, nil
 }
 
@@ -128,6 +142,21 @@ func (a *Agent) every() time.Duration {
 		return a.ReportEvery
 	}
 	return 10 * time.Second
+}
+
+// watchFor is how long the agent keeps sending who is connected after the panel last asked.
+const watchFor = 30 * time.Second
+
+// pace is the time between reports: short while someone is looking at the online page, so it moves, and the
+// normal one otherwise.
+func (a *Agent) pace() time.Duration {
+	a.mu.Lock()
+	w := time.Now().Before(a.watchUntil)
+	a.mu.Unlock()
+	if w && a.every() > 3*time.Second {
+		return 3 * time.Second
+	}
+	return a.every()
 }
 
 func (a *Agent) setErr(err error) {
@@ -154,6 +183,7 @@ func (a *Agent) Run(ctx context.Context) error {
 			a.setErr(err)
 		}
 	}
+	go a.lim.Run(ctx, a.St)
 	done := make(chan struct{})
 	go func() { defer close(done); a.reportLoop(ctx) }()
 	a.syncLoop(ctx)
@@ -278,7 +308,7 @@ func (a *Agent) apply(s State) error {
 	}
 	clients := make([]store.Client, len(s.Clients))
 	for k, c := range s.Clients {
-		clients[k] = store.Client{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Enable: true}
+		clients[k] = store.Client{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Enable: true, IPLimit: max(c.Limit, 0)}
 	}
 	oldI, err := a.St.Inbounds()
 	if err != nil {
@@ -347,7 +377,7 @@ func (a *Agent) apply(s State) error {
 func (a *Agent) reportLoop(ctx context.Context) {
 	for ctx.Err() == nil {
 		a.reportOnce(ctx)
-		sleepCtx(ctx, a.every())
+		sleepCtx(ctx, a.pace())
 	}
 }
 
@@ -364,17 +394,39 @@ func (a *Agent) reportOnce(ctx context.Context) {
 		}
 	}
 	running := a.X.Running()
+	a.mu.Lock()
+	watching := time.Now().Before(a.watchUntil)
+	a.mu.Unlock()
+	var rates map[string][2]int64
 	if running {
 		if d, err := a.X.QueryStats(); err == nil {
 			a.mu.Lock()
+			now := time.Now()
+			dt := now.Sub(a.lastStats).Seconds()
+			if watching && !a.lastStats.IsZero() && dt > 0 {
+				rates = map[string][2]int64{}
+			}
+			a.lastStats = now
 			for e, v := range d {
 				p := a.pend[e]
 				a.pend[e] = [2]int64{p[0] + v[0], p[1] + v[1]}
+				if rates != nil {
+					rates[e] = [2]int64{int64(float64(v[0]) / dt), int64(float64(v[1]) / dt)}
+				}
 			}
 			a.mu.Unlock()
 		}
 	}
+	var online map[string][]xray.OnlineIP
+	if running && watching {
+		if o, err := a.X.OnlineIPs(); err == nil {
+			online = o
+		}
+	}
+	limits := a.lim.Snapshot()
 	a.mu.Lock()
+	blocked := a.blocked
+	a.blocked = nil
 	if a.acked >= 0 && a.batch == nil && len(a.pend) > 0 {
 		a.batch = &batch{seq: a.acked + 1, deltas: a.pend}
 		a.pend = map[string][2]int64{}
@@ -384,6 +436,10 @@ func (a *Agent) reportOnce(ctx context.Context) {
 		req.Error = a.X.LastError()
 	}
 	req.Health = a.health()
+	req.Online, req.Rates, req.Blocked = online, rates, blocked
+	if len(limits) > 0 {
+		req.Limits = limits
+	}
 	req.UpdateID, req.UpdateState, req.UpdateErr = a.updID, a.updState, a.updErr
 	if a.batch != nil {
 		req.Seq, req.Deltas = a.batch.seq, a.batch.deltas
@@ -392,6 +448,7 @@ func (a *Agent) reportOnce(ctx context.Context) {
 
 	resp, err := a.do(ctx, http.MethodPost, "/report", req)
 	if err != nil {
+		a.keepBlocked(blocked)
 		if ctx.Err() == nil {
 			log.Printf("node: report: %v", err)
 		}
@@ -405,10 +462,16 @@ func (a *Agent) reportOnce(ctx context.Context) {
 			return
 		}
 	default:
+		a.keepBlocked(blocked)
 		log.Printf("node: report: %v", httpErr(resp))
 		return
 	}
 	a.mu.Lock()
+	if rr.Watch {
+		a.watchUntil = time.Now().Add(watchFor)
+	} else {
+		a.watchUntil = time.Time{}
+	}
 	a.acked = rr.StatsSeq
 	if a.batch != nil {
 		if resp.StatusCode == http.StatusConflict {
@@ -421,6 +484,19 @@ func (a *Agent) reportOnce(ctx context.Context) {
 	if rr.Update != nil {
 		a.takeOrder(*rr.Update)
 	}
+}
+
+// keepBlocked puts back the blocks a failed report did not deliver, so the customer is still told.
+func (a *Agent) keepBlocked(b []string) {
+	if len(b) == 0 {
+		return
+	}
+	a.mu.Lock()
+	a.blocked = append(b, a.blocked...)
+	if len(a.blocked) > 200 {
+		a.blocked = a.blocked[:200]
+	}
+	a.mu.Unlock()
 }
 
 // health reads the machine once. It is called under a.mu from reportOnce, so it only touches fields of the

@@ -81,6 +81,13 @@ func (t *Tracker) Touch() {
 	t.mu.Unlock()
 }
 
+// Watching reports whether a panel page has asked for per-IP data in the last few seconds.
+func (t *Tracker) Watching() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return time.Now().Before(t.watchUntil)
+}
+
 // Run samples until ctx ends. It is the ONLY consumer of Xray's resetting traffic counters.
 func (t *Tracker) Run(ctx context.Context) {
 	tick := time.NewTicker(t.Interval)

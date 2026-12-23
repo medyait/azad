@@ -308,14 +308,27 @@ func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, err)
 		return
 	}
+	s.nodeServer().ForgetLive(cur.ID)
 	s.St.Audit(actorOf(r), "node.delete", cur.Name)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 // nodeServer is the endpoint set a node's agent talks to. It has its own authentication (the node token),
-// so it is not behind the login or the CSRF header.
+// so it is not behind the login or the CSRF header. It is the one node API of this panel, kept and not
+// rebuilt, because it holds what the nodes last said about who is connected.
 func (s *Server) nodeServer() *node.Server {
-	return &node.Server{St: s.St, ClientIP: s.clientIP}
+	s.nodesOnce.Do(func() {
+		s.nodes = &node.Server{St: s.St, ClientIP: s.clientIP}
+		if s.Live != nil {
+			s.nodes.Watching = s.Live.Watching
+		}
+		s.nodes.OnBlock = func(email string) {
+			if s.Limits != nil && s.Limits.OnBlock != nil {
+				s.Limits.OnBlock(email)
+			}
+		}
+	})
+	return s.nodes
 }
 
 // flagOf turns a two-letter country code into its flag emoji ("" for anything else).

@@ -27,6 +27,7 @@ import (
 	"azad/internal/brand"
 	"azad/internal/limit"
 	"azad/internal/live"
+	"azad/internal/node"
 	"azad/internal/qr"
 	"azad/internal/service"
 	"azad/internal/store"
@@ -51,6 +52,9 @@ type Server struct {
 	Version string
 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
 	Exit func()
+
+	nodesOnce sync.Once
+	nodes     *node.Server
 
 	lim     limiter
 	lim2fa  limiter // wrong two-factor codes from anyone: a 6-digit code must not be guessable by spreading tries over many addresses
@@ -923,7 +927,8 @@ func (s *Server) subQR(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) liveSnap(w http.ResponseWriter, r *http.Request) {
 	s.Live.Touch()
-	writeJSON(w, 200, s.Live.Snapshot())
+	snap, _, _ := s.liveAll()
+	writeJSON(w, 200, snap)
 }
 
 func (s *Server) clientLinks(w http.ResponseWriter, r *http.Request) {

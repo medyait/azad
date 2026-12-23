@@ -56,8 +56,12 @@ where the built version differs from it and what is missing.
 ## What 2.1.0 does not do (known gaps)
 
 - **Plans with locations and quota across nodes:** built in 2.4.0 (section above); this item was a gap in 2.1.0.
-- **Device limit, online page and live speed** work on the panel's own core only. A client on a node shows as
-  offline there and its device limit is not enforced (the client form says so).
+- **Device limit, online page and live speed** (since 2.7.0) cover node customers. The node enforces the limit on its
+  own core (the panel sends each client's limit in the state; the agent runs the same limiter and reports the
+  devices it holds and the addresses it refused). The agent sends the addresses and speeds only while the panel says
+  a page is watching, so an idle node does nothing extra. The limit is per email: a customer with an account on two
+  servers has a separate limit on each. The panel keeps what a node said for 45 seconds and shows nobody after that.
+  Agents older than 2.7.0 send nothing of this; update them from the Nodes page.
 - **TLS inbounds** (WebSocket/gRPC with a certificate) are refused on nodes: a node has no certificate. Reality
   and no-security inbounds work. **Ad blocker and WARP** are not applied on nodes.
 - **Reality scan** runs from the panel's network, not from the node (the form says so).

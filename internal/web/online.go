@@ -9,8 +9,41 @@ import (
 	"time"
 
 	"azad/internal/limit"
+	"azad/internal/live"
 	"azad/internal/store"
 )
+
+// liveAll is this machine's realtime state joined with what the nodes last reported, so a customer on a node
+// shows up on the online page, in the live numbers and under the device limit like one on this server. The
+// third result names the node that carries each of those customers.
+func (s *Server) liveAll() (live.Snapshot, map[string]limit.Info, map[string]string) {
+	snap := s.Live.Snapshot()
+	lim := map[string]limit.Info{}
+	if s.Limits != nil {
+		lim = s.Limits.Snapshot()
+	}
+	where := map[string]string{}
+	for _, nl := range s.nodeServer().Live(time.Now().Unix()) {
+		for email, u := range nl.Users {
+			if _, mine := snap.Users[email]; mine {
+				continue // an email is on one machine; this server's own reading wins
+			}
+			c := *u
+			snap.Users[email] = &c
+			where[email] = nl.Name
+			snap.UserUpBps += u.UpBps
+			snap.UserDownBps += u.DownBps
+			if u.Online || u.UpBps+u.DownBps > 0 {
+				snap.OnlineCount++
+			}
+		}
+		for email, li := range nl.Limits {
+			lim[email] = li
+			where[email] = nl.Name
+		}
+	}
+	return snap, lim, where
+}
 
 // onlineIP is one connected source address of an online user.
 type onlineIP struct {
@@ -37,21 +70,21 @@ type onlineUser struct {
 	TotalBytes int64      `json:"totalBytes"`
 	Expiry     int64      `json:"expiry"`
 	IPs        []onlineIP `json:"ips"`
-	Devices    int        `json:"devices"` // addresses that currently count against the limit
-	Blocked    []string   `json:"blocked"` // addresses refused right now
+	Devices    int        `json:"devices"`        // addresses that currently count against the limit
+	Blocked    []string   `json:"blocked"`        // addresses refused right now
+	Node       string     `json:"node,omitempty"` // the node that carries this customer; empty = this server
 }
 
 // onlineList joins the realtime tracker, the device limiter and the subscription log into one
 // table of everyone who is connected (or is being kept out) right now.
 func (s *Server) onlineList(w http.ResponseWriter, r *http.Request) {
 	s.Live.Touch() // per-IP lookups only run while a page asks for them
-	snap := s.Live.Snapshot()
+	snap, lim, where := s.liveAll()
 	cs, err := s.St.Clients("")
 	if err != nil {
 		fail(w, 500, err)
 		return
 	}
-	lim := s.Limits.Snapshot()
 	rows := []onlineUser{}
 	totalIPs, blockedTotal := 0, 0
 	for _, c := range cs {
@@ -63,7 +96,7 @@ func (s *Server) onlineList(w http.ResponseWriter, r *http.Request) {
 		}
 		row := onlineUser{ID: c.ID, Email: c.Email, InboundID: c.InboundID, Note: c.Note, Enable: c.Enable,
 			IPLimit: c.IPLimit, Online: on, Up: c.Up, Down: c.Down, TotalBytes: c.TotalBytes, Expiry: c.Expiry,
-			IPs: []onlineIP{}, Devices: len(li.Devices), Blocked: li.Blocked}
+			IPs: []onlineIP{}, Devices: len(li.Devices), Blocked: li.Blocked, Node: where[c.Email]}
 		if row.Blocked == nil {
 			row.Blocked = []string{}
 		}
