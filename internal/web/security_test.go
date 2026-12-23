@@ -56,9 +56,14 @@ func (e *env) freshClient() *http.Client {
 	return &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
+var codeBase sync.Map
+
 func (e *env) codeAt(secret string, stepDelta int64) string {
 	e.t.Helper()
-	c, err := auth.TOTPCode(secret, auth.TOTPStep(time.Now())+stepDelta)
+	// the step is fixed the first time a secret is used, so a 30-second boundary passing in the middle of a
+	// test cannot turn "the code that was just spent" into "the next one"
+	base, _ := codeBase.LoadOrStore(secret, auth.TOTPStep(time.Now()))
+	c, err := auth.TOTPCode(secret, base.(int64)+stepDelta)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -613,6 +618,12 @@ func TestSubscriptionDomainAndCertificate(t *testing.T) {
 		t.Errorf("half a pair must not be used: %s", cert)
 	}
 	_ = os.WriteFile(sk, []byte("x"), 0o600)
+	// a subscription pair left behind after the subscription domain is removed must not be served on the public listener
+	_ = e.st.SetSetting("sub_domain", "")
+	if cert, _ := e.st.PublicCert(); cert != pc {
+		t.Errorf("without a subscription domain the leftover pair must not be used: %s", cert)
+	}
+	_ = e.st.SetSetting("sub_domain", "sub.example.org")
 
 	// the inbound builder reads the same pair
 	_ = e.st.SetSetting("sub_domain", "sub.example.org")

@@ -224,6 +224,10 @@ func settingCmd(dir string, args []string) {
 			}
 		}
 		_ = st.SetSetting("sub_domain", v)
+		if v == "" { // removing the domain removes its certificate pair too, so it cannot linger on the public listener
+			_ = st.SetSetting("sub_cert_file", "")
+			_ = st.SetSetting("sub_key_file", "")
+		}
 	}
 	if *panelAllow != "" {
 		v := ""

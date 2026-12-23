@@ -504,7 +504,7 @@ function SecBanner(){
   useEffect(()=>{api('security','GET',null,true).then(setS).catch(()=>{})},[]);
   if(!S||S.level==='ok')return null;
   const L=S.checks.filter(c=>c.level!=='ok');
-  return html`<a href="#/set" class="card" id="sec-banner" style=${'display:block;margin-bottom:12px;text-decoration:none;color:inherit;border-color:var(--'+(S.level==='bad'?'bad':'warn')+')'}>
+  return html`<a href="#/set" onClick=${()=>{SETTAB.v='sec'}} class="card" id="sec-banner" style=${'display:block;margin-bottom:12px;text-decoration:none;color:inherit;border-color:var(--'+(S.level==='bad'?'bad':'warn')+')'}>
     <div class="row" style="justify-content:space-between"><b>${t('secTitle')}</b><span class=${'tag '+secTone(S.level)}>${L.length} ${t('secFix')}</span></div>
     ${L.map(c=>html`<div key=${c.id} class="sub" style="margin-top:4px">${secText(c)}</div>`)}</a>`;
 }
@@ -566,6 +566,8 @@ function SecurityCard(){
   </div>`;
 }
 
+Object.assign(D.fa,{setTabGen:'پنل و اشتراک',setTabSec:'امنیت',setTabLim:'محدودیت و مسیریابی',setTabBot:'ربات و اعلان',setAdminT:'پنل مدیریت',setAdminD:'ورود و آدرس خود پنل؛ فقط خودت و تیمت استفاده می‌کنید. مشتری‌ها این آدرس رو نمی‌بینن.',setSubT:'اشتراک (مشتری‌ها)',setSubD:'هر چیزی که مشتری می‌بینه: لینک اشتراک، QR، مینی‌اپ و اینباندهای TLS.',setNeedSave:'بعد از تغییر، پایین صفحه «ذخیره» رو بزن.'});
+Object.assign(D.en,{setTabGen:'Panel and subscription',setTabSec:'Security',setTabLim:'Limits and routing',setTabBot:'Bot and notifications',setAdminT:'Admin panel',setAdminD:'Sign-in and address of the panel itself; only you and your team use it. Customers never see this address.',setSubT:'Subscription (customers)',setSubD:'Everything a customer sees: subscription links, QR codes, the mini app and TLS inbounds.',setNeedSave:'After changing it, press Save at the bottom of the page.'});
 // ---------- Settings ----------
 const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
 function BotTest({r}){
@@ -579,10 +581,13 @@ function BotTest({r}){
     ${(r.admins||[]).map(a=>html`<div key=${a.id}><span class=${'tag '+(a.ok?'ok':'bad')}>${a.id}</span> ${a.ok?t('tOk'):html`${t(why[a.code]||'tOther')}${why[a.code]?'':html` <span class="ltr">${a.error}</span>`}`}</div>`)}
     ${(r.pending||[]).map(n=>html`<div key=${n}><span class="tag bad ltr">@${n}</span> ${t('tPending')}</div>`)}</div>`;
 }
+const SETTAB={v:'gen'};
 function SettingsPage(){
-  const [s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false),[tr,setTr]=useState(null);
+  const [tab,setTabS]=useState(SETTAB.v),[s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false),[tr,setTr]=useState(null);
   useEffect(()=>{api('settings').then(x=>{setS(x);setOrig(x)}).catch(()=>{})},[]);
   if(!s)return html`<div class="sub">…</div>`;
+  const setTab=v=>{SETTAB.v=v;setTabS(v)};
+  const pane=id=>({style:tab===id?'':'display:none','data-pane':id});
   const set=(k,v)=>setS({...s,[k]:v});
   const F=(k,label,o={})=>html`<div><label>${label}</label><input type=${o.type||'text'} class=${o.ltr?'ltr':''} value=${s[k]||''} autocomplete="off" onInput=${e=>set(k,e.target.value)}/>${o.hint&&html`<div class="sub" style="margin-top:3px">${o.hint}</div>`}</div>`;
   const T=(k,label,rows)=>html`<div><label>${label}</label><textarea dir="auto" rows=${rows} value=${s[k]||''} onInput=${e=>set(k,e.target.value)}></textarea></div>`;
@@ -607,15 +612,25 @@ function SettingsPage(){
     }catch{}
     setBusy(false);
   };
-  return html`<${SecurityCard}/><div class="card"><div class="k" style="margin-bottom:6px">${t('sPanel')}</div><div class="fgrid">
+  const TABS=[['gen','setTabGen'],['sec','setTabSec'],['lim','setTabLim'],['bot','setTabBot']];
+  return html`<div class="tabs" role="tablist">${TABS.map(([id,l])=>html`<button key=${id} id=${'settab-'+id} role="tab" aria-selected=${tab===id} class=${tab===id?'on':''} onClick=${()=>setTab(id)}>${t(l)}</button>`)}</div>
+  <div ...${pane('gen')}>
+  <div class="card" id="admin-card"><div class="sech">${t('setAdminT')}</div><div class="sub" style="margin-bottom:10px">${t('setAdminD')}</div><div class="fgrid">
       ${F('username',t('username'))}<div><label>${t('newPass')}</label><input type="password" value=${pw} autocomplete="new-password" onInput=${e=>setPw(e.target.value)}/></div>
-      ${F('web_port',t('webPort'),{type:'number',ltr:1})}${F('sub_port',t('subPort'),{type:'number',ltr:1})}
-      ${F('web_base',t('webBase'),{ltr:1})}${F('sub_path',t('subPath'),{ltr:1})}
-      ${F('server_domain',t('domain'),{ltr:1})}${F('sub_domain',t('subDomain'),{ltr:1,hint:t('subDomainHint')})}
-      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}
+      ${F('web_port',t('webPort'),{type:'number',ltr:1})}${F('web_base',t('webBase'),{ltr:1})}
+      ${F('server_domain',t('domain'),{ltr:1})}<span></span>
+      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}</div>
+    <div class="sub" style="margin-top:8px">${t('restartHint')}</div>
+    <hr class="hr" id="admin-sub-line"/>
+    <div class="sech">${t('setSubT')}</div><div class="sub" style="margin-bottom:10px">${t('setSubD')}</div><div class="fgrid">
+      ${F('sub_domain',t('subDomain'),{ltr:1,hint:t('subDomainHint')})}${F('sub_port',t('subPort'),{type:'number',ltr:1})}
+      ${F('sub_path',t('subPath'),{ltr:1})}<span></span>
       ${F('sub_cert_file',t('subCert'),{ltr:1})}${F('sub_key_file',t('subKey'),{ltr:1,hint:t('subCertHint')})}</div>
-    <div class="sub" id="domain-tip" style="margin-top:8px">${t('secDomainTip')}</div>
-    <div class="sub" style="margin-top:8px">${t('restartHint')}</div></div>
+    <div class="sub" id="domain-tip" style="margin-top:8px">${t('secDomainTip')}</div></div></div>
+  <div ...${pane('sec')}><${SecurityCard}/>
+  <div class="card" style="margin-top:12px" id="blockir-card"><div class="row" style="margin:8px 0"><${Switch} on=${s.block_ir==='1'} onClick=${()=>set('block_ir',s.block_ir==='1'?'0':'1')}/>${t('secBlockIr')}</div>
+    <div class="sub">${t('secBlockIrHint')}</div><div class="sub" style="margin-top:6px">${t('setNeedSave')}</div></div></div>
+  <div ...${pane('lim')}>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
     <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div>
     <div style="margin-top:10px">${T('trusted_proxies',t('trusted'),2)}<div class="sub" style="margin-top:3px">${t('trustedHint')}</div></div></div>
@@ -627,8 +642,8 @@ function SettingsPage(){
       <div class="sub" style="margin:4px 0 8px">${t('routeListHint')}</div>
       <div class="fgrid">${F('routing_geoip',t('routeGeoIP'),{ltr:1})}${F('routing_geosite',t('routeGeoSite'),{ltr:1})}${F('routing_dns',t('routeDns'),{ltr:1})}</div></div>`}
     <div class="sub warn" style="margin-top:8px">${t('routeApps')}</div></div>
-  <div class="card" style="margin-top:12px" id="blockir-card"><div class="row" style="margin:8px 0"><${Switch} on=${s.block_ir==='1'} onClick=${()=>set('block_ir',s.block_ir==='1'?'0':'1')}/>${t('secBlockIr')}</div>
-    <div class="sub">${t('secBlockIrHint')}</div></div>
+  </div>
+  <div ...${pane('bot')}>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
@@ -643,6 +658,7 @@ function SettingsPage(){
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sApp')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_enabled!=='0'} onClick=${()=>set('tg_app_enabled',s.tg_app_enabled==='0'?'1':'0')}/>${t('appOn')}</div>
     ${s.appUrl?html`<label>${t('appUrl')}</label><div class="ltr sub" style="user-select:all">${s.appUrl}</div>`:html`<div class="sub warn">${t('appNeeds')}</div>`}</div>
+  </div>
   <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>
     <a class="btn" href="api/backup" download>⬇ ${t('backupDl')}</a></div>`;
 }

@@ -326,7 +326,44 @@ act_creds() {
 act_restore()  { local f; read -r -p "backup file: " f; cmd_restore "$f"; }
 act_check()    { local f; read -r -p "backup file to check: " f; cmd_restore --check "$f"; }
 act_migrate()  { local t d; read -r -p "target (user@host): " t; read -r -p "domain on new server (blank = none): " d; cmd_migrate "$t" ${d:+--domain "$d"}; }
-act_ssl()      { local d e; read -r -p "domain: " d; read -r -p "email (optional): " e; cmd_ssl --domain "$d" ${e:+--email "$e"}; }
+# domain + certificate for one of the two parts. Panel = the admin panel's own address (azad ssl --domain D);
+# subscription = what customers meet (azad ssl --domain D --sub). A Cloudflare token (optional) validates by DNS,
+# so the domain can stay behind the orange cloud; it is read silently and kept out of the process list.
+ask_ssl() {  # ask_ssl panel|sub
+  local part=$1 d e t args=()
+  if [ "$part" = sub ]; then
+    echo "Subscription domain: used in customers' links, QR codes and the Telegram mini app. Use a different name from the panel's."
+    args+=(--sub)
+  else
+    echo "Panel domain: the address you open the admin panel on. Customers never see it when a subscription domain is set."
+  fi
+  read -r -p "domain (e.g. $([ "$part" = sub ] && echo sub || echo panel).example.com): " d
+  [ -n "$d" ] || { ylw "no domain given"; return 1; }
+  read -r -p "email (optional): " e
+  read -r -s -p "Cloudflare API token (optional, blank = validate over port 80): " t; echo
+  CF_TOKEN="$t" cmd_ssl --domain "$d" ${e:+--email "$e"} ${args[@]+"${args[@]}"}
+}
+act_ssl_panel() { ask_ssl panel; }
+act_ssl_sub()   { ask_ssl sub; }
+act_sub_off() {
+  need_root
+  read -r -p "Remove the subscription domain and its certificate setting (links use the panel domain again)? [y/N] " a
+  [ "${a,,}" = y ] || { ylw "nothing changed"; return 0; }
+  "$BIN" setting -sub-domain off >/dev/null; systemctl restart "$SERVICE"
+}
+act_domains()  { "$BIN" setting -show | grep -Ei 'domain|ssl|tls|panel allow|panel bind|2fa|port|path' || true; }
+act_no2fa() {
+  need_root
+  read -r -p "Turn off two-factor login (use this when the phone and the recovery codes are lost)? [y/N] " a
+  [ "${a,,}" = y ] || { ylw "nothing changed"; return 0; }
+  "$BIN" setting -no-2fa >/dev/null; systemctl restart "$SERVICE"
+}
+act_open_panel() {
+  need_root
+  read -r -p "Remove the IP allowlist and the listen address of the panel port (use this when you locked yourself out)? [y/N] " a
+  [ "${a,,}" = y ] || { ylw "nothing changed"; return 0; }
+  "$BIN" setting -panel-allow off -panel-bind all >/dev/null; systemctl restart "$SERVICE"
+}
 act_uninstall() { cmd_uninstall; }
 
 menu() {
@@ -345,7 +382,12 @@ menu() {
   m_item "Restore backup"           act_restore
   m_item "Migrate to another server" act_migrate
   m_section "NETWORK / SECURITY"
-  m_item "Setup or renew SSL"       act_ssl
+  m_item "Panel domain + SSL"       act_ssl_panel
+  m_item "Subscription domain + SSL" act_ssl_sub
+  m_item "Remove subscription domain" act_sub_off
+  m_item "Show domains and security" act_domains
+  m_item "Turn off 2FA (lost phone)" act_no2fa
+  m_item "Open panel port to all IPs" act_open_panel
   m_item "Cloudflare WARP manager"  cmd_warp_menu
   m_item "Diagnose server"          cmd_doctor
   m_section "MAINTENANCE / SYSTEM"

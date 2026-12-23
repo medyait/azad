@@ -72,3 +72,7 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 label.perm{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(--tx);cursor:pointer}label.perm input{margin-top:4px}label.perm>span{display:flex;flex-direction:column;gap:2px}
 
 .credit{display:block;margin-top:12px;text-align:center;font-size:11px;line-height:1.7;color:var(--mut,#8a93a6);text-decoration:none}.credit:hover{text-decoration:underline}.credit b{color:var(--tx)}
+
+.tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--bd);margin-bottom:14px}.tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 14px;color:var(--mut);cursor:pointer;font:inherit}.tabs button:hover{color:var(--tx)}.tabs button.on{color:var(--tx);border-bottom-color:var(--pri2);font-weight:600}
+.hr{border:0;border-top:1px solid var(--bd);margin:20px 0}.sech{font-weight:600;font-size:15px;margin-bottom:2px}
+.tabs+[data-pane]>.card:first-child,[data-pane]>.card:first-child{margin-top:0!important}

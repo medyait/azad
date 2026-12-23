@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.6.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.6.1`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -19,14 +19,14 @@
 ریپو: `github.com/medyait/azad`
 
 ۱. **انتشار نسخه:** پروژه از Semantic Versioning استفاده می‌کند:
-- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.6.0` به `v2.6.1`.
-- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.6.0` به `v2.7.0`.
-- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.6.0` به `v3.0.0`.
+- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.6.1` به `v2.6.2`.
+- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.6.1` به `v2.7.0`.
+- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.6.1` به `v3.0.0`.
 
 شماره نسخه باید هم‌زمان در `VERSION`، بخش نسخه در هر دو بخش `README.md` (فارسی و انگلیسی) و ابتدای `CHANGELOG.md` به‌روزرسانی شود. مقدار نسخه باینری در زمان انتشار از تگ Git توسط GoReleaser تزریق می‌شود. برای انتشار، پس از ثبت تغییرات و اجرای تست‌ها، تگ را بسازید و Push کنید:
 ```bash
-git tag -a v2.6.0 -m "AZAD v2.6.0"
-git push origin v2.6.0
+git tag -a v2.6.1 -m "AZAD v2.6.1"
+git push origin v2.6.1
 ```
 GitHub Actions باینری‌های amd64/arm64 و `checksums.txt` را در Releases می‌سازد. در انتشار بعدی، شماره نمونه بالا را با نسخه جدید جایگزین کنید.
 
@@ -46,7 +46,9 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 ## مدیریت: دستور `azad`
 `azad version` (نمایش نسخه نصب‌شده) · `azad` (منو) · `status|restart|log` · `setting -show|-username|-password|-port|-base random|-domain` ·
-`backup [فایل]` · `restore [--check] فایل` · `migrate user@server [--domain D]` · `ssl --domain D` · `update` · `uninstall`
+`backup [فایل]` · `restore [--check] فایل` · `migrate user@server [--domain D]` · `ssl --domain D [--sub]` · `update` · `uninstall`
+
+- **دامنه و SSL از منوی `azad`:** در بخش «NETWORK / SECURITY» برای هر دو بخش جدا آیتم هست: «Panel domain + SSL» (آدرسی که پنل با آن باز می‌شود) و «Subscription domain + SSL» (آدرس مشتری‌ها)، هرکدام با ایمیل و توکن اختیاری Cloudflare. «Remove subscription domain» دامنهٔ اشتراک و تنظیم گواهی‌اش را برمی‌دارد. «Show domains and security» دامنه‌ها، لیست مجاز، bind و وضعیت 2FA را نشان می‌دهد. اگر خودت را قفل کردی: «Turn off 2FA» و «Open panel port to all IPs».
 
 - **بکاپ رمزدار:** `AZAD_BACKUP_PASS=xxx azad backup` (AES-256). بکاپ خودکار روزانه (۷ نسخهٔ آخر) و اختیاری ارسال به ادمین‌ها در تلگرام.
 - **چک بکاپ:** `azad restore --check فایل` فایل را در یک نسخهٔ موقت باز می‌کند (integrity_check، سازگاری با اسکیمای فعلی، شمارش ردیف‌ها، وجود لاگین ادمین) و به سرویس کاری ندارد. `azad restore فایل` هم همین چک را قبل از متوقف کردن سرویس انجام می‌دهد؛ اگر فایل خراب باشد سرویس خاموش نمی‌شود. بکاپ روزانه هم بلافاصله بعد از ساخت چک می‌شود و اگر قابل استفاده نباشد ادمین‌ها خبردار می‌شوند.
@@ -141,6 +143,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 تأیید سفارش idempotent است (یک سفارش دو بار تحویل نمی‌شود).
 
 ### بستهٔ امنیت (از ۲٫۶٫۰)
+صفحهٔ تنظیمات چهار تب دارد: **پنل و اشتراک** (بخش «پنل مدیریت» و زیرش، با یک خط جداکننده، بخش «اشتراک (مشتری‌ها)»)، **امنیت**، **محدودیت و مسیریابی** و **ربات و اعلان**. هر تب فقط بخش خودش را نشان می‌دهد ولی دکمهٔ «ذخیره» یکی است و همهٔ تب‌ها را با هم ذخیره می‌کند (کارت امنیت دکمهٔ «اعمال» خودش را دارد). بنر امنیتی داشبورد مستقیم تب امنیت را باز می‌کند.
 همه‌اش در **تنظیمات ← امنیت** است و هیچ‌کدام اجباری نیست. بالای داشبورد (فقط برای مدیر اصلی) هم یک هشدار نشان داده می‌شود اگر چیزی نیاز به رسیدگی داشته باشد.
 
 - **دامنهٔ پنل جدا از دامنهٔ اشتراک.** در «دامنهٔ اشتراک» یک دامنهٔ دیگر بگذار (مثلاً `sub.example.com`). لینک اشتراک، لینک مستقیم، QR، مینی‌اپ تلگرام و راهنمای اینباند با همین دامنه ساخته می‌شوند و دامنه یا IP پنل در هیچ چیزِ دیدنیِ مشتری نمی‌آید. گواهی: `azad ssl --domain sub.example.com --sub` (یا موقع نصب `--sub-domain`). این گواهی برای پورت اشتراک و اینباندهای TLS استفاده می‌شود و گواهی پنل فقط برای پورت پنل می‌ماند. نودها و دستور نصب نود از دامنهٔ پنل استفاده می‌کنند. پیشنهاد: دامنهٔ اشتراک را پشت Cloudflare (ابر نارنجی) بگذار و دامنهٔ پنل را بدون پروکسی نگه دار، یا اصلاً دامنه نده و پنل را فقط با IP مجاز باز کن.
@@ -210,7 +213,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.6.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.6.1`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -219,14 +222,14 @@ Written in Go; the output is one binary plus Xray-core. Database: SQLite (a sing
 Repository: `github.com/medyait/azad`
 
 1. **Releasing a version.** The project follows Semantic Versioning:
-   - A small fix or bug fix: raise PATCH, for example `v2.6.0` to `v2.6.1`.
-   - A new feature or a big but compatible change: raise MINOR, for example `v2.6.0` to `v2.7.0`.
-   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.6.0` to `v3.0.0`.
+   - A small fix or bug fix: raise PATCH, for example `v2.6.1` to `v2.6.2`.
+   - A new feature or a big but compatible change: raise MINOR, for example `v2.6.1` to `v2.7.0`.
+   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.6.1` to `v3.0.0`.
 
    The version number must be updated together in `VERSION`, the version line in both language sections of `README.md` (Persian and English), and the top of `CHANGELOG.md`. At release time GoReleaser injects the binary's version from the Git tag. To release, commit, run the tests, then create and push the tag:
    ```bash
-   git tag -a v2.6.0 -m "AZAD v2.6.0"
-   git push origin v2.6.0
+   git tag -a v2.6.1 -m "AZAD v2.6.1"
+   git push origin v2.6.1
    ```
    GitHub Actions builds the amd64/arm64 binaries and `checksums.txt` into Releases. For the next release, replace the example number above with the new version.
 
@@ -246,7 +249,9 @@ Repository: `github.com/medyait/azad`
 
 ## Management: the `azad` command
 `azad version` (show the installed version) · `azad` (menu) · `status|restart|log` · `setting -show|-username|-password|-port|-base random|-domain` ·
-`backup [file]` · `restore [--check] file` · `migrate user@server [--domain D]` · `ssl --domain D` · `update` · `uninstall`
+`backup [file]` · `restore [--check] file` · `migrate user@server [--domain D]` · `ssl --domain D [--sub]` · `update` · `uninstall`
+
+- **Domains and SSL from the `azad` menu:** under "NETWORK / SECURITY" each part has its own item: "Panel domain + SSL" (the address the panel opens on) and "Subscription domain + SSL" (the address customers meet), each with an email and an optional Cloudflare token. "Remove subscription domain" clears the subscription domain and its certificate setting. "Show domains and security" prints the domains, the allowlist, the bind address and whether 2FA is on. If you locked yourself out: "Turn off 2FA" and "Open panel port to all IPs".
 
 - **Encrypted backup:** `AZAD_BACKUP_PASS=xxx azad backup` (AES-256). A daily automatic backup (last 7 kept) and optional delivery to the admins on Telegram.
 - **Backup check:** `azad restore --check file` opens the file in a temporary copy (integrity_check, compatibility with the current schema, row counts, an admin login exists) and does not touch the service. `azad restore file` runs the same check before stopping the service; if the file is damaged the service is not stopped. The daily backup is checked right after it is made, and the admins are told if it is unusable.
@@ -340,6 +345,7 @@ blocking private IPs on the Xray core (so users cannot reach AWS metadata or the
 Order approval is idempotent (an order is never delivered twice).
 
 ### The security package (since 2.6.0)
+The settings page has four tabs: **Panel and subscription** (an "Admin panel" part and, below a thin line, a "Subscription (customers)" part), **Security**, **Limits and routing** and **Bot and notifications**. Each tab shows only its own part, but there is one Save button for all of them (the security card has its own Apply button). The dashboard's security banner opens the Security tab directly.
 All of it is under **Settings → Security**, and none of it is forced on you. The owner also gets a banner at the top of the dashboard when something needs attention.
 
 - **Panel domain apart from the subscription domain.** Set a different domain as the "subscription domain" (say `sub.example.com`). Subscription links, direct links, QR codes, the Telegram mini app and the inbound form hints are built with it, so the panel's domain or IP appears in nothing a customer can see. Certificate: `azad ssl --domain sub.example.com --sub` (or `--sub-domain` at install time). It serves the subscription port and TLS inbounds; the panel certificate stays on the panel port only. Nodes and the node install command use the panel domain. Suggestion: put the subscription domain behind Cloudflare (orange cloud) and keep the panel domain unproxied, or give the panel no domain at all and open it only from allowed IPs.

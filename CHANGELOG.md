@@ -4,6 +4,18 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-23
+
+### Changed
+- **Settings are split into four tabs:** Panel and subscription, Security, Limits and routing, Bot and notifications. The first tab keeps the admin panel's fields and the subscription's fields apart with a heading each and a thin line between them; the security card is no longer on top. One Save button covers all tabs. The dashboard's security banner opens the Security tab.
+- **`azad` menu:** separate items for the panel's domain + SSL and the subscription domain + SSL (email and an optional Cloudflare token are asked), removing the subscription domain, showing domains and security, turning off 2FA and removing the IP allowlist / listen address (the last two for a lockout). The old single "Setup or renew SSL" item is replaced by the first two.
+
+### Fixed
+- A certificate pair left from a removed subscription domain was still served on the subscription port and on TLS inbounds. It is now used only while a subscription domain is set, and `azad setting -sub-domain off` clears the pair as well.
+
+### Not done / limits
+- Same as 2.6.0: not tried in a real browser, Telegram, AWS or Cloudflare. The menu was run in a pseudo-terminal against a stub binary and a stubbed `cmd_ssl`, not with a real certificate issue.
+
 ## [2.6.0] - 2026-12-23
 
 ### Added
