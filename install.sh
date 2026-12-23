@@ -218,27 +218,6 @@ echo
 echo "==> Installing dependencies"
 install_deps
 
-# Previous releases were called "opsdesk". Move such an install to Azad, keeping the database
-# (users, plans, orders, credentials, keys). The old data directory is kept as *.migrated.
-MIGRATED=0
-migrate_legacy() {  # args: old_data new_data old_install old_unit old_bin
-  local od=$1 nd=$2 oi=$3 unit=$4 bin=$5 x
-  [ -f "$od/opsdesk.db" ] && [ ! -e "$nd/azad.db" ] || return 0
-  echo "==> Found an existing 'opsdesk' installation — migrating it to Azad (users, plans and settings are kept)"
-  systemctl stop opsdesk 2>/dev/null || true
-  systemctl disable opsdesk >/dev/null 2>&1 || true
-  mkdir -p "$nd"
-  cp -a "$od"/. "$nd"/ || die "could not copy $od to $nd; nothing was changed"
-  chmod 700 "$nd"   # cp -a copies the old directory's mode onto "$nd"; the data dir must stay private
-  for x in "" -wal -shm; do
-    [ ! -f "$nd/opsdesk.db$x" ] || mv "$nd/opsdesk.db$x" "$nd/azad.db$x"
-  done
-  rm -f "$unit" "$bin"; rm -rf "$oi"
-  rm -rf "$od.migrated"; mv "$od" "$od.migrated"
-  systemctl daemon-reload 2>/dev/null || true
-  MIGRATED=1
-}
-migrate_legacy /etc/opsdesk "$DATA_DIR" /usr/local/opsdesk /etc/systemd/system/opsdesk.service /usr/bin/opsdesk
 EXISTING=0; [ ! -f "$DATA_DIR/azad.db" ] || EXISTING=1
 
 # ---- upgrade bookkeeping: keep the previous install for rollback ----
@@ -347,18 +326,6 @@ rollback() {
 
 ctl() { AZAD_DIR=$DATA_DIR "$INSTALL_DIR/azad" "$@"; }
 
-if [ "$MIGRATED" -eq 1 ]; then
-  CERT="$DATA_DIR/cert/fullchain.pem"; KEY="$DATA_DIR/cert/privkey.pem"
-  if [ -s "$CERT" ] && [ -s "$KEY" ]; then
-    ctl setting -cert "$CERT" -key "$KEY" >/dev/null   # stored paths still pointed at /etc/opsdesk
-    MD=$(ctl setting -show | awk -F': *' '/^domain/ {print $2}')
-    if [ -x "$HOME/.acme.sh/acme.sh" ] && [[ "$MD" =~ [A-Za-z] ]]; then   # renewals must restart the NEW service
-      "$HOME/.acme.sh/acme.sh" --install-cert -d "$MD" --ecc --fullchain-file "$CERT" --key-file "$KEY" \
-        --reloadcmd "systemctl restart $SERVICE" >/dev/null 2>&1 || ylw "could not update the certificate renewal hook; run: azad ssl --domain $MD"
-    fi
-  fi
-fi
-
 if [ "$UPDATE" -eq 0 ]; then
   # ---- configuration ----
   if [ -n "$RESTORE" ]; then
@@ -455,8 +422,7 @@ if [ "${GEN_PASS:-0}" = 1 ] || { [ "$UPDATE" -eq 0 ] && [ -z "$RESTORE" ] && [ -
   echo "password : $PASSWORD   (shown once — store it now, or change it with: azad setting -password NEW)"
 fi
 echo
-[ "$MIGRATED" -eq 0 ] || ylw "Migrated from opsdesk: login, users and settings are unchanged. The old data was kept in /etc/opsdesk.migrated — delete it once everything works."
-[ "$EXISTING" -eq 0 ] || [ "$MIGRATED" -eq 1 ] || ylw "Existing data found in $DATA_DIR: your login and settings were kept."
+[ "$EXISTING" -eq 0 ] || ylw "Existing data found in $DATA_DIR: your login and settings were kept."
 [ -z "$RESTORE" ] || ylw "Restored settings keep the old domain/IP in links. If this server has a new address run: azad setting -domain NEW_DOMAIN_OR_IP"
 P=$(ctl setting -show | awk -F': *' '/^panel port/ {print $2}'); SP=$(ctl setting -show | awk -F': *' '/^subscription port/ {print $2}')
 ylw "Open TCP ports $P (admin panel), $SP (user subscriptions), 80 (SSL issue/renew), and each Xray inbound port in your firewall / AWS Security Group."

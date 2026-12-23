@@ -292,7 +292,7 @@ draw_menu() {
   local half=34 bar='' i c='\033[36m' z='\033[0m' b='\033[1;33m'
   for ((i = 0; i < half; i++)); do bar+='═'; done
   local top="╔${bar}═${bar}╗" plain="╠${bar}═${bar}╣" open="╠${bar}╦${bar}╣" close="╠${bar}╩${bar}╣" end="╚${bar}╩${bar}╝"
-  local s k idx cells L R
+  local s k idx rows cells L R
   printf '%b%s%b\n' "$c" "$top" "$z"
   printf '%b║%b %s %b║%b\n' "$c" "$b" "$(pad "AZAD — SERVER CONTROL CENTER" $((half * 2 - 1)))" "$c" "$z"
   for s in "${!M_SEC[@]}"; do
@@ -303,8 +303,11 @@ draw_menu() {
     for k in "${!M_NUM[@]}"; do
       [ "${M_ISEC[$k]}" = "$s" ] && cells+=("$(printf '%2d) %s' "${M_NUM[$k]}" "${M_LABEL[$k]}")")
     done
-    for ((idx = 0; idx < ${#cells[@]}; idx += 2)); do
-      L=${cells[$idx]}; R=${cells[$((idx + 1))]:-}
+    # column-major: the left column holds the first half in order, the right column the rest, so the
+    # numbers run down the left side first (11 12 13 14) and then down the right (15 16 17 18)
+    rows=$(( (${#cells[@]} + 1) / 2 ))
+    for ((idx = 0; idx < rows; idx++)); do
+      L=${cells[$idx]}; R=${cells[$((idx + rows))]:-}
       printf '%b║%b %s %b║%b %s %b║%b\n' "$c" "$z" "$(pad "$L" $((half - 2)))" "$c" "$z" "$(pad "$R" $((half - 2)))" "$c" "$z"
     done
   done
@@ -382,12 +385,13 @@ menu() {
   m_item "Restore backup"           act_restore
   m_item "Migrate to another server" act_migrate
   m_section "NETWORK / SECURITY"
+  # left column = the panel side, right column = subscription side, WARP and diagnosis
   m_item "Panel domain + SSL"       act_ssl_panel
-  m_item "Subscription domain + SSL" act_ssl_sub
-  m_item "Remove subscription domain" act_sub_off
   m_item "Show domains and security" act_domains
   m_item "Turn off 2FA (lost phone)" act_no2fa
   m_item "Open panel port to all IPs" act_open_panel
+  m_item "Subscription domain + SSL" act_ssl_sub
+  m_item "Remove subscription domain" act_sub_off
   m_item "Cloudflare WARP manager"  cmd_warp_menu
   m_item "Diagnose server"          cmd_doctor
   m_section "MAINTENANCE / SYSTEM"

@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.7.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.7.1`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -18,19 +18,7 @@
 ## نصب (روی هر سرور، از جمله EC2/Lightsail)
 ریپو: `github.com/medyait/azad`
 
-۱. **انتشار نسخه:** پروژه از Semantic Versioning استفاده می‌کند:
-- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.7.0` به `v2.7.1`.
-- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.7.0` به `v2.8.0`.
-- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.7.0` به `v3.0.0`.
-
-شماره نسخه باید هم‌زمان در `VERSION`، بخش نسخه در هر دو بخش `README.md` (فارسی و انگلیسی) و ابتدای `CHANGELOG.md` به‌روزرسانی شود. مقدار نسخه باینری در زمان انتشار از تگ Git توسط GoReleaser تزریق می‌شود. برای انتشار، پس از ثبت تغییرات و اجرای تست‌ها، تگ را بسازید و Push کنید:
-```bash
-git tag -a v2.7.0 -m "AZAD v2.7.0"
-git push origin v2.7.0
-```
-GitHub Actions باینری‌های amd64/arm64 و `checksums.txt` را در Releases می‌سازد. در انتشار بعدی، شماره نمونه بالا را با نسخه جدید جایگزین کنید.
-
-۲. **نصب روی سرور** (اوبونتو/دبیان، با دسترسی root):
+**نصب روی سرور** (اوبونتو/دبیان، با دسترسی root):
 ```bash
 bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) \
   --domain panel.example.com --email you@example.com --port 2053 \
@@ -41,7 +29,6 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 **پنل یا نود؟** اگر نصاب را بدون هیچ گزینه‌ای پشت کیبورد اجرا کنی (`bash <(curl -Ls …/install.sh)`)، اول می‌پرسد روی این سرور «۱) پنل» می‌خواهی یا «۲) نود». با نود، آدرس پنل و توکن را از صفحهٔ نودها می‌پرسد (توکن موقع تایپ دیده نمی‌شود) و نسخه را (Enter یعنی آخرین؛ بهتر است همان نسخهٔ پنل باشد). روی سروری که از قبل نود است، Enter آدرس و توکن ذخیره‌شده را نگه می‌دارد. اگر هر گزینه‌ای بدهی (`--domain`، `--node-panel` و …)، یا سرور از قبل پنل داشته باشد، یا نصب با pipe باشد (`curl … | bash`)، سؤالی نمی‌پرسد و مثل قبل رفتار می‌کند.
 **AWS:** همان دستور را در User Data بگذارید (`deploy/aws-user-data.sh`) و در Security Group پورت‌های ۸۰، ۴۴۳، پورت پنل و پورت inboundها را باز کنید. نصاب هرجا اجرا شود همان نتیجه را می‌دهد، پس برای N سرور همان خط را تکرار کنید.
 
-**اگر نسخهٔ قدیمی (با نام opsdesk) نصب است:** همان دستور بالا را بزنید. نصاب خودکار آن را به Azad منتقل می‌کند و **کاربران، پلن‌ها، سفارش‌ها، رمز ورود، کلیدها و تنظیمات حفظ می‌شوند** (داده‌های قدیمی در `/etc/opsdesk.migrated` نگه داشته می‌شود). دستور مدیریتی از `opsdesk` به `azad` تغییر می‌کند.
 اگر از قبل Azad نصب است و دوباره نصاب را بزنید، رمز و تنظیمات شما بازنویسی نمی‌شود.
 
 ## مدیریت: دستور `azad`
@@ -214,7 +201,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.7.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.7.1`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -222,31 +209,18 @@ Written in Go; the output is one binary plus Xray-core. Database: SQLite (a sing
 ## Install (on any server, including EC2/Lightsail)
 Repository: `github.com/medyait/azad`
 
-1. **Releasing a version.** The project follows Semantic Versioning:
-   - A small fix or bug fix: raise PATCH, for example `v2.7.0` to `v2.7.1`.
-   - A new feature or a big but compatible change: raise MINOR, for example `v2.7.0` to `v2.8.0`.
-   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.7.0` to `v3.0.0`.
+**Install on the server** (Ubuntu/Debian, as root):
+```bash
+bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) \
+  --domain panel.example.com --email you@example.com --port 2053 \
+  --bot-token "123:ABC" --admin-ids 111111111
+```
+For a separate subscription domain (recommended, see "The security package") add `--sub-domain sub.example.com`; it gets its own certificate.
+Without `--domain` the panel comes up over HTTP (passwords travel unencrypted!); get a certificate later with `azad ssl --domain ...`.
+**Panel or node?** Run the installer with no options at a keyboard (`bash <(curl -Ls …/install.sh)`) and it first asks whether this server should be "1) Panel" or "2) Node". For a node it asks for the panel address and the token from the Nodes page (the token is not shown as you type) and for the release (Enter means the latest; better the same version as the panel). On a server that is already a node, Enter keeps the saved address and token. With any option (`--domain`, `--node-panel`, …), on a server that already runs a panel, or in a piped install (`curl … | bash`) it asks nothing and behaves as before.
+**AWS:** put the same command in User Data (`deploy/aws-user-data.sh`) and open ports 80, 443, the panel port and the inbound ports in the Security Group. The installer gives the same result wherever it runs, so for N servers repeat the same line.
 
-   The version number must be updated together in `VERSION`, the version line in both language sections of `README.md` (Persian and English), and the top of `CHANGELOG.md`. At release time GoReleaser injects the binary's version from the Git tag. To release, commit, run the tests, then create and push the tag:
-   ```bash
-   git tag -a v2.7.0 -m "AZAD v2.7.0"
-   git push origin v2.7.0
-   ```
-   GitHub Actions builds the amd64/arm64 binaries and `checksums.txt` into Releases. For the next release, replace the example number above with the new version.
-
-2. **Install on the server** (Ubuntu/Debian, as root):
-   ```bash
-   bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) \
-     --domain panel.example.com --email you@example.com --port 2053 \
-     --bot-token "123:ABC" --admin-ids 111111111
-   ```
-   For a separate subscription domain (recommended, see "The security package") add `--sub-domain sub.example.com`; it gets its own certificate.
-   Without `--domain` the panel comes up over HTTP (passwords travel unencrypted!); get a certificate later with `azad ssl --domain ...`.
-   **Panel or node?** Run the installer with no options at a keyboard (`bash <(curl -Ls …/install.sh)`) and it first asks whether this server should be "1) Panel" or "2) Node". For a node it asks for the panel address and the token from the Nodes page (the token is not shown as you type) and for the release (Enter means the latest; better the same version as the panel). On a server that is already a node, Enter keeps the saved address and token. With any option (`--domain`, `--node-panel`, …), on a server that already runs a panel, or in a piped install (`curl … | bash`) it asks nothing and behaves as before.
-   **AWS:** put the same command in User Data (`deploy/aws-user-data.sh`) and open ports 80, 443, the panel port and the inbound ports in the Security Group. The installer gives the same result wherever it runs, so for N servers repeat the same line.
-
-   **If an old version (named opsdesk) is installed:** run the same command. The installer moves it to Azad by itself and **keeps users, plans, orders, the login password, keys and settings** (the old data is kept in `/etc/opsdesk.migrated`). The management command changes from `opsdesk` to `azad`.
-   If Azad is already installed and you run the installer again, your password and settings are not overwritten.
+If Azad is already installed and you run the installer again, your password and settings are not overwritten.
 
 ## Management: the `azad` command
 `azad version` (show the installed version) · `azad` (menu) · `status|restart|log` · `setting -show|-username|-password|-port|-base random|-domain` ·

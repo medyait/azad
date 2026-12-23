@@ -4,6 +4,15 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-23
+
+### Changed
+- **`azad` menu is easier to scan.** Inside each section the numbers now run down the left column first and then down the right one. "NETWORK / SECURITY" is split by topic: panel domain + SSL, show domains and security, turn off 2FA and open the panel port on the left; subscription domain + SSL, remove subscription domain (right under it), WARP manager and diagnosis on the right. Option numbers of the later items moved (for example, "Subscription domain + SSL" is now 15); the `azad ...` sub-commands are unchanged.
+
+### Removed
+- The installer no longer carries the code that moved an install from the project's former name. Only a database that is already called `azad.db` is kept on re-install and update.
+- README: the notes on how to release a version were taken out of both language sections; they were maintainers' notes, not user documentation.
+
 ## [2.7.0] - 2026-12-23
 
 ### Added
