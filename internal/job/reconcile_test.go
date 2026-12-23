@@ -90,7 +90,7 @@ func TestDailyBackupIsCheckedAndKept(t *testing.T) {
 	if len(files) != 1 {
 		t.Fatalf("want one usable backup on disk, got %v", files)
 	}
-	if _, err := store.CheckBackup(files[0]); err != nil {
+	if _, err := store.CheckBackup(files[0], ""); err != nil {
 		t.Fatalf("the kept backup is not usable: %v", err)
 	}
 }

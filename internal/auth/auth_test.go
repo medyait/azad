@@ -5,7 +5,6 @@ package auth
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestPassword(t *testing.T) {
@@ -26,25 +25,22 @@ func TestPassword(t *testing.T) {
 	}
 }
 
-func TestToken(t *testing.T) {
-	tok := NewToken("secret", "admin", time.Hour)
-	if u, ok := ParseToken("secret", tok); !ok || u != "admin" {
-		t.Fatal("valid token rejected")
-	}
-	if _, ok := ParseToken("other-secret", tok); ok {
-		t.Fatal("token verified with the wrong secret")
-	}
-	if _, ok := ParseToken("secret", NewToken("secret", "admin", -time.Second)); ok {
-		t.Fatal("expired token accepted")
-	}
-	parts := strings.Split(tok, ".")
-	if _, ok := ParseToken("secret", "x"+parts[0]+"."+parts[1]); ok {
-		t.Fatal("tampered payload accepted")
-	}
-	if _, ok := ParseToken("", tok); ok {
-		t.Fatal("empty secret must never validate")
-	}
+func TestRandomHelpers(t *testing.T) {
 	if len(RandString(16)) != 16 || UUID() == UUID() {
 		t.Fatal("random helpers broken")
+	}
+}
+
+func TestOldHashesStillWorkAndAreMarkedForReplacement(t *testing.T) {
+	keep := Iterations
+	defer func() { Iterations = keep }()
+	Iterations = 120000 // what versions before 2.8.0 used
+	old := HashPassword("s3cret-pass")
+	Iterations = keep
+	if !CheckPassword("s3cret-pass", old) || !NeedsRehash(old) {
+		t.Fatal("an old hash must verify and be marked for replacement")
+	}
+	if NeedsRehash(HashPassword("s3cret-pass")) {
+		t.Fatal("a new hash must not be marked")
 	}
 }

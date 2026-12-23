@@ -51,14 +51,14 @@ func gz(t *testing.T, path string, data []byte) {
 func TestCheckBackupReadsAGoodBackupWithoutTouchingAnything(t *testing.T) {
 	st, dir := seeded(t)
 	bak := filepath.Join(dir, "good.db.gz")
-	if err := st.BackupFile(bak); err != nil {
+	if err := st.BackupFile(bak, ""); err != nil {
 		t.Fatal(err)
 	}
-	r, err := CheckBackup(bak)
+	r, err := CheckBackup(bak, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.Inbounds != 1 || r.Clients != 2 || r.Settings < 3 {
+	if r.Inbounds != 1 || r.Clients != 2 || r.Settings != 2 {
 		t.Fatalf("report: %+v", r)
 	}
 	// the live database was not changed by the check
@@ -70,7 +70,7 @@ func TestCheckBackupReadsAGoodBackupWithoutTouchingAnything(t *testing.T) {
 func TestCheckBackupRefusesBrokenFiles(t *testing.T) {
 	st, dir := seeded(t)
 	good := filepath.Join(dir, "good.db.gz")
-	if err := st.BackupFile(good); err != nil {
+	if err := st.BackupFile(good, ""); err != nil {
 		t.Fatal(err)
 	}
 	raw, _ := os.ReadFile(good)
@@ -84,11 +84,11 @@ func TestCheckBackupRefusesBrokenFiles(t *testing.T) {
 	for name, mk := range cases {
 		p := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".db.gz")
 		mk(p)
-		if _, err := CheckBackup(p); err == nil {
+		if _, err := CheckBackup(p, ""); err == nil {
 			t.Errorf("%s: a broken backup was accepted", name)
 		}
 	}
-	if _, err := CheckBackup(filepath.Join(dir, "missing.db.gz")); err == nil {
+	if _, err := CheckBackup(filepath.Join(dir, "missing.db.gz"), ""); err == nil {
 		t.Error("a missing file was accepted")
 	}
 }
@@ -100,10 +100,10 @@ func TestCheckBackupRefusesABackupWithoutALogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	bak := filepath.Join(dir, "nologin.db.gz")
-	if err := st.BackupFile(bak); err != nil {
+	if err := st.BackupFile(bak, ""); err != nil {
 		t.Fatal(err)
 	}
-	_, err := CheckBackup(bak)
+	_, err := CheckBackup(bak, "")
 	if err == nil || !strings.Contains(err.Error(), "password_hash") {
 		t.Fatalf("want a refusal naming password_hash, got %v", err)
 	}
@@ -117,7 +117,7 @@ func TestRestoreGzKeepsTheCurrentDatabaseWhenTheBackupIsBad(t *testing.T) {
 	before, _ := os.ReadFile(db)
 	bad := filepath.Join(dir, "bad.db.gz")
 	gz(t, bad, []byte("this is not sqlite"))
-	if err := RestoreGz(db, bad); err == nil {
+	if err := Restore(db, bad, ""); err == nil {
 		t.Fatal("restore accepted a bad backup")
 	}
 	after, _ := os.ReadFile(db)
@@ -132,12 +132,12 @@ func TestRestoreGzKeepsTheCurrentDatabaseWhenTheBackupIsBad(t *testing.T) {
 func TestRestoreGzRestoresAGoodBackup(t *testing.T) {
 	st, dir := seeded(t)
 	bak := filepath.Join(dir, "good.db.gz")
-	if err := st.BackupFile(bak); err != nil {
+	if err := st.BackupFile(bak, ""); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
 	target := filepath.Join(t.TempDir(), "new.db")
-	if err := RestoreGz(target, bak); err != nil {
+	if err := Restore(target, bak, ""); err != nil {
 		t.Fatal(err)
 	}
 	st2, err := Open(target)

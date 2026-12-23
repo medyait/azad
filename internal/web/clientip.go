@@ -69,10 +69,11 @@ func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 	if err != nil || len(trusted) == 0 || !inPrefixes(peer, trusted) {
 		return host
 	}
-	// Cloudflare sets one clean header with the visitor's address.
-	if v := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); v != "" {
-		if a, err := netip.ParseAddr(v); err == nil {
-			return a.Unmap().String()
+	// Cloudflare sets one clean header with the visitor's address. It is believed only when the connection comes
+	// from Cloudflare itself: any other proxy passes on whatever the visitor wrote there.
+	if v := r.Header.Get("CF-Connecting-IP"); v != "" && inPrefixes(peer, cloudflare) {
+		if a, ok := visitor(v); ok {
+			return a
 		}
 	}
 	// X-Forwarded-For: each proxy appends the address it received the request from, so the real client is
@@ -90,20 +91,47 @@ func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 		for i := len(chain) - 1; i >= 0; i-- {
 			a, err := netip.ParseAddr(chain[i])
 			if err != nil {
-				break // garbage: do not guess
+				return host // garbage: do not guess
 			}
 			if !inPrefixes(a, trusted) {
-				return a.Unmap().String()
+				if v, ok := visitor(chain[i]); ok {
+					return v
+				}
+				return host
 			}
 		}
+		return host
 	}
-	if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
-		if a, err := netip.ParseAddr(v); err == nil {
-			return a.Unmap().String()
-		}
+	if a, ok := visitor(r.Header.Get("X-Real-IP")); ok {
+		return a
 	}
 	return host
 }
+
+// visitor reads an address from a header. No visitor comes from the machine itself, so a loopback or empty address
+// is a forgery and is dropped: 127.0.0.1 passes the panel's allowlist.
+func visitor(v string) (string, bool) {
+	a, err := netip.ParseAddr(strings.TrimSpace(v))
+	if err != nil {
+		return "", false
+	}
+	a = a.Unmap().WithZone("")
+	if a.IsLoopback() || a.IsUnspecified() || a.IsMulticast() {
+		return "", false
+	}
+	return a.String(), true
+}
+
+// cloudflare is the list published at https://www.cloudflare.com/ips/.
+var cloudflare = func() []netip.Prefix {
+	ps, bad := ParseTrusted("173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 " +
+		"190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 " +
+		"2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32")
+	if len(bad) > 0 {
+		panic("web: bad Cloudflare range")
+	}
+	return ps
+}()
 
 type trustCache struct {
 	mu  sync.Mutex

@@ -77,22 +77,28 @@ func (s *Server) twoFAGate(w http.ResponseWriter, code, ip string, login bool) b
 	if login {
 		status = 401
 	}
-	if s.lim2fa.blockedN("*", twoFAWindow, twoFAMax) {
+	if !s.lim2fa.take("*", twoFAWindow, twoFAMax) { // counted before the check, so parallel guesses gain nothing
 		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
 		return false
 	}
 	if strings.TrimSpace(code) == "" {
+		s.lim2fa.forgive("*")
 		writeJSON(w, status, map[string]any{"error": "two-factor code required", "need2fa": true})
 		return false
 	}
+	if !s.lim.take(ipKey(ip), loginWindow, loginMax) {
+		s.lim2fa.forgive("*")
+		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
+		return false
+	}
 	if !s.secondFactor(code, ip) {
-		s.lim.hit(ip)
-		s.lim2fa.hit("*")
 		s.St.Audit("owner", "2fa.fail", ip)
 		time.Sleep(500 * time.Millisecond)
 		writeJSON(w, status, map[string]any{"error": "wrong two-factor code", "need2fa": true, "bad2fa": true})
 		return false
 	}
+	s.lim.forgive(ipKey(ip))
+	s.lim2fa.forgive("*")
 	return true
 }
 
@@ -127,7 +133,7 @@ func (s *Server) twoFAEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := s.clientIP(r)
-	if s.lim.blocked(ip) || s.lim2fa.blockedN("*", twoFAWindow, twoFAMax) {
+	if !s.lim.take(ipKey(ip), loginWindow, loginMax) {
 		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
 		return
 	}
@@ -144,11 +150,10 @@ func (s *Server) twoFAEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	step, ok := auth.CheckTOTP(pending, in.Code, time.Now(), 0)
 	if !ok {
-		s.lim.hit(ip)
-		s.lim2fa.hit("*")
 		fail(w, 400, errors.New("wrong code; check the clock of your phone and try the next code"))
 		return
 	}
+	s.lim.forgive(ipKey(ip))
 	codes := auth.NewRecoveryCodes(8)
 	hashes := make([]string, len(codes))
 	for i, c := range codes {
@@ -156,6 +161,13 @@ func (s *Server) twoFAEnable(w http.ResponseWriter, r *http.Request) {
 	}
 	for k, v := range map[string]string{"totp_secret": pending, "totp_pending": "", "totp_last": strconv.FormatInt(step, 10), "totp_recovery": strings.Join(hashes, ",")} {
 		if err := s.St.SetSetting(k, v); err != nil {
+			fail(w, 500, err)
+			return
+		}
+	}
+	// A session opened with the password alone, by whoever, ends here.
+	if p, ok := principalOf(r); ok {
+		if _, err := s.St.EndOwnerSessions(p.Session.ID); err != nil {
 			fail(w, 500, err)
 			return
 		}
@@ -170,21 +182,21 @@ func (s *Server) twoFADisable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := s.clientIP(r)
-	if s.lim.blocked(ip) {
-		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
-		return
-	}
 	if !s.twoFAOn() {
 		writeJSON(w, 200, map[string]bool{"ok": true})
 		return
 	}
+	if !s.lim.take(ipKey(ip), loginWindow, loginMax) {
+		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
+		return
+	}
 	// A stolen session alone must not be enough to turn the second factor off: it takes the password and a code.
-	if !auth.CheckPassword(in.Password, s.St.Setting("password_hash")) {
-		s.lim.hit(ip)
+	if !checkPassword(r.Context(), in.Password, s.St.Setting("password_hash"))[0] {
 		time.Sleep(500 * time.Millisecond)
 		fail(w, 403, errors.New("wrong password"))
 		return
 	}
+	s.lim.forgive(ipKey(ip))
 	if !s.twoFAGate(w, in.Code, ip, false) {
 		return
 	}
@@ -311,6 +323,9 @@ func (s *Server) securityChecks() (list []secCheck, level string) {
 	if !s.twoFAOn() {
 		list = append(list, secCheck{"no_2fa", "warn", 0})
 	}
+	if s.St.Setting("backup_to_bot") == "1" && s.St.Setting("backup_pass") == "" {
+		list = append(list, secCheck{"backup_pass", "warn", 0})
+	}
 	if !s.Svc.TLSEnabled() {
 		list = append(list, secCheck{"panel_http", "warn", 0})
 	}
@@ -345,6 +360,7 @@ func (s *Server) securityState(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{
 		"level": level, "checks": checks,
 		"twoFA":    map[string]any{"on": s.twoFAOn(), "recoveryLeft": s.recoveryLeft()},
+		"sessions": s.St.OwnerSessions(time.Now()),
 		"access":   map[string]any{"allow": allow, "bind": s.St.Setting("panel_bind"), "myIP": me, "myAllowed": myOK, "nodeIPs": s.nodeIPs.list()},
 		"domains":  map[string]any{"panel": panel, "sub": sub, "subHost": s.Svc.SubHost(), "subCertSeparate": s.Svc.SubCertSeparate(), "panelTLS": s.Svc.TLSEnabled(), "subTLS": s.Svc.SubTLSEnabled(), "subExample": s.Svc.SubURL("example")},
 		"blockIr":  s.St.Setting("block_ir") == "1",

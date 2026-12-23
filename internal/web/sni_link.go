@@ -1,12 +1,12 @@
 package web
 
 import (
+	"bytes"
 	"database/sql"
 	"embed"
 	"errors"
 	"fmt"
 	"html"
-	"io/fs"
 	"net/http"
 	"net/netip"
 	"sort"
@@ -255,34 +255,51 @@ func (s *Server) sniRuns(w http.ResponseWriter, r *http.Request) {
 
 // ---------- the visitor's side ----------
 
+// testerPage serves the page only for a link that was really made (an ended one still explains itself). For any other
+// address the answer is the same as for an address that does not exist.
 func (s *Server) testerPage(w http.ResponseWriter, r *http.Request) {
+	l, ok := s.findLink(r)
 	b, err := tuiFS.ReadFile("tui/index.html")
-	if err != nil {
-		http.NotFound(w, r)
+	if !ok || err != nil {
+		gone(w, r)
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", testerCSP)
 	w.Header().Set("X-Robots-Tag", "noindex")
-	_, _ = w.Write(b)
+	_, _ = w.Write(bytes.ReplaceAll(b, []byte("/ta/"), []byte("/t/"+l.Token+"/a/")))
+}
+
+// findLink looks a link up by its token. Wrong tokens count against the address that tries them.
+func (s *Server) findLink(r *http.Request) (store.SNILink, bool) {
+	key := "bad:" + ipKey(s.clientIP(r))
+	if s.pub.over(key, badTokenMax, 5*time.Minute) {
+		return store.SNILink{}, false
+	}
+	l, err := s.St.SNILinkByToken(r.PathValue("token"))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			s.pub.hit(key, 5*time.Minute)
+		}
+		return store.SNILink{}, false
+	}
+	return l, true
 }
 
 const testerCSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
-func (s *Server) testerAssets() http.Handler {
-	sub, err := fs.Sub(tuiFS, "tui")
-	if err != nil {
-		return http.NotFoundHandler()
+// testerAsset serves the page's script and style, only under a real link.
+func (s *Server) testerAsset(w http.ResponseWriter, r *http.Request) {
+	f := r.PathValue("file")
+	types := map[string]string{"t.js": "text/javascript; charset=utf-8", "t.css": "text/css; charset=utf-8"}
+	b, err := tuiFS.ReadFile("tui/" + f)
+	if _, ok := s.findLink(r); !ok || types[f] == "" || err != nil {
+		gone(w, r)
+		return
 	}
-	fsrv := http.StripPrefix("/ta/", http.FileServer(http.FS(sub)))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/index.html") || r.URL.Path == "/ta/" { // the page itself is served at /t/<token>
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Security-Policy", testerCSP)
-		fsrv.ServeHTTP(w, r)
-	})
+	w.Header().Set("Content-Type", types[f])
+	w.Header().Set("Content-Security-Policy", testerCSP)
+	_, _ = w.Write(b)
 }
 
 func pubFail(w http.ResponseWriter, code int, kind string, err error) {
@@ -291,19 +308,9 @@ func pubFail(w http.ResponseWriter, code int, kind string, err error) {
 
 // testerLink finds the live link of a request, or answers the visitor and returns false.
 func (s *Server) testerLink(w http.ResponseWriter, r *http.Request) (store.SNILink, bool) {
-	ip := s.clientIP(r)
-	if s.pub.over("bad:"+ip, badTokenMax, 5*time.Minute) {
-		pubFail(w, 429, "slow", errors.New("too many wrong links, try again in a few minutes"))
-		return store.SNILink{}, false
-	}
-	l, err := s.St.SNILinkByToken(r.PathValue("token"))
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			s.pub.hit("bad:"+ip, 5*time.Minute)
-			pubFail(w, 404, "unknown", errors.New("this link does not exist"))
-		} else {
-			pubFail(w, 500, "error", errors.New("server error"))
-		}
+	l, ok := s.findLink(r)
+	if !ok {
+		gone(w, r)
 		return store.SNILink{}, false
 	}
 	switch {
@@ -333,15 +340,15 @@ func (s *Server) testerInfo(w http.ResponseWriter, r *http.Request) {
 
 // POST /t/{token}/report {isp, results[]}
 func (s *Server) testerReport(w http.ResponseWriter, r *http.Request) {
-	if !csrfOK(r) {
-		pubFail(w, 403, "csrf", errors.New("bad request"))
-		return
-	}
 	l, ok := s.testerLink(w, r)
 	if !ok {
 		return
 	}
-	ip := s.clientIP(r)
+	if !csrfOK(r) {
+		pubFail(w, 403, "csrf", errors.New("bad request"))
+		return
+	}
+	ip := ipKey(s.clientIP(r))
 	if s.pub.over("run:"+ip, linkRunsPerHour, time.Hour) {
 		pubFail(w, 429, "slow", errors.New("you already sent several tests; try again later"))
 		return
@@ -470,8 +477,9 @@ func sniLinkMessage(l store.SNILink, run sniRun, reps []store.SNIReport, at int6
 
 // mountTester adds the visitor routes to a mux.
 func (s *Server) mountTester(mux *http.ServeMux) {
-	mux.HandleFunc("GET /t/{token}", s.testerPage)
-	mux.HandleFunc("GET /t/{token}/info", s.testerInfo)
-	mux.HandleFunc("POST /t/{token}/report", s.testerReport)
-	mux.Handle("GET /ta/{file}", s.testerAssets())
+	h := func(p string, f http.HandlerFunc) { mux.Handle(p, secure(f)) }
+	h("GET /t/{token}", s.testerPage)
+	h("GET /t/{token}/a/{file}", s.testerAsset)
+	h("GET /t/{token}/info", s.testerInfo)
+	h("POST /t/{token}/report", s.testerReport)
 }

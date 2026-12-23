@@ -40,6 +40,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			tr.Flush(st) // traffic is sampled every few seconds by the tracker and written here in batches
 			enforce(st, svc)
 			nt.Scan(time.Now())
+			xm.TrimLog()
 			if xm.Running() && xm.Dirty() {
 				reconcile(xm, nt, &syncTry)
 			}
@@ -138,13 +139,13 @@ func enforce(st *store.Store, svc *service.Service) {
 func backup(st *store.Store, b *bot.Bot, svc *service.Service, nt *notify.Notifier, dir string) {
 	bd := filepath.Join(dir, "backups")
 	path := filepath.Join(bd, fmt.Sprintf("azad-%s.db.gz", time.Now().Format("20060102-150405")))
-	if err := st.BackupFile(path); err != nil {
+	if err := st.BackupFile(path, ""); err != nil {
 		log.Printf("auto backup: %v", err)
 		nt.Admin("backup-failed", "بک‌آپ خودکار ناموفق بود: "+err.Error(), time.Now())
 		return
 	}
 	// A backup that cannot be restored is worse than none, because nobody looks for another one.
-	if _, err := store.CheckBackup(path); err != nil {
+	if _, err := store.CheckBackup(path, ""); err != nil {
 		log.Printf("auto backup %s is not usable: %v", path, err)
 		nt.Admin("backup-unusable", "بک‌آپ خودکار ساخته شد ولی قابل استفاده نیست: "+err.Error(), time.Now())
 		_ = os.Remove(path) // do not let it push a good older backup out of the newest 7
@@ -157,11 +158,27 @@ func backup(st *store.Store, b *bot.Bot, svc *service.Service, nt *notify.Notifi
 		_ = os.Remove(files[0])
 		files = files[1:]
 	}
-	if st.Setting("backup_to_bot") == "1" {
-		for _, a := range svc.AdminIDs() {
-			if err := b.SendFile(a, path, "backup "+time.Now().Format("2006-01-02")); err != nil {
-				log.Printf("send backup: %v", err)
-			}
+	st.DropStaleOrders(time.Now().AddDate(0, 0, -30).Unix())
+	if st.Setting("backup_to_bot") != "1" {
+		return
+	}
+	// What leaves the server is sealed. Without a password nothing is sent: a chat history is not a safe place for
+	// every customer's credentials.
+	pass := st.Setting("backup_pass")
+	if pass == "" {
+		nt.Admin("backup-nopass", "بک‌آپ به تلگرام ارسال نشد، چون رمز بک‌آپ تنظیم نشده. از پنل ← تنظیمات ← ربات یک رمز بگذارید. نسخهٔ محلی روی سرور ساخته شده است.", time.Now())
+		return
+	}
+	sealed := filepath.Join(bd, fmt.Sprintf("azad-%s.azb", time.Now().Format("20060102-150405")))
+	defer os.Remove(sealed)
+	if err := st.BackupFile(sealed, pass); err != nil {
+		log.Printf("sealed backup: %v", err)
+		nt.Admin("backup-failed", "بک‌آپ رمزدار برای تلگرام ساخته نشد: "+err.Error(), time.Now())
+		return
+	}
+	for _, a := range svc.AdminIDs() {
+		if err := b.SendFile(a, sealed, "azad backup "+time.Now().Format("2006-01-02")); err != nil {
+			log.Printf("send backup: %v", err)
 		}
 	}
 }

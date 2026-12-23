@@ -5,6 +5,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"image/png"
@@ -25,9 +26,19 @@ import (
 	"azad/internal/live"
 	"azad/internal/service"
 	"azad/internal/store"
+	"azad/internal/tgapp"
 	warpconfig "azad/internal/warp"
 	"azad/internal/xray"
 )
+
+// tgTestKey stands in for Telegram's own signing key.
+var tgTestPub, tgTestKey, _ = ed25519.GenerateKey(nil)
+
+func TestMain(m *testing.M) {
+	auth.Iterations = 1000 // the real cost would make every login in the suite take a second
+	tgapp.TelegramKey = tgTestPub
+	os.Exit(m.Run())
+}
 
 type env struct {
 	t   *testing.T
@@ -56,7 +67,7 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(func() { st.Close() })
 	for k, v := range map[string]string{"username": "admin", "password_hash": auth.HashPassword("correct-horse-1"),
-		"session_secret": auth.RandString(48), "web_port": "2053", "web_base": "/secret", "server_domain": "panel.test",
+		"web_port": "2053", "web_base": "/secret", "server_domain": "panel.test",
 		"bot_token": "123456:test-token", "bot_admin_ids": "900", "tg_app_path": "/app-test"} {
 		_ = st.SetSetting(k, v)
 	}
@@ -321,12 +332,12 @@ func TestFullFlow(t *testing.T) {
 	}
 
 	// backup download is a valid, restorable snapshot containing our data
-	c, b, _ = e.do("GET", "/secret/api/backup", nil)
+	c, b, _ = e.do("POST", "/secret/api/backup", map[string]string{"pass": "travel-pass-1"})
 	mustCode(t, 200, c, b)
-	bf := filepath.Join(e.dir, "dl.db.gz")
+	bf := filepath.Join(e.dir, "dl.azb")
 	_ = os.WriteFile(bf, b, 0o600)
 	rp := filepath.Join(e.dir, "restored.db")
-	if err := store.RestoreGz(rp, bf); err != nil {
+	if err := store.Restore(rp, bf, "travel-pass-1"); err != nil {
 		t.Fatal(err)
 	}
 	rs, err := store.Open(rp)

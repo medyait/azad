@@ -110,7 +110,7 @@ function Services({go}){
   return d.map(s=>html`<${Service} key=${s.id} s=${s} onRenew=${id=>go('buy',id)}/>`);
 }
 function Shop({renewId}){
-  const [plans]=useLoad('plans'),[orders,reload]=useLoad('my/orders'),[sel,setSel]=useState(null),[done,setDone]=useState(null),[busy,setBusy]=useState(false);
+  const [plans]=useLoad('plans'+(renewId?'?renew='+renewId:'')),[orders,reload]=useLoad('my/orders'),[sel,setSel]=useState(null),[done,setDone]=useState(null),[busy,setBusy]=useState(false);
   const place=async()=>{setBusy(true);try{const r=await api('order','POST',{planId:sel.id,clientId:renewId||0});setDone(r);setSel(null);reload()}catch(e){fail(e)}setBusy(false)};
   if(done)return html`<div class="card"><div class="v" style="margin-bottom:6px">${t('orderSent')}</div>
     <div class="row sp"><span class="k">${t('orderNo')}</span><b>#${done.order.id}</b></div>

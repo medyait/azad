@@ -4,6 +4,33 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-23
+
+Security release, after a full review of the code. Everyone has to sign in again once after the update.
+
+### Security
+- **Backups no longer carry a way in.** Sessions, the old signing secret and the backup password are removed from every backup, and from older backups when they are restored. A backup that leaves the server (download, Telegram) is always locked with a password (AES-256-GCM, `.azb`). Nothing goes to Telegram until a backup password is set.
+- **Server-side sessions.** Signing out, a new password or username, and switching two-factor login on end sessions at once. New: "Sign out other devices".
+- **Password asked again for sensitive changes** (login, bot token, Telegram admins, card details, backups, team accounts, node tokens, allowlist).
+- **Mini app admin** needs Telegram's own signature, not only one made with the bot token. The Reality private key is no longer sent to it. New switch to turn its admin section off.
+- **No access log.** The core wrote every customer's address and every site they opened to `xray.log`, without a size limit. It no longer does; an old log with such lines is emptied at the first start, and the file is capped at 10 MB. This applies to nodes too.
+- **Traffic numbers from a node have a ceiling.** Extreme values could make the client table unreadable and stop the panel's own core. A database that already has such a row is repaired at start.
+- **Client address behind a proxy:** `CF-Connecting-IP` is believed only from Cloudflare's own addresses, and a header can never claim to be the machine itself. A node's address opens only the agents' API, not the panel.
+- **Login limit counts attempts before checking them,** so parallel requests cannot get past it. IPv6 is counted per /64.
+- **Client names and ids are checked** (staff could create one that kept the core from starting, or whose traffic was not counted). One bad row in the database no longer stops the core: that client is left out and logged.
+- **The public port answers every unknown address with the same 404.** The SNI test page and its files are served only under a real link.
+- Passwords are hashed with 600,000 PBKDF2 rounds (was 120,000); existing ones are upgraded at the next login. The bot token is no longer sent back to the settings page.
+
+### Fixed
+- A panel or subscription path the router cannot use is refused; one that is already stored no longer keeps the panel from starting. A settings save with one invalid field changes nothing.
+- A renewal is offered only with plans that have at least as many locations as the service. Before, a three-location service could be renewed at the price of a one-location plan.
+- One Telegram user can open at most 8 orders in 10 minutes and 20 a day; asking for the same plan twice reuses the open order. The bot ignores more than 20 messages a minute from one person. Orders cancelled before a receipt are deleted after 30 days.
+- A failed `azad backup` no longer empties an existing file with the same name.
+- The team page said receipts also go to team members with a Telegram id. They never do.
+
+### Changed
+- `GET /api/backup` is now `POST /api/backup` with a password. `azad backup` with `AZAD_BACKUP_PASS` writes `.azb`; `.enc` and `.db.gz` files from older versions can still be restored.
+
 ## [2.7.1] - 2026-12-23
 
 ### Changed

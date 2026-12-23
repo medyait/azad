@@ -10,6 +10,7 @@ import (
 	"html"
 	"log"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,65 @@ type Service struct {
 	Removed func(c store.Client)
 
 	adminMu sync.Mutex
+
+	orderMu sync.Mutex
+	asked   map[int64][]time.Time // recent order requests per Telegram user
+}
+
+var (
+	// ErrTooManyOrders means a user opens orders faster than a person buying something would.
+	ErrTooManyOrders = errors.New("too many orders in a short time; wait a few minutes")
+	// ErrPlanTooSmall means a renewal with a plan that has fewer locations than the service being renewed.
+	ErrPlanTooSmall = errors.New("this plan has fewer locations than your service; choose another plan")
+)
+
+const (
+	orderBurst  = 8 // requests one user may make inside orderWindow
+	orderWindow = 10 * time.Minute
+	orderPerDay = 20 // orders one user may open in 24 hours
+)
+
+// mayOrder counts one request and says whether the user is still inside the limits.
+func (s *Service) mayOrder(tg int64, now time.Time) bool {
+	s.orderMu.Lock()
+	defer s.orderMu.Unlock()
+	if s.asked == nil || len(s.asked) > 20000 {
+		s.asked = map[int64][]time.Time{}
+	}
+	var keep []time.Time
+	for _, t := range s.asked[tg] {
+		if now.Sub(t) < orderWindow {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= orderBurst {
+		s.asked[tg] = keep
+		return false
+	}
+	s.asked[tg] = append(keep, now)
+	n, err := s.St.OrdersSince(tg, now.Add(-24*time.Hour).Unix())
+	return err != nil || n < orderPerDay
+}
+
+// planSize is how many locations a purchase of the plan gives.
+func planSize(p store.Plan) int {
+	seen := map[int64]bool{}
+	for _, id := range p.InboundIDs {
+		seen[id] = true
+	}
+	return max(len(seen), 1)
+}
+
+// PlansFor keeps the plans a service may be renewed with: at least as many locations as it has now. A renewal leaves
+// the customer's locations as they are, so with a smaller plan they would keep the big service at the small price.
+func (s *Service) PlansFor(all []store.Plan, c store.Client) []store.Plan {
+	out := []store.Plan{}
+	for _, p := range all {
+		if planSize(p) >= c.GroupSize {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // ErrPlanGone means the plan is missing or no longer for sale.
@@ -60,6 +120,21 @@ func (s *Service) CreateOrder(tgID int64, username string, planID, renewClientID
 		if err != nil || c.TgUserID != tgID {
 			return zero, p, errors.New("service not found") // users may only renew their own services
 		}
+		if planSize(p) < c.GroupSize {
+			return zero, p, ErrPlanTooSmall
+		}
+	}
+	now := time.Now()
+	if !s.mayOrder(tgID, now) {
+		return zero, p, ErrTooManyOrders
+	}
+	// Asking twice for the same thing reuses the open order instead of adding another row.
+	if o, err := s.St.LatestPendingOrder(tgID); err == nil && o.PlanID == p.ID && o.ClientID == renewClientID &&
+		o.Amount == p.Price && o.PlanName == p.Name && now.Unix()-o.CreatedAt < 1800 {
+		if s.PromptPayment != nil {
+			s.PromptPayment(o, p)
+		}
+		return o, p, nil
 	}
 	_ = s.St.CancelPending(tgID)
 	o := store.Order{TgUserID: tgID, TgUsername: username, PlanID: p.ID, PlanName: p.Name, Amount: p.Price, Status: "pending", ClientID: renewClientID}
@@ -163,6 +238,49 @@ func (s *Service) SubQR(subID string) ([]byte, error) {
 
 // ---------- clients ----------
 
+// ErrEmailTaken means another client has the same name (upper and lower case count as the same).
+var ErrEmailTaken = errors.New("email already exists")
+
+var subIDOK = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+
+// CheckClient refuses values that would harm more than the client itself: a name or credential the core rejects
+// (which would keep it from starting for everybody), a name whose traffic cannot be counted, a negative limit (which
+// would mean unlimited). old is the client before an edit, or the zero value; what did not change is not checked
+// again, so a client from an older version can still be renewed or switched off.
+func (s *Service) CheckClient(c, old store.Client) error {
+	if c.TotalBytes < 0 || c.Expiry < 0 {
+		return errors.New("negative values are not allowed")
+	}
+	if c.TotalBytes > store.MaxTraffic {
+		return errors.New("the traffic limit is too large; use 0 for unlimited")
+	}
+	if len(c.Note) > 500 {
+		return errors.New("the note is too long")
+	}
+	if c.SubID != old.SubID && !subIDOK.MatchString(c.SubID) {
+		return errors.New("subscription id: 8 to 64 letters, digits, dash or underscore")
+	}
+	if c.InboundID != old.InboundID || c.UUID != old.UUID || c.Email != old.Email {
+		inb, err := s.St.Inbound(c.InboundID)
+		if err != nil {
+			return errors.New("inbound not found")
+		}
+		if err := xray.CheckUser(inb.Protocol, c.Email, c.UUID); err != nil {
+			return err
+		}
+	}
+	if c.Email != old.Email {
+		taken, err := s.St.EmailTaken(c.Email, c.ID)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return ErrEmailTaken
+		}
+	}
+	return nil
+}
+
 func (s *Service) CreateClient(c *store.Client) error {
 	inb, err := s.St.Inbound(c.InboundID)
 	if err != nil {
@@ -176,6 +294,10 @@ func (s *Service) CreateClient(c *store.Client) error {
 	}
 	if c.Email == "" {
 		c.Email = "u" + auth.RandString(8)
+	}
+	c.Email = strings.TrimSpace(c.Email)
+	if err := s.CheckClient(*c, store.Client{}); err != nil {
+		return err
 	}
 	c.CreatedAt = time.Now().Unix()
 	if err := s.St.InsertClient(c); err != nil {

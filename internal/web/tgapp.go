@@ -8,10 +8,12 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"azad/internal/brand"
+	"azad/internal/service"
 	"azad/internal/tgapp"
 	"azad/internal/xray"
 )
@@ -63,7 +65,17 @@ func (s *Server) tgGuard(admin bool, h http.HandlerFunc) http.HandlerFunc {
 		if admin {
 			age = tgAdminMaxAge
 		}
-		u, err := tgapp.Verify(r.Header.Get(tgHeader), strings.TrimSpace(s.St.Setting("bot_token")), age, time.Now())
+		if admin && s.St.Setting("tg_app_admin") == "0" {
+			fail(w, 403, errors.New("the admin section of the mini app is switched off"))
+			return
+		}
+		token := strings.TrimSpace(s.St.Setting("bot_token"))
+		u, err := tgapp.Verify(r.Header.Get(tgHeader), token, age, time.Now())
+		if err == nil && admin {
+			// The usual check is made with the bot token, so whoever holds the token can sign as anyone. An admin
+			// also needs the signature only Telegram can make.
+			err = tgapp.VerifyTelegram(r.Header.Get(tgHeader), token)
+		}
 		if err != nil {
 			fail(w, 401, err)
 			return
@@ -135,13 +147,21 @@ func (s *Server) tgHandler() http.Handler {
 func (s *Server) tgMe(w http.ResponseWriter, r *http.Request) {
 	u := tgUserOf(r)
 	writeJSON(w, 200, map[string]any{
-		"id": u.ID, "username": u.Username, "admin": s.isTgAdmin(u.ID), "brand": brand.Name,
+		"id": u.ID, "username": u.Username, "admin": s.isTgAdmin(u.ID) && s.St.Setting("tg_app_admin") != "0", "brand": brand.Name,
 		"support": s.St.Setting("support_text"), "defaultLang": "fa",
 	})
 }
 
 func (s *Server) tgPlans(w http.ResponseWriter, r *http.Request) {
 	v, err := s.St.Plans(true)
+	if id, _ := strconv.ParseInt(r.URL.Query().Get("renew"), 10, 64); id > 0 && err == nil {
+		c, cerr := s.St.Client(id)
+		if cerr != nil || c.TgUserID != tgUserOf(r).ID {
+			fail(w, 404, errors.New("service not found"))
+			return
+		}
+		v = s.Svc.PlansFor(v, c)
+	}
 	if err != nil {
 		fail(w, 500, err)
 		return
@@ -213,6 +233,14 @@ func (s *Server) tgOrder(w http.ResponseWriter, r *http.Request) {
 	o, p, err := s.Svc.CreateOrder(u.ID, u.Username, in.PlanID, in.ClientID)
 	if err != nil {
 		code := 400
+		if errors.Is(err, service.ErrTooManyOrders) {
+			fail(w, 429, err)
+			return
+		}
+		if errors.Is(err, service.ErrPlanTooSmall) {
+			fail(w, 400, err)
+			return
+		}
 		if !strings.Contains(err.Error(), "no longer") && !strings.Contains(err.Error(), "not found") {
 			code = 500
 		}

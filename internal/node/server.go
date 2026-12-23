@@ -56,10 +56,14 @@ func (s *Server) blocked(ip string) bool {
 			keep = append(keep, t)
 		}
 	}
-	if s.fail == nil {
+	if s.fail == nil || len(s.fail) > 20000 {
 		s.fail = map[string][]time.Time{}
 	}
-	s.fail[ip] = keep
+	if len(keep) == 0 {
+		delete(s.fail, ip)
+	} else {
+		s.fail[ip] = keep
+	}
 	return len(keep) >= 10
 }
 

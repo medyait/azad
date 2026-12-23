@@ -184,12 +184,32 @@ func (s *Server) peerAllowed(a netip.Addr) bool {
 	return inPrefixes(a, s.trust.get(s.St.Setting("trusted_proxies")))
 }
 
+// requestAllowed decides one request while an allowlist is on.
+//   - The machine itself passes (an SSH tunnel). A loopback connection that carries a forwarding header is not that:
+//     it is a local reverse proxy that was not listed as trusted, so who is behind it is unknown, and it is refused.
+//   - A registered node passes for the agents' API only. A node that was taken over must not reach the login page.
+func (s *Server) requestAllowed(r *http.Request) bool {
+	a, err := netip.ParseAddr(s.clientIP(r))
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	if a.IsLoopback() {
+		for _, h := range []string{"X-Forwarded-For", "X-Real-IP", "CF-Connecting-IP", "Forwarded"} {
+			if r.Header.Get(h) != "" {
+				return false
+			}
+		}
+		return true
+	}
+	return inPrefixes(a, s.allowRules()) || s.nodeIPs.has(a) && s.onNodePath(r)
+}
+
 // allowGate is the second check, on the request. A refused request is dropped with no answer at all.
 func (s *Server) allowGate(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.allowOn() {
-			a, err := netip.ParseAddr(s.clientIP(r))
-			if err != nil || !s.ipAllowed(a) {
+			if !s.requestAllowed(r) {
 				s.exp.hit(peerOf(r.RemoteAddr), true)
 				panic(http.ErrAbortHandler)
 			}

@@ -383,6 +383,7 @@ func (a *Agent) reportLoop(ctx context.Context) {
 
 // reportOnce also watches the core: a dead one, or one a failed change left behind, is restarted here.
 func (a *Agent) reportOnce(ctx context.Context) {
+	a.X.TrimLog()
 	if !a.X.Running() || a.X.Dirty() {
 		if inbs, _ := a.St.Inbounds(); len(inbs) > 0 {
 			a.mu.Lock()

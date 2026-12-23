@@ -35,6 +35,8 @@ type Bot struct {
 
 	menuApplied string    // mini app URL currently set as the chat menu button
 	menuTried   time.Time // last attempt, so a failing call is not repeated every poll
+
+	recent map[int64][]time.Time // updates per user in the last minute; only the polling loop touches it
 }
 
 // New creates the bot. AZAD_TG_API overrides https://api.telegram.org (mirror/reverse proxy, or tests).
@@ -310,12 +312,43 @@ func (b *Bot) safeHandle(u update) {
 			log.Printf("bot panic: %v", r)
 		}
 	}()
+	var from int64
+	switch {
+	case u.Message != nil && u.Message.From != nil:
+		from = u.Message.From.ID
+	case u.Callback != nil:
+		from = u.Callback.From.ID
+	}
+	if from != 0 && !b.isAdmin(from) && !b.calm(from, time.Now()) {
+		return // one person must not keep the bot busy for everybody else, or fill the admins' chat
+	}
 	switch {
 	case u.Message != nil:
 		b.onMessage(u.Message)
 	case u.Callback != nil:
 		b.onCallback(u.Callback)
 	}
+}
+
+const updatesPerMinute = 20
+
+// calm counts one update of a user and reports false once they send more in a minute than a person would.
+func (b *Bot) calm(id int64, now time.Time) bool {
+	if b.recent == nil || len(b.recent) > 20000 {
+		b.recent = map[int64][]time.Time{}
+	}
+	var keep []time.Time
+	for _, t := range b.recent[id] {
+		if now.Sub(t) < time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= updatesPerMinute {
+		b.recent[id] = keep
+		return false
+	}
+	b.recent[id] = append(keep, now)
+	return true
 }
 
 func (b *Bot) isAdmin(id int64) bool {
@@ -437,8 +470,15 @@ func (b *Bot) adminSupportClose(m *message) {
 	b.send(m.Chat.ID, fmt.Sprintf("تیکت #%d بسته شد.", id), nil)
 }
 
-func (b *Bot) listPlans(chat int64, prefix string) {
+// listPlans offers the plans on sale; for a renewal, only those that fit the service being renewed.
+func (b *Bot) listPlans(chat int64, prefix string, renew *store.Client) {
 	plans, err := b.st.Plans(true)
+	if err == nil && renew != nil {
+		if plans = b.svc.PlansFor(plans, *renew); len(plans) == 0 {
+			b.send(chat, "برای تمدید این سرویس فعلاً پلنی با همین تعداد لوکیشن نداریم؛ با پشتیبانی تماس بگیرید.", kb(one("🆘 پشتیبانی", "sup")))
+			return
+		}
+	}
 	if err != nil || len(plans) == 0 {
 		b.send(chat, "در حال حاضر پلنی برای فروش موجود نیست.", nil)
 		return
@@ -471,6 +511,10 @@ func (b *Bot) createOrder(chat int64, from user, planID, clientID int64) {
 	if _, _, err := b.svc.CreateOrder(from.ID, from.Username, planID, clientID); err != nil {
 		if errors.Is(err, service.ErrPlanGone) {
 			b.send(chat, "این پلن دیگر موجود نیست.", nil)
+		} else if errors.Is(err, service.ErrTooManyOrders) {
+			b.send(chat, "در زمان کوتاه سفارش‌های زیادی ثبت کرده‌اید؛ چند دقیقه بعد دوباره تلاش کنید.", nil)
+		} else if errors.Is(err, service.ErrPlanTooSmall) {
+			b.send(chat, "این پلن لوکیشن‌های کمتری از سرویس فعلی شما دارد؛ برای تمدید پلن دیگری انتخاب کنید.", nil)
 		} else {
 			log.Printf("create order: %v", err)
 			b.send(chat, "خطایی رخ داد، دوباره تلاش کنید.", nil)
@@ -626,7 +670,7 @@ func (b *Bot) onCallback(cb *callback) {
 		b.menu(chat)
 	case data == "buy":
 		ack("")
-		b.listPlans(chat, "plan:")
+		b.listPlans(chat, "plan:", nil)
 	case data == "my":
 		ack("")
 		b.myServices(chat, cb.From.ID)
@@ -666,7 +710,7 @@ func (b *Bot) onCallback(cb *callback) {
 			return
 		}
 		ack("")
-		b.listPlans(chat, "rplan:"+strconv.FormatInt(cid, 10)+":")
+		b.listPlans(chat, "rplan:"+strconv.FormatInt(cid, 10)+":", &c)
 	case strings.HasPrefix(data, "rplan:"):
 		parts := strings.Split(data, ":")
 		if len(parts) != 3 {

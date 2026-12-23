@@ -27,13 +27,10 @@ die() { red "ERROR: $*"; exit 1; }
 need_root() { [ "$(id -u)" -eq 0 ] || die "run as root"; }
 repo() { cat "$INSTALL_DIR/repo" 2>/dev/null || die "repo not recorded; reinstall with install.sh"; }
 
-cmd_backup() {  # backup [FILE]   (set AZAD_BACKUP_PASS to encrypt with AES-256)
-  local out=${1:-"azad-backup-$(date +%Y%m%d-%H%M%S).db.gz"}
-  "$BIN" backup -o "$out" >/dev/null
-  if [ -n "${AZAD_BACKUP_PASS:-}" ]; then
-    openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:AZAD_BACKUP_PASS -in "$out" -out "$out.enc"
-    rm -f "$out"; out="$out.enc"
-  fi
+cmd_backup() {  # backup [FILE]   (set AZAD_BACKUP_PASS, at least 10 characters, to lock the file with AES-256)
+  local ext=db.gz; [ -z "${AZAD_BACKUP_PASS:-}" ] || ext=azb
+  local out=${1:-"azad-backup-$(date +%Y%m%d-%H%M%S).$ext"}
+  "$BIN" backup -o "$out" >/dev/null   # the binary reads AZAD_BACKUP_PASS itself
   chmod 600 "$out"; echo "$out"
 }
 
@@ -43,8 +40,13 @@ cmd_restore() {  # restore [--check] FILE   (--check only inspects the file; not
   local f=${1:-}; [ -f "$f" ] || die "usage: azad restore [--check] FILE"
   [ "$check" = 1 ] || need_root
   local tmp=""
+  if [ "$(head -c 7 "$f" | tr -d '\0')" = AZADBK1 ] && [ -z "${AZAD_BACKUP_PASS:-}" ]; then
+    [ -t 0 ] || die "locked backup: export AZAD_BACKUP_PASS first"
+    read -r -s -p "backup password: " AZAD_BACKUP_PASS; echo
+    export AZAD_BACKUP_PASS
+  fi
   case "$f" in
-    *.enc)
+    *.enc)  # made by versions before 2.8.0
       [ -n "${AZAD_BACKUP_PASS:-}" ] || die "encrypted backup: export AZAD_BACKUP_PASS first"
       tmp=$(mktemp); trap 'rm -f "$tmp"' RETURN
       openssl enc -d -aes-256-cbc -pbkdf2 -pass env:AZAD_BACKUP_PASS -in "$f" -out "$tmp" || die "wrong password or corrupt file"
@@ -54,7 +56,7 @@ cmd_restore() {  # restore [--check] FILE   (--check only inspects the file; not
   "$BIN" restore -check -f "$f" || die "refusing to restore; the running service was not touched"
   [ "$check" = 1 ] && return 0
   mkdir -p "$DATA_DIR/backups"
-  "$BIN" backup -o "$DATA_DIR/backups/before-restore-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null 2>&1 || true
+  AZAD_BACKUP_PASS="" "$BIN" backup -o "$DATA_DIR/backups/before-restore-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null 2>&1 || true
   systemctl stop "$SERVICE"
   if ! "$BIN" restore -f "$f"; then
     systemctl start "$SERVICE" || true
@@ -77,7 +79,7 @@ cmd_migrate() {  # migrate user@host [--ssh-port N] [--domain NAME]
   done
   local snap; snap=$(mktemp -d); trap 'rm -rf "$snap"' RETURN
   local f="$snap/azad-migrate.db.gz"
-  "$BIN" backup -o "$f" >/dev/null
+  AZAD_BACKUP_PASS="" "$BIN" backup -o "$f" >/dev/null
   local SSH=(ssh -p "$sshp" -o StrictHostKeyChecking=accept-new) 
   echo "==> Copying backup to $target"
   scp -P "$sshp" -o StrictHostKeyChecking=accept-new "$f" "$target:/root/azad-migrate.db.gz"

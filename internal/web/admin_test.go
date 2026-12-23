@@ -105,14 +105,14 @@ func TestMiniAppBindsAdminByUsername(t *testing.T) {
 	if err := e.st.SetSetting("bot_admin_ids", "@zed_admin"); err != nil {
 		t.Fatal(err)
 	}
-	init := tgapp.Sign("123456:test-token", tgapp.User{ID: 777, Username: "Zed_Admin"}, time.Now())
+	init := tgapp.SignWith(tgTestKey, "123456:test-token", tgapp.User{ID: 777, Username: "Zed_Admin"}, time.Now())
 	if c, b, _ := e.do("GET", "/app-test/api/admin/status", nil, "X-Tg-Init", init); c != 200 {
 		t.Fatalf("admin by username: %d %s", c, b)
 	}
 	if got := e.st.Setting("bot_admin_ids"); got != "777" {
 		t.Fatalf("stored %q", got)
 	}
-	other := tgapp.Sign("123456:test-token", tgapp.User{ID: 778, Username: "zed_admin"}, time.Now())
+	other := tgapp.SignWith(tgTestKey, "123456:test-token", tgapp.User{ID: 778, Username: "zed_admin"}, time.Now())
 	if c, _, _ := e.do("GET", "/app-test/api/admin/status", nil, "X-Tg-Init", other); c != 403 {
 		t.Fatalf("someone who takes the name later must not be admin: %d", c)
 	}
@@ -293,7 +293,7 @@ func TestLoginLimitUsesTheRealClientBehindATrustedProxy(t *testing.T) {
 	}
 	e2.cl.Jar, _ = cookiejar.New(nil) // log out
 	badFrom := func(ip string) int {
-		c, _, _ := e2.do("POST", "/secret/api/login", map[string]string{"username": "admin", "password": "wrong"}, "CF-Connecting-IP", ip)
+		c, _, _ := e2.do("POST", "/secret/api/login", map[string]string{"username": "admin", "password": "wrong"}, "X-Forwarded-For", ip)
 		return c
 	}
 	for i := 0; i < 5; i++ {

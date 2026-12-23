@@ -21,8 +21,9 @@ import (
 // one (or disabling the account) takes effect at once.
 
 type principal struct {
-	Owner bool
-	Staff store.Staff
+	Owner   bool
+	Staff   store.Staff
+	Session store.Session
 }
 
 type pKey struct{}
@@ -78,14 +79,15 @@ func (s *Server) whoIs(r *http.Request) (principal, bool) {
 	if err != nil {
 		return principal{}, false
 	}
-	user, ok := auth.ParseToken(s.St.Setting("session_secret"), ck.Value)
+	sess, ok := s.St.SessionByToken(ck.Value, time.Now())
 	if !ok {
 		return principal{}, false
 	}
+	user := sess.Who
 	switch {
 	case strings.HasPrefix(user, "o:"):
 		if user == ownerToken(s.St.Setting("username")) {
-			return principal{Owner: true}, true
+			return principal{Owner: true, Session: sess}, true
 		}
 	case strings.HasPrefix(user, "s:"):
 		parts := strings.Split(user, ":")
@@ -98,7 +100,7 @@ func (s *Server) whoIs(r *http.Request) (principal, bool) {
 			return principal{}, false
 		}
 		if st, err := s.St.StaffByID(id); err == nil && st.Enable && st.TokenVer == ver {
-			return principal{Staff: st}, true
+			return principal{Staff: st, Session: sess}, true
 		}
 	}
 	return principal{}, false
@@ -328,11 +330,17 @@ func (s *Server) myPassword(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if !auth.CheckPassword(in.Old, p.Staff.PasswordHash) {
+	key := ipKey(s.clientIP(r))
+	if !s.lim.take(key, loginWindow, loginMax) {
+		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
+		return
+	}
+	if !checkPassword(r.Context(), in.Old, p.Staff.PasswordHash)[0] {
 		time.Sleep(500 * time.Millisecond)
 		fail(w, 403, errors.New("the current password is wrong"))
 		return
 	}
+	s.lim.forgive(key)
 	if len(in.New) < 8 {
 		fail(w, 400, errors.New("password must be at least 8 characters"))
 		return
@@ -345,13 +353,10 @@ func (s *Server) myPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	s.St.Audit(p.Actor(), "password.change", "")
 	if cur, err := s.St.StaffByID(st.ID); err == nil {
-		s.setSession(w, staffToken(cur))
+		if err := s.setSession(w, r, staffToken(cur)); err != nil {
+			fail(w, 500, err)
+			return
+		}
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
-}
-
-func (s *Server) setSession(w http.ResponseWriter, user string) {
-	tok := auth.NewToken(s.St.Setting("session_secret"), user, 24*time.Hour)
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true, Secure: s.Svc.TLSEnabled(),
-		SameSite: http.SameSiteStrictMode, MaxAge: 86400})
 }

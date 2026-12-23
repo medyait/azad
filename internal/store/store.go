@@ -4,11 +4,9 @@
 package store
 
 import (
-	"compress/gzip"
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -162,7 +160,17 @@ var schema = []string{
 		id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT NOT NULL UNIQUE, label TEXT NOT NULL, domains TEXT NOT NULL,
 		created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0,
 		runs INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0)`,
+	`CREATE TABLE IF NOT EXISTS sessions(
+		id TEXT PRIMARY KEY, who TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+		sudo_until INTEGER NOT NULL DEFAULT 0, ip TEXT NOT NULL DEFAULT '')`,
 }
+
+// MaxTraffic is the largest usage counter that is kept, and the largest single step added to one: 1 PiB. No customer
+// gets there. It exists because the counters are added up: without a ceiling, numbers sent by a broken or hostile
+// node overflow, SQLite turns them into floating point, and every query that reads the clients fails.
+const MaxTraffic = int64(1) << 50
+
+func clampTraffic(n int64) int64 { return min(max(n, 0), MaxTraffic) }
 
 func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -211,6 +219,13 @@ func Open(path string) (*Store, error) {
 	if err := dropStaffOrdersRight(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate staff: %w", err)
+	}
+	// Heal counters an earlier version let overflow, so one bad row cannot keep the panel down.
+	for _, c := range []string{"up", "down"} {
+		if _, err := db.Exec("UPDATE clients SET "+c+"=CASE WHEN "+c+"<0 THEN 0 ELSE ? END WHERE typeof("+c+")<>'integer' OR "+c+"<0 OR "+c+">?", MaxTraffic, MaxTraffic); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("repair traffic counters: %w", err)
+		}
 	}
 	_ = os.Chmod(path, 0o600)
 	return &Store{DB: db, Path: path}, nil
@@ -480,6 +495,28 @@ func (s *Store) Client(id int64) (Client, error) {
 	return scanClient(s.DB.QueryRow("SELECT "+clientCols+" FROM clients WHERE id=?", id))
 }
 
+// EmailTaken reports whether another client already has this name. Xray compares names without regard to case and
+// refuses a config with two that only differ in it, so the panel must not accept them either.
+func (s *Store) EmailTaken(email string, self int64) (bool, error) {
+	rows, err := s.DB.Query("SELECT id,email FROM clients")
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	want := strings.ToLower(email)
+	for rows.Next() {
+		var id int64
+		var e string
+		if err := rows.Scan(&id, &e); err != nil {
+			return false, err
+		}
+		if id != self && strings.ToLower(e) == want {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
 func (s *Store) InsertClient(c *Client) error {
 	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
@@ -506,7 +543,7 @@ func (s *Store) DeleteClient(id int64) error {
 }
 
 func (s *Store) AddUsage(email string, up, down int64) error {
-	_, err := s.DB.Exec("UPDATE clients SET up=up+?, down=down+? WHERE email=?", up, down, email)
+	_, err := s.DB.Exec("UPDATE clients SET up=MIN(up+?,?), down=MIN(down+?,?) WHERE email=?", clampTraffic(up), MaxTraffic, clampTraffic(down), MaxTraffic, email)
 	return err
 }
 
@@ -757,6 +794,17 @@ func (s *Store) Transition(id int64, from []string, to string) (bool, error) {
 	return n == 1, nil
 }
 
+// OrdersSince counts the orders a user made after a moment, whatever became of them.
+func (s *Store) OrdersSince(tg, since int64) (n int, err error) {
+	err = s.DB.QueryRow("SELECT count(*) FROM orders WHERE tg_user_id=? AND created_at>?", tg, since).Scan(&n)
+	return n, err
+}
+
+// DropStaleOrders deletes orders that were cancelled before a receipt came in and are older than the moment given.
+func (s *Store) DropStaleOrders(before int64) {
+	_, _ = s.DB.Exec("DELETE FROM orders WHERE status='cancelled' AND receipt_msg=0 AND created_at<?", before)
+}
+
 func (s *Store) SetReceipt(id, msg int64) error {
 	_, err := s.DB.Exec("UPDATE orders SET receipt_msg=?, status='review' WHERE id=? AND status='pending'", msg, id)
 	return err
@@ -765,149 +813,4 @@ func (s *Store) SetReceipt(id, msg int64) error {
 func (s *Store) FinishOrder(id, clientID int64) error {
 	_, err := s.DB.Exec("UPDATE orders SET client_id=?, status='delivered' WHERE id=?", clientID, id)
 	return err
-}
-
-// ---------- backup / restore ----------
-
-// BackupGz writes a consistent gzip-compressed snapshot of the database to w.
-func (s *Store) BackupGz(w io.Writer) error {
-	tmp := filepath.Join(filepath.Dir(s.Path), fmt.Sprintf(".snap-%d.db", time.Now().UnixNano()))
-	defer os.Remove(tmp)
-	if _, err := s.DB.Exec("VACUUM INTO '" + strings.ReplaceAll(tmp, "'", "''") + "'"); err != nil {
-		return err
-	}
-	f, err := os.Open(tmp)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	zw := gzip.NewWriter(w)
-	if _, err := io.Copy(zw, f); err != nil {
-		return err
-	}
-	return zw.Close()
-}
-
-// BackupFile writes BackupGz output to a file (mode 0600).
-func (s *Store) BackupFile(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if err := s.BackupGz(f); err != nil {
-		f.Close()
-		return err
-	}
-	return f.Close()
-}
-
-// BackupReport is what a backup file holds, found without touching the live database.
-type BackupReport struct {
-	Settings int `json:"settings"`
-	Inbounds int `json:"inbounds"`
-	Clients  int `json:"clients"`
-	Plans    int `json:"plans"`
-	Orders   int `json:"orders"`
-}
-
-// unpackGz writes the snapshot inside gzFile to dst.
-func unpackGz(gzFile, dst string) error {
-	in, err := os.Open(gzFile)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	zr, err := gzip.NewReader(in)
-	if err != nil {
-		return fmt.Errorf("not a gzip backup: %w", err)
-	}
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, zr); err != nil { // also catches a truncated or corrupt gzip stream
-		out.Close()
-		return fmt.Errorf("backup is damaged: %w", err)
-	}
-	return out.Close()
-}
-
-func removeDB(path string) {
-	for _, suf := range []string{"", "-wal", "-shm"} {
-		os.Remove(path + suf)
-	}
-}
-
-// inspectDB opens an unpacked snapshot and checks that it is a usable AZAD database: SQLite's own
-// integrity check passes, it migrates to the current schema, and it still holds the admin login and the
-// session secret (a backup without them would lock the owner out of the restored panel).
-func inspectDB(path string) (BackupReport, error) {
-	var r BackupReport
-	db, err := Open(path)
-	if err != nil {
-		return r, fmt.Errorf("backup is not a valid database: %w", err)
-	}
-	defer db.Close()
-	var chk string
-	if err := db.DB.QueryRow("PRAGMA integrity_check").Scan(&chk); err != nil || chk != "ok" {
-		return r, fmt.Errorf("database integrity check failed: %v %s", err, chk)
-	}
-	for _, c := range []struct {
-		table string
-		dst   *int
-	}{{"settings", &r.Settings}, {"inbounds", &r.Inbounds}, {"clients", &r.Clients}, {"plans", &r.Plans}, {"orders", &r.Orders}} {
-		if err := db.DB.QueryRow("SELECT count(*) FROM " + c.table).Scan(c.dst); err != nil {
-			return r, fmt.Errorf("backup has no usable %s table: %w", c.table, err)
-		}
-	}
-	if r.Settings == 0 {
-		return r, errors.New("backup has no settings table content; refusing to restore")
-	}
-	for _, k := range []string{"username", "password_hash", "session_secret"} {
-		if db.Setting(k) == "" {
-			return r, fmt.Errorf("backup has no %q setting; the restored panel would have no working login", k)
-		}
-	}
-	return r, nil
-}
-
-// CheckBackup unpacks a backup into a temporary file and inspects it. The live database and the running
-// service are not touched, so it is safe to run before anything is stopped.
-func CheckBackup(gzFile string) (BackupReport, error) {
-	f, err := os.CreateTemp("", "azad-check-*.db")
-	if err != nil {
-		return BackupReport{}, err
-	}
-	tmp := f.Name()
-	f.Close()
-	defer removeDB(tmp)
-	if err := unpackGz(gzFile, tmp); err != nil {
-		return BackupReport{}, err
-	}
-	return inspectDB(tmp)
-}
-
-// RestoreGz replaces the database at dbPath with the snapshot in gzFile after validating it.
-// The panel service must be stopped while this runs.
-func RestoreGz(dbPath, gzFile string) error {
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
-		return err
-	}
-	tmp := dbPath + ".restore"
-	if err := unpackGz(gzFile, tmp); err != nil {
-		removeDB(tmp)
-		return err
-	}
-	if _, err := inspectDB(tmp); err != nil {
-		removeDB(tmp)
-		return err
-	}
-	for _, suf := range []string{"-wal", "-shm"} {
-		os.Remove(dbPath + suf)
-		os.Remove(tmp + suf)
-	}
-	return os.Rename(tmp, dbPath)
 }

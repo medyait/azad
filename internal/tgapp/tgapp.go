@@ -9,8 +9,10 @@
 package tgapp
 
 import (
+	"crypto/ed25519"
 	"crypto/hmac"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -83,17 +85,73 @@ func Verify(initData, botToken string, maxAge time.Duration, now time.Time) (Use
 	return u, nil
 }
 
+// TelegramKey is Telegram's own public key for mini app launch data ("validating data for third-party use" in the
+// Bot API documentation). A variable only so tests can sign with a key of their own.
+var TelegramKey = mustKey("e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d")
+
+func mustKey(h string) ed25519.PublicKey {
+	b, err := hex.DecodeString(h)
+	if err != nil || len(b) != ed25519.PublicKeySize {
+		panic("tgapp: bad public key")
+	}
+	return b
+}
+
+// ErrOldApp means the launch data lacks Telegram's own signature: the Telegram app is from before late 2024.
+var ErrOldApp = errors.New("update your Telegram app: this version does not send the signature admins need")
+
+// VerifyTelegram checks the signature Telegram itself puts on the launch data (Ed25519). Unlike the hash, it cannot
+// be made with the bot token, so a leaked token is not enough to pass for an admin. Call Verify as well: it checks
+// the age and reads the user.
+func VerifyTelegram(initData, botToken string) error {
+	id, _, ok := strings.Cut(botToken, ":")
+	if !ok || id == "" {
+		return ErrNoToken
+	}
+	vals, err := url.ParseQuery(initData)
+	if err != nil {
+		return ErrBad
+	}
+	got := strings.TrimRight(vals.Get("signature"), "=")
+	if got == "" {
+		return ErrOldApp
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(got)
+	if err != nil || len(sig) != ed25519.SignatureSize || !ed25519.Verify(TelegramKey, signedText(id, vals), sig) {
+		return ErrBad
+	}
+	return nil
+}
+
+func signedText(botID string, vals url.Values) []byte {
+	var lines []string
+	for k, v := range vals {
+		if k != "hash" && k != "signature" {
+			lines = append(lines, k+"="+v[0])
+		}
+	}
+	sort.Strings(lines)
+	return []byte(botID + ":WebAppData\n" + strings.Join(lines, "\n"))
+}
+
 func mac(key, msg []byte) []byte {
 	h := hmac.New(sha256.New, key)
 	h.Write(msg)
 	return h.Sum(nil)
 }
 
-// Sign builds valid initData for a user. Real launch data comes from Telegram; this exists so tests and
-// local tools can act as a Telegram client.
-func Sign(botToken string, u User, at time.Time) string {
+// Sign builds launch data the way the holder of the bot token can. Real launch data comes from Telegram; this exists
+// so tests and local tools can act as a Telegram client. It has no Telegram signature, so it never passes for an admin.
+func Sign(botToken string, u User, at time.Time) string { return SignWith(nil, botToken, u, at) }
+
+// SignWith also adds a signature made with key, for tests that put their own public key in TelegramKey.
+func SignWith(key ed25519.PrivateKey, botToken string, u User, at time.Time) string {
 	j, _ := json.Marshal(u)
 	vals := url.Values{"auth_date": {strconv.FormatInt(at.Unix(), 10)}, "query_id": {"AAH-test"}, "user": {string(j)}}
+	if key != nil {
+		id, _, _ := strings.Cut(botToken, ":")
+		vals.Set("signature", base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, signedText(id, vals))))
+	}
 	var lines []string
 	for k, v := range vals {
 		lines = append(lines, k+"="+v[0])

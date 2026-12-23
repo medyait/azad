@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.7.1`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.8.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -37,7 +37,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 - **دامنه و SSL از منوی `azad`:** در بخش «NETWORK / SECURITY» برای هر دو بخش جدا آیتم هست: «Panel domain + SSL» (آدرسی که پنل با آن باز می‌شود) و «Subscription domain + SSL» (آدرس مشتری‌ها)، هرکدام با ایمیل و توکن اختیاری Cloudflare. «Remove subscription domain» دامنهٔ اشتراک و تنظیم گواهی‌اش را برمی‌دارد. «Show domains and security» دامنه‌ها، لیست مجاز، bind و وضعیت 2FA را نشان می‌دهد. اگر خودت را قفل کردی: «Turn off 2FA» و «Open panel port to all IPs».
 
-- **بکاپ رمزدار:** `AZAD_BACKUP_PASS=xxx azad backup` (AES-256). بکاپ خودکار روزانه (۷ نسخهٔ آخر) و اختیاری ارسال به ادمین‌ها در تلگرام.
+- **بکاپ رمزدار:** `AZAD_BACKUP_PASS=رمز azad backup` (حداقل ۱۰ کاراکتر، AES-256-GCM، فایل `.azb`). بکاپ خودکار روزانه روی سرور (۷ نسخهٔ آخر) و، اگر رمز بکاپ تلگرام را گذاشته باشی، ارسال نسخهٔ قفل‌شده به ادمین‌ها. فایل‌های قدیمی `.enc` و `.db.gz` هم هنوز بازیابی می‌شوند.
 - **چک بکاپ:** `azad restore --check فایل` فایل را در یک نسخهٔ موقت باز می‌کند (integrity_check، سازگاری با اسکیمای فعلی، شمارش ردیف‌ها، وجود لاگین ادمین) و به سرویس کاری ندارد. `azad restore فایل` هم همین چک را قبل از متوقف کردن سرویس انجام می‌دهد؛ اگر فایل خراب باشد سرویس خاموش نمی‌شود. بکاپ روزانه هم بلافاصله بعد از ساخت چک می‌شود و اگر قابل استفاده نباشد ادمین‌ها خبردار می‌شوند.
 - **لینک اشتراک جدید:** در صفحهٔ اینباندها، دکمهٔ 🔗 ردیف کاربر. لینک قبلی همان لحظه از کار می‌افتد، اتصال‌های فعلی قطع نمی‌شوند، و اگر مشتری تلگرام داشته باشد لینک جدید برایش فرستاده می‌شود.
 - **انتقال:** `azad migrate root@NEW_IP` → سرور جدید را نصب می‌کند و دیتابیس را بازیابی می‌کند. بعد DNS را عوض کنید؛ لینک اشتراک کاربران با همان دامنه ثابت می‌ماند.
@@ -80,7 +80,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 - **اتصال ادمین:** در تنظیمات آیدی عددی یا `@username` بگذارید (عدد را با `/id` در بات بگیرید). هر ادمین باید یک بار در بات Start بزند. دکمهٔ «تست اتصال ادمین‌ها» دلیل واقعی خطا را نشان می‌دهد. `@username` با اولین پیام آن اکانت به بات به آیدی عددی تبدیل می‌شود.
 - هر دسته در پنل → تنظیمات قابل خاموش‌کردن است.
 - **مینی‌اپ:** روی پورت اشتراک (`sub_port`) و مسیر تصادفی `tg_app_path` سرو می‌شود؛ آدرس کامل در پنل → تنظیمات است و به‌صورت دکمهٔ منو در بات ظاهر می‌شود. نیاز دارد: توکن بات، `server_domain` و گواهی (HTTPS). مشتری: سرویس‌ها، QR، تمدید و خرید پلن. ادمین (ID در `bot_admin_ids`): نمای کلی، تأیید/رد سفارش، کاربران، آنلاین‌ها. تنظیمات، WARP، بکاپ و ویرایش اینباند عمداً در مینی‌اپ نیست.
-- هویت کاربر در هر درخواست از `initData` تلگرام (امضای HMAC با توکن بات) تأیید می‌شود؛ نشست/کوکی ندارد. تلگرام برای مینی‌اپ HTTPS می‌خواهد؛ اگر روی پورت ۲۰۸۳ باز نشد، پشت پراکسی روی ۴۴۳ یا پورت‌های ۸۴۴۳ بگذارید (`sub_port`).
+- هویت کاربر در هر درخواست از `initData` تلگرام (امضای HMAC با توکن بات؛ برای مدیر، امضای Ed25519 خود تلگرام هم) تأیید می‌شود؛ نشست/کوکی ندارد. مدیر باید تلگرامِ به‌روز داشته باشد. تلگرام برای مینی‌اپ HTTPS می‌خواهد؛ اگر روی پورت ۲۰۸۳ باز نشد، پشت پراکسی روی ۴۴۳ یا پورت‌های ۸۴۴۳ بگذارید (`sub_port`).
 - رسید پرداخت هنوز به‌صورت عکس در چت بات فرستاده می‌شود.
 
 ## چند مدیر و تست SNI
@@ -126,7 +126,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 - **هنوز نیست:** ادبلاک و WARP روی نود، آپدیت Xray نود از پنل، هشدار تلگرام وقتی نودی قطع می‌شود. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
 
 ## امنیت
-مسیر تصادفی پنل، رمز PBKDF2، سشن امضاشده + کوکی Strict، محافظت CSRF، rate-limit لاگین، تأیید checksum پنل و Xray در نصاب،
+مسیر تصادفی پنل، رمز PBKDF2، نشست روی سرور + کوکی Strict، محافظت CSRF، rate-limit لاگین، تأیید checksum پنل و Xray در نصاب،
 بلاک IP‌های خصوصی روی هستهٔ Xray (جلوگیری از دسترسی کاربران به متادیتای AWS و شبکهٔ داخلی)، و بلاک BitTorrent.
 تأیید سفارش idempotent است (یک سفارش دو بار تحویل نمی‌شود).
 
@@ -136,16 +136,28 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 - **دامنهٔ پنل جدا از دامنهٔ اشتراک.** در «دامنهٔ اشتراک» یک دامنهٔ دیگر بگذار (مثلاً `sub.example.com`). لینک اشتراک، لینک مستقیم، QR، مینی‌اپ تلگرام و راهنمای اینباند با همین دامنه ساخته می‌شوند و دامنه یا IP پنل در هیچ چیزِ دیدنیِ مشتری نمی‌آید. گواهی: `azad ssl --domain sub.example.com --sub` (یا موقع نصب `--sub-domain`). این گواهی برای پورت اشتراک و اینباندهای TLS استفاده می‌شود و گواهی پنل فقط برای پورت پنل می‌ماند. نودها و دستور نصب نود از دامنهٔ پنل استفاده می‌کنند. پیشنهاد: دامنهٔ اشتراک را پشت Cloudflare (ابر نارنجی) بگذار و دامنهٔ پنل را بدون پروکسی نگه دار، یا اصلاً دامنه نده و پنل را فقط با IP مجاز باز کن.
 - **ورود دومرحله‌ای (TOTP) برای مدیر اصلی.** کد ۶ رقمی از Google Authenticator، Aegis، 2FAS و مشابه. هر کد فقط یک بار پذیرفته می‌شود. ۸ کد بازیابی فقط یک بار نشان داده می‌شود. حدس‌زدن کد هم از هر IP و هم کلی محدود است. خاموش‌کردن از پنل رمز و یک کد می‌خواهد. اگر گوشی و کدهای بازیابی را گم کردی: `azad setting -no-2fa` روی سرور. اعضای تیم کد نمی‌خواهند.
-- **لیست IP مجاز برای پورت پنل.** هر خط یک IP یا بازه. بقیه حتی گواهی پنل را نمی‌بینند، چون اتصالشان قبل از TLS بسته می‌شود. خود سرور و نودهای ثبت‌شده همیشه مجازند. پنل جلوی قفل‌کردن خودت را می‌گیرد: ذخیره فقط از IPی ممکن است که توی لیست باشد. از CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"` و برای برداشتن `-panel-allow off`.
+- **لیست IP مجاز برای پورت پنل.** هر خط یک IP یا بازه. بقیه حتی گواهی پنل را نمی‌بینند، چون اتصالشان قبل از TLS بسته می‌شود. خود سرور همیشه مجاز است و نودهای ثبت‌شده فقط به API نودها می‌رسند. اگر nginx یا پراکسی دیگری روی همین سرور جلوی پنل است، آدرسش را در «پراکسی‌های مورد اعتماد» بگذار، وگرنه با روشن‌بودن لیست، درخواست‌هایش رد می‌شوند. پنل جلوی قفل‌کردن خودت را می‌گیرد: ذخیره فقط از IPی ممکن است که توی لیست باشد. از CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"` و برای برداشتن `-panel-allow off`.
 - **آدرس شنود (bind).** `-panel-bind 127.0.0.1` پنل را فقط از خود سرور باز می‌کند (تونل SSH یا ریورس‌پروکسی). پورت اشتراک و مینی‌اپ دست نمی‌خورند. نودها هم دیگر به پنل نمی‌رسند، پس با نود ترکیبش نکن. تغییرش ری‌استارت می‌خواهد. برداشتن: `-panel-bind all`.
 - **بلاک ایران روی سرور (اختیاری، پیش‌فرض خاموش).** دو قانون روی Xray: `geoip:ir` و `domain:ir` به بلک‌هول. روی نودها هم اعمال می‌شود. برنامه‌هایی که خودشان مسیر ایران را مستقیم می‌فرستند (Happ و INCY با پروفایل مسیریابی) اصلاً چیزی به اینجا نمی‌فرستند. بقیه سایت‌های ایرانی را باز نمی‌کنند. سایت‌های غیر `.ir` که روی سرور ایران هستند بلاک نمی‌شوند.
 - **هشدار پورت باز.** پنل ۲۴ ساعت اخیر را به یاد دارد: اگر IPهای عمومیِ ناشناس به پورت پنل وصل شده باشند هشدار قرمز می‌دهد (گواهی دامنهٔ پنل را دیده‌اند). اگر لیست مجاز کار کرده باشد، تعداد ردشده‌ها را نشان می‌دهد. هشدارهای دیگر: 2FA خاموش، پنل بدون HTTPS، دامنهٔ مشترک پنل و اشتراک، دامنهٔ اشتراک بدون گواهی جدا.
+
+### تغییرهای امنیتی ۲٫۸٫۰
+- **نشست روی سرور است.** مرورگر فقط یک توکن تصادفی دارد و دیتابیس فقط هش آن را نگه می‌دارد. خروج، تغییر رمز و روشن‌کردن 2FA نشست را همان لحظه می‌بندد. در **تنظیمات ← امنیت ← نشست‌های باز** می‌شود بقیهٔ دستگاه‌ها را خارج کرد.
+- **تأیید دوبارهٔ رمز.** تغییر رمز، نام کاربری، توکن بات، ادمین‌های تلگرام، اطلاعات کارت و رمز بکاپ، گرفتن بکاپ، ساخت حساب تیم و توکن نود، رمز (و کد 2FA اگر روشن باشد) را دوباره می‌خواهند. تا ۱۰ دقیقه دیگر پرسیده نمی‌شود.
+- **بکاپ همیشه بدون نشست، و بیرون از سرور همیشه قفل.** فایل دانلودی از پنل و فایل تلگرام با رمز خودت قفل می‌شوند (AES-256-GCM، پسوند `.azb`). تا رمز بکاپ تلگرام را نگذاری چیزی به تلگرام فرستاده نمی‌شود.
+- **مینی‌اپ مدیر** علاوه بر توکن بات، امضای خود تلگرام را هم می‌خواهد؛ پس توکن لو رفته به‌تنهایی دسترسی مدیر نمی‌دهد. کلید خصوصی Reality به مینی‌اپ نمی‌رود. کل بخش مدیریت مینی‌اپ را می‌شود خاموش کرد.
+- **هستهٔ Xray دیگر نمی‌نویسد چه کسی از کجا به کدام سایت وصل شد.** لاگ قدیمی که این‌ها را داشت با اولین اجرا خالی می‌شود.
+- **نود** فقط به API نودها می‌رسد، نه به صفحهٔ ورود؛ و عددهای ترافیکش سقف دارد.
+- **پورت اشتراک** به هر آدرس ناشناخته یک جواب یکسان ۴۰۴ می‌دهد.
+
+**بعد از آپدیت از نسخه‌های قبل از ۲٫۸٫۰:** همه یک بار باید دوباره وارد شوند. اگر قبلاً بکاپ بدون رمز به تلگرام یا جای دیگری رفته، آن فایل‌ها را پاک کن، توکن بات را در BotFather عوض کن، رمز پنل را عوض کن و 2FA را یک بار خاموش و دوباره روشن کن.
 
 **محدودیت‌ها (صادقانه):**
 - فایروال Security Group در AWS لایهٔ اولِ واقعی است: پورت پنل را برای همه به‌جز IP خودت ببند. لیست مجاز لایهٔ دوم است و جایگزینش نمی‌شود.
 - هشدار «پورت باز» شاهدِ دیدن است، نه اسکن از بیرون. با ری‌استارت پنل صفر می‌شود و چیزی را که هنوز کسی نزده نمی‌بیند.
 - IP خروجی یک نود ممکن است با آدرسی که ثبت کرده‌ای فرق کند. آن‌وقت دستی به لیست اضافه‌اش کن.
 - 2FA فقط مدیر اصلی را می‌گیرد، نه اعضای تیم. پیام «کد لازم است» در لاگین نشان می‌دهد رمز درست بوده.
+- مینی‌اپ مدیر: کسی که توکن بات را دارد می‌تواند مدیر را به صفحهٔ جعلی بکشاند و دادهٔ امضاشده‌اش را تا ۲ ساعت استفاده کند. اگر توکن لو رفت همان لحظه عوضش کن.
 - راز TOTP در همان دیتابیسی است که هش رمز هست؛ کسی که دیتابیس را بردارد هر دو را دارد.
 - این بسته را در مرورگر واقعی، تلگرام واقعی و روی AWS واقعی نیازموده‌ام (بخش «وضعیت تست»).
 
@@ -201,7 +213,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.7.1`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.8.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -228,7 +240,7 @@ If Azad is already installed and you run the installer again, your password and 
 
 - **Domains and SSL from the `azad` menu:** under "NETWORK / SECURITY" each part has its own item: "Panel domain + SSL" (the address the panel opens on) and "Subscription domain + SSL" (the address customers meet), each with an email and an optional Cloudflare token. "Remove subscription domain" clears the subscription domain and its certificate setting. "Show domains and security" prints the domains, the allowlist, the bind address and whether 2FA is on. If you locked yourself out: "Turn off 2FA" and "Open panel port to all IPs".
 
-- **Encrypted backup:** `AZAD_BACKUP_PASS=xxx azad backup` (AES-256). A daily automatic backup (last 7 kept) and optional delivery to the admins on Telegram.
+- **Encrypted backup:** `AZAD_BACKUP_PASS=xxx azad backup` (at least 10 characters, AES-256-GCM, an `.azb` file). A daily automatic backup on the server (last 7 kept) and, once you set a Telegram backup password, a locked copy to the admins. Older `.enc` and `.db.gz` files can still be restored.
 - **Backup check:** `azad restore --check file` opens the file in a temporary copy (integrity_check, compatibility with the current schema, row counts, an admin login exists) and does not touch the service. `azad restore file` runs the same check before stopping the service; if the file is damaged the service is not stopped. The daily backup is checked right after it is made, and the admins are told if it is unusable.
 - **New subscription link:** the 🔗 button on a client row on the Inbounds page. The old link stops working at once, current connections are not cut, and if the customer has Telegram the new link is sent to them.
 - **Migration:** `azad migrate root@NEW_IP` installs the new server and restores the database there. Then change DNS; users' subscription links stay the same because the domain is the same.
@@ -270,7 +282,7 @@ After installing, go to the panel → Settings: bot token, admin IDs, card detai
 - **Admin connection:** in Settings enter the numeric ID or `@username` (get the number with `/id` in the bot). Every admin must press Start in the bot once. The "Test admin connection" button shows the real reason for a failure. An `@username` becomes a numeric ID with that account's first message to the bot.
 - Each group can be turned off under Panel → Settings.
 - **Mini app:** served on the subscription port (`sub_port`) under the random path `tg_app_path`; the full address is in Panel → Settings and appears as the menu button in the bot. It needs: a bot token, `server_domain` and a certificate (HTTPS). Customer: services, QR, renew and buying a plan. Admin (ID in `bot_admin_ids`): overview, approving/rejecting orders, users, online users. Settings, WARP, backup and inbound editing are deliberately not in the mini app.
-- The user's identity is verified on every request from Telegram's `initData` (an HMAC signature with the bot token); there is no session or cookie. Telegram requires HTTPS for a mini app; if it does not open on port 2083, put it behind a proxy on 443 or use port 8443 (`sub_port`).
+- The user's identity is verified on every request from Telegram's `initData` (an HMAC signature with the bot token and, for an admin, Telegram's own Ed25519 signature); there is no session or cookie. An admin needs an up-to-date Telegram app. Telegram requires HTTPS for a mini app; if it does not open on port 2083, put it behind a proxy on 443 or use port 8443 (`sub_port`).
 - The payment receipt is still sent as a photo in the bot chat.
 
 ## Team accounts and the SNI test
@@ -316,7 +328,7 @@ After installing, go to the panel → Settings: bot token, admin IDs, card detai
 - **Not there yet:** ad blocking and WARP on a node, updating a node's Xray from the panel, a Telegram alert when a node goes down, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
 
 ## Security
-A random panel path, PBKDF2 passwords, a signed session + a Strict cookie, CSRF protection, a login rate limit, checksum verification of the panel and Xray in the installer,
+A random panel path, PBKDF2 passwords, server-side sessions + a Strict cookie, CSRF protection, a login rate limit, checksum verification of the panel and Xray in the installer,
 blocking private IPs on the Xray core (so users cannot reach AWS metadata or the internal network), and a BitTorrent block.
 Order approval is idempotent (an order is never delivered twice).
 
@@ -326,16 +338,28 @@ All of it is under **Settings → Security**, and none of it is forced on you. T
 
 - **Panel domain apart from the subscription domain.** Set a different domain as the "subscription domain" (say `sub.example.com`). Subscription links, direct links, QR codes, the Telegram mini app and the inbound form hints are built with it, so the panel's domain or IP appears in nothing a customer can see. Certificate: `azad ssl --domain sub.example.com --sub` (or `--sub-domain` at install time). It serves the subscription port and TLS inbounds; the panel certificate stays on the panel port only. Nodes and the node install command use the panel domain. Suggestion: put the subscription domain behind Cloudflare (orange cloud) and keep the panel domain unproxied, or give the panel no domain at all and open it only from allowed IPs.
 - **Two-factor login (TOTP) for the owner.** A 6-digit code from Google Authenticator, Aegis, 2FAS and the like. Each code is accepted once. 8 recovery codes are shown a single time. Guessing is limited per IP and overall. Turning it off from the panel needs the password and a code. If you lose the phone and the recovery codes: `azad setting -no-2fa` on the server. Team members are not asked for a code.
-- **Allowed IPs for the panel port.** One IP or range per line. Anyone else does not even see the panel certificate: their connection is closed before TLS. The server itself and registered nodes are always allowed. The panel refuses a list that would lock you out: it can only be saved from an address inside it. From the CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"`, and `-panel-allow off` to clear it.
+- **Allowed IPs for the panel port.** One IP or range per line. Anyone else does not even see the panel certificate: their connection is closed before TLS. The server itself is always allowed; registered nodes reach only the agents' API. If nginx or another proxy on this server stands in front of the panel, list its address under "trusted proxies", or its requests are refused while the list is on. The panel refuses a list that would lock you out: it can only be saved from an address inside it. From the CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"`, and `-panel-allow off` to clear it.
 - **Listen address (bind).** `-panel-bind 127.0.0.1` opens the panel to this machine only (SSH tunnel or a reverse proxy). The subscription port and the mini app are not affected. Nodes cannot reach the panel either, so do not combine it with nodes. Changing it needs a restart. Clear it with `-panel-bind all`.
 - **Refuse Iran on the server (optional, off by default).** Two Xray rules, `geoip:ir` and `domain:ir`, to the blackhole. It reaches nodes too. Apps that route Iranian traffic direct by themselves (Happ and INCY with the routing profile) never send it here. Everyone else cannot open Iranian sites. Sites outside `.ir` that are hosted in Iran are not blocked.
 - **Open-port warning.** The panel remembers the last 24 hours: if unknown public IPs connected to the panel port it warns in red (they saw the panel domain's certificate). If the allowlist is working it shows how many strangers were turned away. Other warnings: 2FA off, panel without HTTPS, panel and subscription on one domain, a separate subscription domain without its own certificate.
+
+### Security changes in 2.8.0
+- **Sessions live on the server.** The browser holds a random token and the database only its hash. Signing out, a new password and switching 2FA on end sessions at once. **Settings → Security → Open sessions** signs other devices out.
+- **The password is asked again** for a new password, username, bot token, Telegram admins, card details or backup password, for downloading a backup, and for creating team accounts and node tokens (plus the 2FA code when it is on). It is not asked again for 10 minutes.
+- **A backup never holds a login, and is always locked once it leaves the server.** The file downloaded from the panel and the one sent to Telegram are locked with your password (AES-256-GCM, `.azb`). Nothing is sent to Telegram until you set a backup password.
+- **The mini app's admin section** needs Telegram's own signature as well as the bot token, so a leaked token alone does not make anyone an admin. The Reality private key is not sent to the mini app. The whole admin section can be switched off.
+- **The Xray core no longer records who connected from where to which site.** An old log that held this is emptied at the first start.
+- **A node** reaches only the agents' API, not the login page, and the traffic numbers it sends have a ceiling.
+- **The subscription port** gives the same 404 to every unknown address.
+
+**After updating from a version before 2.8.0:** everyone signs in again once. If an unlocked backup ever went to Telegram or elsewhere, delete those files, replace the bot token in BotFather, change the panel password, and switch 2FA off and on again.
 
 **Limits (honestly):**
 - The cloud Security Group is the real first layer: close the panel port to everyone except your own IP. The allowlist is the second layer and does not replace it.
 - The open-port warning is evidence of what connected, not a scan from outside. It resets when the panel restarts and cannot see what nobody has tried yet.
 - A node's outgoing IP can differ from the address you registered. Then add it to the list by hand.
 - 2FA covers the owner, not team members. The "code needed" answer at login shows that the password was right.
+- Mini app admin: whoever holds the bot token can lure an admin to a fake page and use the signed data for up to 2 hours. If the token leaks, replace it at once.
 - The TOTP secret sits in the same database as the password hash; whoever takes the database has both.
 - This package has not been tried in a real browser, a real Telegram or on a real AWS server (see "Test status").
 

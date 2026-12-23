@@ -118,10 +118,10 @@ func TestSNILinkVisitorSendsResultOwnerSeesIt(t *testing.T) {
 	if strings.Contains(string(b), "<script>") || strings.Contains(string(b), " style=") || strings.Contains(string(b), " onclick") {
 		t.Error("the page must not carry inline script or style")
 	}
-	if c, b, _ = e.anon.do("GET", "/ta/t.js", nil); c != 200 || !strings.Contains(string(b), "X-Requested-With") {
+	if c, b, _ = e.anon.do("GET", "/t/"+e.token+"/a/t.js", nil); c != 200 || !strings.Contains(string(b), "X-Requested-With") {
 		t.Fatalf("script: %d", c)
 	}
-	if c, _, _ = e.anon.do("GET", "/ta/index.html", nil); c != 404 {
+	if c, _, _ = e.anon.do("GET", "/t/"+e.token+"/a/index.html", nil); c != 404 {
 		t.Errorf("index.html must only be reachable through a link, got %d", c)
 	}
 
@@ -408,7 +408,7 @@ func TestSNILinkLifecycleAndLimits(t *testing.T) {
 			t.Fatalf("wrong link %d: %d", i, c)
 		}
 	}
-	if c, _ := e.visit("GET", "/t/"+e.token+"/info", nil, "5.208.9.9"); c != 429 {
+	if c, _ := e.visit("GET", "/t/"+e.token+"/info", nil, "5.208.9.9"); c != 404 {
 		t.Errorf("after too many wrong links: %d", c)
 	}
 	if c, _ := e.visit("GET", "/t/"+e.token+"/info", nil, "5.208.9.10"); c != 200 {
@@ -435,7 +435,7 @@ func TestSNILinkLifecycleAndLimits(t *testing.T) {
 	before := rows()
 	c, b, _ := e.do("DELETE", "/secret/api/sni/links/"+itoa(e.id), nil)
 	mustCode(t, 200, c, b)
-	if c, k := info(); c != 404 || k != "unknown" {
+	if c, k := info(); c != 404 || k != "" {
 		t.Errorf("deleted link: %d %q", c, k)
 	}
 	if rows() != before || before == 0 {

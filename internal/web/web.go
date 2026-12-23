@@ -4,6 +4,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"embed"
 	"encoding/base64"
@@ -64,42 +65,6 @@ type Server struct {
 	exp     exposure   // who has touched the panel port
 	nodeIPs nodeAddrCache
 	totpMu  sync.Mutex // one two-factor check at a time, so a code cannot be used twice by two requests
-}
-
-// ---------- login rate limiting ----------
-
-type limiter struct {
-	mu   sync.Mutex
-	fail map[string][]time.Time
-}
-
-func (l *limiter) blocked(ip string) bool { return l.blockedN(ip, 5*time.Minute, 5) }
-
-// blockedN is true once key has max failures inside the window.
-func (l *limiter) blockedN(ip string, win time.Duration, max int) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	cut := time.Now().Add(-win)
-	var keep []time.Time
-	for _, t := range l.fail[ip] {
-		if t.After(cut) {
-			keep = append(keep, t)
-		}
-	}
-	if l.fail == nil {
-		l.fail = map[string][]time.Time{}
-	}
-	l.fail[ip] = keep
-	return len(keep) >= max
-}
-
-func (l *limiter) hit(ip string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.fail == nil {
-		l.fail = map[string][]time.Time{}
-	}
-	l.fail[ip] = append(l.fail[ip], time.Now())
 }
 
 // ---------- helpers ----------
@@ -195,7 +160,10 @@ func (s *Server) panelMux() http.Handler {
 	g := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guard(h)) } // owner only
 	gp := func(perm, p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guardPerm(perm, h)) }
 	ga := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.guardFor(nil, h)) } // any account
+	gs := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, s.sudo(h)) }          // owner, password confirmed recently
 	ga("POST /api/logout", s.logout)
+	g("POST /api/sudo", s.postSudo)
+	g("POST /api/sessions/end-others", s.endOtherSessions)
 	ga("GET /api/me", s.me)
 	ga("POST /api/me/password", s.myPassword)
 	gp(service.PermView, "GET /api/status", s.status)
@@ -214,9 +182,9 @@ func (s *Server) panelMux() http.Handler {
 	g("DELETE /api/inbounds/{id}", s.deleteInbound)
 	gp(service.PermView, "GET /api/nodes/brief", s.nodeBrief)
 	g("GET /api/nodes", s.listNodes)
-	g("POST /api/nodes", s.createNode)
+	gs("POST /api/nodes", s.createNode)
 	g("PUT /api/nodes/{id}", s.updateNode)
-	g("POST /api/nodes/{id}/token", s.rotateNodeToken)
+	gs("POST /api/nodes/{id}/token", s.rotateNodeToken)
 	g("POST /api/nodes/{id}/update", s.updateNodeAgent)
 	g("DELETE /api/nodes/{id}", s.deleteNode)
 	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
@@ -244,19 +212,19 @@ func (s *Server) panelMux() http.Handler {
 	g("DELETE /api/sni/links/{id}", s.sniLinkDelete)
 	g("GET /api/sni/runs", s.sniRuns)
 	g("GET /api/staff", s.listStaff)
-	g("POST /api/staff", s.createStaff)
-	g("PUT /api/staff/{id}", s.updateStaff)
+	gs("POST /api/staff", s.createStaff)
+	gs("PUT /api/staff/{id}", s.updateStaff)
 	g("DELETE /api/staff/{id}", s.deleteStaff)
 	g("GET /api/audit", s.auditList)
 	g("GET /api/security", s.securityState)
-	g("POST /api/security/access", s.securityAccess)
-	g("POST /api/security/2fa/setup", s.twoFASetup)
-	g("POST /api/security/2fa/enable", s.twoFAEnable)
+	gs("POST /api/security/access", s.securityAccess)
+	gs("POST /api/security/2fa/setup", s.twoFASetup)
+	gs("POST /api/security/2fa/enable", s.twoFAEnable)
 	g("POST /api/security/2fa/disable", s.twoFADisable)
 	g("GET /api/settings", s.getSettings)
 	g("POST /api/settings", s.postSettings)
 	g("POST /api/bot/test", s.testBot)
-	g("GET /api/backup", s.backup)
+	gs("POST /api/backup", s.backup)
 	g("POST /api/xray/restart", s.restartXray)
 	g("GET /api/warp", s.getWarp)
 	g("POST /api/warp/provision", s.provisionWarp)
@@ -269,17 +237,8 @@ func (s *Server) panelMux() http.Handler {
 	return mux
 }
 
-// subPath returns a normalized public subscription prefix (without a trailing slash).
-func (s *Server) subPath() string {
-	p := strings.Trim(s.St.Setting("sub_path"), "/")
-	if p == "" {
-		p = "sub"
-	}
-	return "/" + p
-}
-
 func (s *Server) panelHandler() http.Handler {
-	base := normBase(s.St.Setting("web_base"))
+	base := s.panelBase()
 	root := http.NewServeMux()
 	if base == "" {
 		root.Handle("/", s.panelMux())
@@ -292,14 +251,14 @@ func (s *Server) panelHandler() http.Handler {
 func (s *Server) SubscriptionHandler() http.Handler {
 	root := http.NewServeMux()
 	p := s.subPath()
-	root.HandleFunc("GET "+p+"/{id}", s.sub)
-	root.HandleFunc("GET "+p+"/{id}/qr.png", s.subQR)
+	root.Handle("GET "+p+"/{id}", secure(http.HandlerFunc(s.sub)))
+	root.Handle("GET "+p+"/{id}/qr.png", secure(http.HandlerFunc(s.subQR)))
 	s.mountTester(root) // SNI test links: public, so they live here and not under the panel's secret path
 	if h := s.tgHandler(); h != nil {
 		base := s.tgBase()
-		root.Handle(base+"/", http.StripPrefix(base, h))
+		root.Handle(base+"/", http.StripPrefix(base, secure(h)))
 	}
-	return secure(root)
+	return quiet404(root)
 }
 
 // Handler keeps a combined handler for tests and compatibility; production uses separate listeners.
@@ -308,7 +267,6 @@ func (s *Server) Handler() http.Handler {
 	root.Handle("/", s.panelHandler())
 	root.Handle(s.subPath()+"/", s.SubscriptionHandler())
 	root.Handle("/t/", s.SubscriptionHandler())
-	root.Handle("/ta/", s.SubscriptionHandler())
 	if b := s.tgBase(); b != "" { // the mini app lives on the public listener
 		root.Handle(b+"/", s.SubscriptionHandler())
 	}
@@ -321,7 +279,7 @@ func (s *Server) Run(ctx context.Context) error {
 	if subPort == panelPort {
 		return fmt.Errorf("panel port and subscription port must be different")
 	}
-	base := normBase(s.St.Setting("web_base"))
+	base := s.panelBase()
 	// panel_bind keeps the panel on one address (127.0.0.1 behind a tunnel or reverse proxy, a VPN address).
 	// The subscription listener always serves everyone: customers must reach it.
 	bind := strings.TrimSpace(s.St.Setting("panel_bind"))
@@ -425,51 +383,57 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, errors.New("bad request"))
 		return
 	}
-	ip := s.clientIP(r)
-	if s.lim.blocked(ip) {
-		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
-		return
-	}
 	var req struct{ Username, Password, Code string }
 	if !readJSON(w, r, &req) {
+		return
+	}
+	ip := s.clientIP(r)
+	key := ipKey(ip)
+	if !s.lim.take(key, loginWindow, loginMax) {
+		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
 		return
 	}
 	// Two password checks every time, whoever is asked about, so the time taken does not tell which
 	// usernames exist.
 	ownerHash := s.St.Setting("password_hash")
 	okOwner := req.Username == s.St.Setting("username")
-	ownerPass := auth.CheckPassword(req.Password, ownerHash)
 	st, serr := s.St.StaffByName(req.Username)
 	staffHash := ownerHash
 	if serr == nil {
 		staffHash = st.PasswordHash
 	}
-	staffPass := auth.CheckPassword(req.Password, staffHash)
-	var tok string
+	pass := checkPassword(r.Context(), req.Password, ownerHash, staffHash)
+	var who string
 	switch {
-	case okOwner && ownerPass:
+	case okOwner && pass[0]:
+		s.lim.forgive(key)
 		// With two-factor login on, the right password is only the first step. The answer to a missing or wrong
 		// code says so ("need2fa") and counts against the limiter, so the code cannot be guessed.
 		if s.twoFAOn() && !s.twoFAGate(w, req.Code, ip, true) {
 			return
 		}
-		tok = ownerToken(req.Username)
-	case !okOwner && serr == nil && st.Enable && staffPass:
-		tok = staffToken(st)
+		if auth.NeedsRehash(ownerHash) { // made with an older, cheaper setting
+			_ = s.St.SetSetting("password_hash", auth.HashPassword(req.Password))
+		}
+		who = ownerToken(req.Username)
+	case !okOwner && serr == nil && st.Enable && pass[1]:
+		s.lim.forgive(key)
+		if auth.NeedsRehash(st.PasswordHash) {
+			st.PasswordHash = auth.HashPassword(req.Password)
+			_ = s.St.SaveStaff(st, false)
+		}
+		who = staffToken(st)
 		s.St.NoteStaffLogin(st.ID)
-		s.St.Audit("staff:"+st.Username, "login", s.clientIP(r))
+		s.St.Audit("staff:"+st.Username, "login", ip)
 	default:
-		s.lim.hit(ip)
 		time.Sleep(500 * time.Millisecond)
 		fail(w, 401, errors.New("wrong username or password"))
 		return
 	}
-	s.setSession(w, tok)
-	writeJSON(w, 200, map[string]bool{"ok": true})
-}
-
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
+	if err := s.setSession(w, r, who); err != nil {
+		fail(w, 500, err)
+		return
+	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
@@ -480,7 +444,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	_ = s.St.DB.QueryRow("SELECT count(*) FROM clients WHERE enable=1").Scan(&nActive)
 	_ = s.St.DB.QueryRow("SELECT count(*) FROM orders WHERE status='review'").Scan(&nOrd)
 	var up, down int64
-	_ = s.St.DB.QueryRow("SELECT coalesce(sum(up),0), coalesce(sum(down),0) FROM clients").Scan(&up, &down)
+	_ = s.St.DB.QueryRow("SELECT CAST(min(total(up),9e18) AS INTEGER), CAST(min(total(down),9e18) AS INTEGER) FROM clients").Scan(&up, &down)
 	writeJSON(w, 200, map[string]any{
 		"xrayRunning": s.X.Running(), "xrayError": s.X.LastError(), "inbounds": nIn, "clients": nCl, "activeClients": nActive,
 		"ordersInReview": nOrd, "up": up, "down": down, "version": s.Version, "tls": s.Svc.TLSEnabled(),
@@ -587,9 +551,9 @@ func (s *Server) listInbounds(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if p, ok := principalOf(r); ok && !p.Owner {
+	if p, ok := principalOf(r); !ok || !p.Owner {
 		for i := range v {
-			v[i].RealityPriv = "" // the private key never leaves the owner's session
+			v[i].RealityPriv = "" // the private key never leaves the owner's panel session: not to staff, not to the mini app
 		}
 	}
 	writeJSON(w, 200, v)
@@ -715,13 +679,9 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 	if !hasLimit {
 		c.IPLimit = s.St.SettingInt("default_ip_limit", 0)
 	}
-	c.ID, c.Up, c.Down = 0, 0, 0
-	if c.TotalBytes < 0 || c.Expiry < 0 {
-		fail(w, 400, errors.New("negative values are not allowed"))
-		return
-	}
+	c.ID, c.Up, c.Down, c.Shared = 0, 0, 0, false // a shared quota only comes from a plan with locations
 	if err := s.Svc.CreateClient(&c); err != nil {
-		if strings.Contains(err.Error(), "UNIQUE") {
+		if errors.Is(err, service.ErrEmailTaken) || strings.Contains(err.Error(), "UNIQUE") {
 			fail(w, 409, errors.New("email already exists"))
 			return
 		}
@@ -753,6 +713,10 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.InboundID != 0 {
 		cur.InboundID = in.InboundID
+	}
+	if err := s.Svc.CheckClient(cur, old); err != nil {
+		fail(w, 400, err)
+		return
 	}
 	if err := s.St.SaveClient(cur); err != nil {
 		fail(w, 500, err)
@@ -919,7 +883,7 @@ func (s *Server) subQR(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	cs, err := s.St.Clients("sub_id=?", id)
 	if err != nil || len(cs) == 0 || len(id) < 8 {
-		http.NotFound(w, r)
+		gone(w, r)
 		return
 	}
 	pngResponse(w, s.absSub(r, id))
@@ -952,12 +916,12 @@ func (s *Server) clientLinks(w http.ResponseWriter, r *http.Request) {
 func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if len(id) < 8 {
-		http.NotFound(w, r)
+		gone(w, r)
 		return
 	}
 	cs, err := s.St.Clients("sub_id=?", id)
 	if err != nil || len(cs) == 0 {
-		http.NotFound(w, r)
+		gone(w, r)
 		return
 	}
 	if wantsLanding(r) {
@@ -1091,9 +1055,17 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 // ---------- settings ----------
 
 var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key_file", "block_ir", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
-	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
-	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies",
+	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "backup_pass", "support_text", "adblock", "default_ip_limit",
+	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin", "trusted_proxies",
 	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns"}
+
+// secretSettings are never sent back to the page; it only learns whether they are set ("<key>_set"). An empty value
+// in a save means "keep"; clearing one is asked for with "<key>_clear".
+var secretSettings = []string{"bot_token", "backup_pass"}
+
+// sudoSettings decide who controls the panel, so changing one needs a fresh confirmation (see sudo).
+var sudoSettings = map[string]bool{"bot_token": true, "bot_admin_ids": true, "backup_pass": true, "backup_to_bot": true, "trusted_proxies": true, "tg_app_admin": true,
+	"bot_card_info": true} // the card number customers pay to
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
 
@@ -1108,10 +1080,14 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out[k] = all[k]
 	}
 	// switches that are on unless set to "0" must read as on when never saved
-	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "tg_app_enabled", "routing_ir", "routing_ads", "routing_malware"} {
+	for _, k := range []string{"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "tg_app_enabled", "tg_app_admin", "routing_ir", "routing_ads", "routing_malware"} {
 		if out[k] == "" {
 			out[k] = "1"
 		}
+	}
+	for _, k := range secretSettings {
+		out[k+"_set"] = map[bool]string{true: "1", false: "0"}[out[k] != ""]
+		out[k] = ""
 	}
 	out["appUrl"] = s.Svc.AppURL() // read-only, shown so it can be checked
 	writeJSON(w, 200, out)
@@ -1130,6 +1106,22 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err)
 		return
 	}
+	// Check everything first, then write: a mistake in one field must not leave half of the others saved.
+	next := func(k string) string { // the value a key will have after this save
+		if v, ok := in[k]; ok {
+			return strings.TrimSpace(v)
+		}
+		return s.St.Setting(k)
+	}
+	for _, k := range secretSettings {
+		if in[k+"_clear"] == "1" {
+			in[k] = ""
+		} else if strings.TrimSpace(in[k]) == "" {
+			delete(in, k)
+		}
+	}
+	type change struct{ k, v string }
+	var changes []change
 	for _, k := range editable {
 		v, ok := in[k]
 		if !ok {
@@ -1147,17 +1139,17 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			if k == "web_port" {
 				otherKey = "sub_port"
 			}
-			other := s.St.SettingInt(otherKey, 0)
-			if other > 0 && other == n {
+			if other, _ := strconv.Atoi(next(otherKey)); other > 0 && other == n {
 				fail(w, 400, errors.New("panel and subscription ports must be different"))
 				return
 			}
 		case "sub_path":
-			v = "/" + strings.Trim(v, "/")
-			if v == "/" || strings.Contains(v, "//") || strings.Contains(v, "..") || strings.ContainsAny(v, "{}?#\\ ") {
-				fail(w, 400, errors.New("invalid subscription path; use letters, numbers, slash, dash or underscore"))
+			nv, err := CheckSubPath(v, s.St.Setting("tg_app_path"))
+			if err != nil {
+				fail(w, 400, err)
 				return
 			}
+			v = nv
 		case "bot_admin_ids":
 			nv, err := service.CheckAdminSetting(v)
 			if err != nil {
@@ -1179,7 +1171,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			v = nv
-		case "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
+		case "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin":
 			if v != "1" {
 				v = "0"
 			}
@@ -1192,7 +1184,17 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case "web_base":
-			v = normBase(v)
+			nv, err := CheckBasePath(v)
+			if err != nil {
+				fail(w, 400, err)
+				return
+			}
+			v = nv
+		case "backup_pass":
+			if v != "" && len(v) < store.MinBackupPass {
+				fail(w, 400, fmt.Errorf("the backup password must be at least %d characters", store.MinBackupPass))
+				return
+			}
 		case "cert_file", "key_file", "sub_cert_file", "sub_key_file":
 			if v != "" {
 				if _, err := os.Stat(v); err != nil {
@@ -1202,16 +1204,42 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if s.St.Setting(k) != v {
-			if err := s.St.SetSetting(k, v); err != nil {
-				fail(w, 500, err)
-				return
-			}
-			if strings.HasPrefix(k, "routing_") {
-				routingTouched = true
-			}
-			if needsPanelRestart[k] {
-				restart = true
-			}
+			changes = append(changes, change{k, v})
+		}
+	}
+	newUser, newPass := strings.TrimSpace(in["username"]), in["password"]
+	if newUser == s.St.Setting("username") {
+		newUser = ""
+	}
+	if newPass != "" && len(newPass) < 8 {
+		fail(w, 400, errors.New("password must be at least 8 characters"))
+		return
+	}
+	if len(newUser) > 64 {
+		fail(w, 400, errors.New("the username is too long"))
+		return
+	}
+	needSudo := newUser != "" || newPass != ""
+	for _, c := range changes {
+		needSudo = needSudo || sudoSettings[c.k]
+	}
+	if needSudo && !s.hasSudo(r) {
+		s.askSudo(w)
+		return
+	}
+	for _, c := range changes {
+		if err := s.St.SetSetting(c.k, c.v); err != nil {
+			fail(w, 500, err)
+			return
+		}
+		if strings.HasPrefix(c.k, "routing_") {
+			routingTouched = true
+		}
+		if needsPanelRestart[c.k] {
+			restart = true
+		}
+		if sudoSettings[c.k] {
+			s.Svc.Record(actorOf(r), "settings."+c.k, "")
 		}
 	}
 	if routingTouched {
@@ -1224,18 +1252,25 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if u := strings.TrimSpace(in["username"]); u != "" && u != s.St.Setting("username") {
-		_ = s.St.SetSetting("username", u)
-		_ = s.St.SetSetting("session_secret", auth.RandString(48))
-		restart = true
-	}
-	if p := in["password"]; p != "" {
-		if len(p) < 8 {
-			fail(w, 400, errors.New("password must be at least 8 characters"))
+	if newUser != "" || newPass != "" {
+		if newUser != "" {
+			if err := s.St.SetSetting("username", newUser); err != nil {
+				fail(w, 500, err)
+				return
+			}
+			s.Svc.Record(actorOf(r), "settings.username", "")
+		}
+		if newPass != "" {
+			if err := s.St.SetSetting("password_hash", auth.HashPassword(newPass)); err != nil {
+				fail(w, 500, err)
+				return
+			}
+			s.Svc.Record(actorOf(r), "settings.password", "")
+		}
+		if err := s.St.EndAllSessions(); err != nil { // whoever was signed in is out, the team included
+			fail(w, 500, err)
 			return
 		}
-		_ = s.St.SetSetting("password_hash", auth.HashPassword(p))
-		_ = s.St.SetSetting("session_secret", auth.RandString(48)) // invalidates all sessions
 	}
 	writeJSON(w, 200, map[string]bool{"restartRequired": restart})
 }
@@ -1651,12 +1686,26 @@ func (s *Server) setWarpSystem(w http.ResponseWriter, r *http.Request) {
 
 // ---------- operations ----------
 
+// backup sends a sealed copy of the database. It is always locked with a password: the file holds every customer's
+// credentials, and it is about to leave the server.
 func (s *Server) backup(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/gzip")
-	w.Header().Set("Content-Disposition", `attachment; filename="azad-backup-`+time.Now().Format("20060102-150405")+`.db.gz"`)
-	if err := s.St.BackupGz(w); err != nil {
-		log.Printf("backup: %v", err)
+	var in struct{ Pass string }
+	if !readJSON(w, r, &in) {
+		return
 	}
+	var buf bytes.Buffer
+	if len(in.Pass) < store.MinBackupPass {
+		fail(w, 400, fmt.Errorf("the backup password must be at least %d characters", store.MinBackupPass))
+		return
+	}
+	if err := s.St.BackupSealed(&buf, in.Pass); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	s.Svc.Record(actorOf(r), "backup.download", s.clientIP(r))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", `attachment; filename="azad-backup-`+time.Now().Format("20060102-150405")+`.azb"`)
+	_, _ = w.Write(buf.Bytes())
 }
 
 func (s *Server) restartXray(w http.ResponseWriter, r *http.Request) {

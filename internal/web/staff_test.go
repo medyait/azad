@@ -73,7 +73,7 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"GET", "staff", nil, nil}, {"POST", "staff", map[string]any{}, nil}, {"GET", "audit", nil, nil},
 		{"GET", "plans", nil, nil}, {"POST", "plans", map[string]any{"name": "x"}, nil},
 		{"POST", "inbounds", map[string]any{"port": 20999}, nil}, {"GET", "inbounds/hints", nil, nil},
-		{"GET", "warp", nil, nil}, {"GET", "backup", nil, nil}, {"POST", "xray/restart", nil, nil},
+		{"GET", "warp", nil, nil}, {"POST", "backup", map[string]string{"pass": "0123456789"}, nil}, {"POST", "sudo", map[string]string{}, nil}, {"POST", "sessions/end-others", nil, nil}, {"POST", "xray/restart", nil, nil},
 		{"GET", "adblock", nil, nil}, {"POST", "reality/scan", map[string]any{"find": true}, nil},
 		{"POST", "sni/use", map[string]any{}, nil}, {"POST", "sni/dismiss", map[string]any{}, nil},
 		{"GET", "sni/links", nil, nil}, {"POST", "sni/links", map[string]any{"label": "x"}, nil},

@@ -88,7 +88,7 @@ func ensureDefaults(st *store.Store, announce bool) {
 	set("sub_path", "/sub")
 	set("web_base", "/"+auth.RandString(10))
 	set("tg_app_path", "/app-"+auth.RandString(10))
-	set("session_secret", auth.RandString(48))
+	_ = st.SetSetting("session_secret", "") // logins were signed with it before 2.8.0; sessions are rows now
 	if st.Setting("username") == "" || st.Setting("password_hash") == "" {
 		u, p := auth.RandString(8), auth.RandString(14)
 		_ = st.SetSetting("username", u)
@@ -187,13 +187,14 @@ func settingCmd(dir string, args []string) {
 	ensureDefaults(st, false)
 	if *user != "" {
 		_ = st.SetSetting("username", *user)
+		_ = st.EndAllSessions()
 	}
 	if *pass != "" {
 		if len(*pass) < 8 {
 			log.Fatal("password must be at least 8 characters")
 		}
 		_ = st.SetSetting("password_hash", auth.HashPassword(*pass))
-		_ = st.SetSetting("session_secret", auth.RandString(48))
+		_ = st.EndAllSessions() // whoever was signed in is out
 	}
 	if *port != "" {
 		_ = st.SetSetting("web_port", *port)
@@ -202,18 +203,22 @@ func settingCmd(dir string, args []string) {
 		_ = st.SetSetting("sub_port", *subPort)
 	}
 	if *subPath != "" {
-		b := "/" + strings.Trim(*subPath, "/")
-		if b == "/" || strings.Contains(b, "//") || strings.Contains(b, "..") || strings.ContainsAny(b, "{}?#\\ ") {
-			log.Fatal("invalid -sub-path; use letters, numbers, slash, dash or underscore")
+		b, err := web.CheckSubPath(*subPath, st.Setting("tg_app_path"))
+		if err != nil {
+			log.Fatalf("-sub-path: %v", err)
 		}
 		_ = st.SetSetting("sub_path", b)
 	}
 	if *base != "" {
-		b := strings.Trim(*base, "/")
-		if *base == "random" {
+		b := *base
+		if b == "random" {
 			b = auth.RandString(10)
 		}
-		_ = st.SetSetting("web_base", "/"+b)
+		b, err := web.CheckBasePath(b)
+		if err != nil {
+			log.Fatalf("-base: %v", err)
+		}
+		_ = st.SetSetting("web_base", b)
 	}
 	if *subDomain != "" {
 		v := ""
@@ -277,14 +282,15 @@ func orNone(v string) string {
 
 func backupCmd(dir string, args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
-	out := fs.String("o", "", "output file (default: ./azad-backup-DATE.db.gz)")
+	out := fs.String("o", "", "output file (default: ./azad-backup-DATE.db.gz, or .azb when sealed)")
 	_ = fs.Parse(args)
+	pass := os.Getenv("AZAD_BACKUP_PASS") // set: the file is sealed with it (AES-256-GCM)
 	if *out == "" {
-		*out = "azad-backup-" + time.Now().Format("20060102-150405") + ".db.gz"
+		*out = "azad-backup-" + time.Now().Format("20060102-150405") + map[bool]string{true: ".azb", false: ".db.gz"}[pass != ""]
 	}
 	st := mustOpen(dir)
 	defer st.Close()
-	if err := st.BackupFile(*out); err != nil {
+	if err := st.BackupFile(*out, pass); err != nil {
 		log.Fatalf("backup failed: %v", err)
 	}
 	fmt.Println(*out)
@@ -292,24 +298,24 @@ func backupCmd(dir string, args []string) {
 
 func restoreCmd(dir string, args []string) {
 	fs := flag.NewFlagSet("restore", flag.ExitOnError)
-	file := fs.String("f", "", "backup file (.db.gz) to restore")
+	file := fs.String("f", "", "backup file (.db.gz, or .azb with the password in AZAD_BACKUP_PASS) to restore")
 	check := fs.Bool("check", false, "only check the backup (nothing is changed, the service can keep running)")
 	_ = fs.Parse(args)
 	if *file == "" {
 		log.Fatal("usage: azad restore [-check] -f FILE   (stop the service first, except with -check)")
 	}
 	if *check {
-		r, err := store.CheckBackup(*file)
+		r, err := store.CheckBackup(*file, os.Getenv("AZAD_BACKUP_PASS"))
 		if err != nil {
 			log.Fatalf("backup is NOT usable: %v", err)
 		}
 		fmt.Printf("backup is usable: %d inbounds, %d clients, %d plans, %d orders, %d settings\n", r.Inbounds, r.Clients, r.Plans, r.Orders, r.Settings)
 		return
 	}
-	if err := store.RestoreGz(dbPath(dir), *file); err != nil {
+	if err := store.Restore(dbPath(dir), *file, os.Getenv("AZAD_BACKUP_PASS")); err != nil {
 		log.Fatalf("restore failed: %v", err)
 	}
-	fmt.Println("restored. start the service again.")
+	fmt.Println("restored. start the service again. Everyone has to sign in again.")
 }
 
 // nodeCmd runs this machine as a node of another panel: it serves the inbounds the panel assigned to it and

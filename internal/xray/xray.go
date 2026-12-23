@@ -59,7 +59,8 @@ type Manager struct {
 	cmd    *exec.Cmd
 	done   chan struct{}
 
-	dirty atomic.Bool // the running core may differ from the database (a restart that was needed failed)
+	logSeen atomic.Bool // the log left by an older version was looked at once
+	dirty   atomic.Bool // the running core may differ from the database (a restart that was needed failed)
 
 	smu   sync.Mutex          // guards prev and carry
 	prev  map[string][2]int64 // absolute counters at the last successful read (this core's lifetime)
@@ -329,7 +330,7 @@ func BuildWithWarp(inbs []store.Inbound, clients []store.Client, cert, key strin
 
 func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key string, now int64, warpProfile *warpconfig.Profile, routes map[int64]bool) ([]byte, error) {
 	byInb := map[int64][]store.Client{}
-	for _, c := range clients {
+	for _, c := range usable(inbs, clients) {
 		if Eligible(c, now) {
 			byInb[c.InboundID] = append(byInb[c.InboundID], c)
 		}
@@ -357,7 +358,8 @@ func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key
 		})
 	}
 	cfg := map[string]any{
-		"log":   map[string]any{"loglevel": "warning"},
+		// access must be "none": left out, the core writes every customer's address and every site they open to its log
+		"log":   map[string]any{"loglevel": "warning", "access": "none"},
 		"api":   map[string]any{"tag": "api", "services": []string{"StatsService", "HandlerService", "RoutingService"}},
 		"stats": map[string]any{},
 		"policy": map[string]any{"levels": map[string]any{"0": map[string]any{
@@ -451,7 +453,8 @@ func (m *Manager) installConfig(cfg []byte) (string, error) {
 }
 
 func (m *Manager) startLocked(cfgPath string) error {
-	logf, err := os.OpenFile(filepath.Join(m.Dir, "xray.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	m.TrimLog()
+	logf, err := os.OpenFile(m.logPath(), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}

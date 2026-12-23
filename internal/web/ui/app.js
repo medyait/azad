@@ -96,18 +96,25 @@ const fmtB=n=>{n=+n||0;const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&
 // ---------- toast / confirm (module-level hooks set by <Root>) ----------
 let ME={name:'',owner:true,perms:[]};
 const can=p=>ME.owner||ME.perms.includes(p);
-let pushToast=()=>{}, askConfirm=()=>Promise.resolve(false), setAuthed=()=>{};
+let pushToast=()=>{}, askConfirm=()=>Promise.resolve(false), askSudo=()=>Promise.resolve(false), setAuthed=()=>{};
 const toast=(m,kind='bad')=>pushToast(m,kind);
 const confirmBox=m=>askConfirm(m);
 
 // ---------- API: errors are shown as toasts, never swallowed ----------
+// Sensitive changes answer "needSudo": ask for the password (and the two-factor code), then send the same request again.
 async function api(path,method='GET',body,quiet){
+  try{return await call(path,method,body,quiet)}
+  catch(e){if(!(e.data&&e.data.needSudo))throw e;
+    if(!await askSudo(!!e.data.need2fa)){toast(t('sudoNo'));throw e}
+    return call(path,method,body,quiet)}
+}
+async function call(path,method,body,quiet){
   let r;
   try{r=await fetch('api/'+path,{method,credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'azad'},body:body?JSON.stringify(body):undefined})}
   catch(e){if(!quiet)toast(t('net'));throw e}
   const x=await r.text();let j={};try{j=JSON.parse(x)}catch{}
   if(r.status===401&&path!=='login'){setAuthed(false);throw new Error('unauthorized')}
-  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet)toast(m);const e=new Error(m);e.status=r.status;e.data=j;throw e}
+  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet&&!j.needSudo)toast(m);const e=new Error(m);e.status=r.status;e.data=j;throw e}
   return j;
 }
 
@@ -117,6 +124,18 @@ const Modal=({title,onClose,children,footer,wide})=>html`<div class="back" onCli
   <div class=${'modal'+(wide?' wide':'')} role="dialog" aria-modal="true"><div class="mh"><span>${title}</span><button class="btn" onClick=${onClose} aria-label="close">✕</button></div>
   <div class="mb">${children}</div>${footer&&html`<div class="mf">${footer}</div>`}</div></div>`;
 
+function SudoBox({need2fa,done}){
+  const [p,setP]=useState(''),[c,setC]=useState(''),[busy,setBusy]=useState(false);
+  const go=async()=>{if(busy||!p||(need2fa&&!c.trim()))return;setBusy(true);
+    try{await call('sudo','POST',{password:p,code:c.trim()},true);done(true);return}
+    catch(e){const d=e.data||{};toast(e.status===429?t('loginMany'):d.need2fa?t('login2faBad'):e.status===403?t('secBadPass'):(e.message||t('net')));if(d.need2fa)setC('')}
+    setBusy(false)};
+  const key=e=>e.key==='Enter'&&go();
+  return html`<${Modal} title=${t('sudoT')} onClose=${()=>done(false)} footer=${html`<button class="btn" onClick=${()=>done(false)}>${t('cancel')}</button><button class="btn pri" id="sudo-go" disabled=${busy||!p||(need2fa&&!c.trim())} onClick=${go}>${t('ok')}</button>`}>
+    <div class="sub" style="margin-bottom:8px">${t('sudoD')}</div>
+    <label>${t('pass')}</label><input type="password" id="sudo-pass" value=${p} autocomplete="current-password" onInput=${e=>setP(e.target.value)} onKeyDown=${key}/>
+    ${need2fa&&html`<label style="margin-top:8px">${t('login2fa')}</label><input class="ltr" id="sudo-code" value=${c} autocomplete="one-time-code" inputmode="numeric" onInput=${e=>setC(e.target.value)} onKeyDown=${key}/>`}<//>`;
+}
 function Login({onDone,rerender}){
   const [u,setU]=useState(''),[p,setP]=useState(''),[c,setC]=useState(''),[need,setNeed]=useState(false),[busy,setBusy]=useState(false);
   const go=async()=>{if(need&&!c.trim()){toast(t('login2fa'));return}setBusy(true);try{const b={username:u,password:p};if(need&&c.trim())b.code=c.trim();await api('login','POST',b,true);onDone()}
@@ -521,6 +540,7 @@ function SecurityCard(){
   const disable=async()=>{setBusy(true);try{await api('security/2fa/disable','POST',{password:dpw,code:dcode},true);setDpw('');setDcode('');toast(t('secSaved'),'ok');load()}
     catch(e){const d=e.data||{};toast(e.status===429?t('loginMany'):d.need2fa?t('secBadCode'):e.status===403?t('secBadPass'):(e.message||t('net')))}setBusy(false)};
   const copyRec=async()=>{try{await navigator.clipboard.writeText(rec.join('\n'));toast(t('secRecCopied'),'ok')}catch{}};
+  const endOthers=async()=>{setBusy(true);try{await api('sessions/end-others','POST',{});toast(t('secSessDone'),'ok');load()}catch{}setBusy(false)};
   const addMine=()=>{const l=splitIPs(allow);if(!l.includes(A.myIP))l.push(A.myIP);setAllow(l.join('\n'))};
   const saveAccess=async()=>{
     const b={allow:splitIPs(allow).join(', ')};
@@ -552,6 +572,9 @@ function SecurityCard(){
         <div class="fgrid"><div><label>${t('pass')}</label><input type="password" id="sec-dpw" value=${dpw} autocomplete="current-password" onInput=${e=>setDpw(e.target.value)}/></div>
           <div><label>${t('login2fa')}</label><input class="ltr" id="sec-dcode" value=${dcode} autocomplete="off" onInput=${e=>setDcode(e.target.value)}/></div></div>
         <button class="btn" id="sec-2fa-off" style="margin-top:8px" disabled=${busy||!dpw||!dcode.trim()} onClick=${disable}>${t('sec2faOffBtn')}</button></div></div>`}`)}
+    ${sec('sec-sess',html`<div class="row" style="justify-content:space-between"><b>${t('secSess')}</b><span class="tag">${S.sessions||1}</span></div>
+      <div class="sub" style="margin:4px 0 8px">${t('secSessD')}</div>
+      <button class="btn" id="sec-sess-end" disabled=${busy||(S.sessions||1)<2} onClick=${endOthers}>${t('secSessEnd')}</button>`)}
     ${sec('sec-access',html`<b>${t('secAccess')}</b>
       <div class="row" style="margin:6px 0"><span class="tag ok">${S.exposure.strangers} ${t('secStrangers')}</span><span class="tag">${S.exposure.blocked} ${t('secBlocked')}</span><span class="sub">${t('secSeen')}</span></div>
       <label>${t('secAllow')}</label><textarea class="ltr" id="sec-allow" dir="ltr" rows="4" value=${allow} onInput=${e=>setAllow(e.target.value)}></textarea>
@@ -568,8 +591,41 @@ function SecurityCard(){
 
 Object.assign(D.fa,{setTabGen:'پنل و اشتراک',setTabSec:'امنیت',setTabLim:'محدودیت و مسیریابی',setTabBot:'ربات و اعلان',setAdminT:'پنل مدیریت',setAdminD:'ورود و آدرس خود پنل؛ فقط خودت و تیمت استفاده می‌کنید. مشتری‌ها این آدرس رو نمی‌بینن.',setSubT:'اشتراک (مشتری‌ها)',setSubD:'هر چیزی که مشتری می‌بینه: لینک اشتراک، QR، مینی‌اپ و اینباندهای TLS.',setNeedSave:'بعد از تغییر، پایین صفحه «ذخیره» رو بزن.'});
 Object.assign(D.en,{setTabGen:'Panel and subscription',setTabSec:'Security',setTabLim:'Limits and routing',setTabBot:'Bot and notifications',setAdminT:'Admin panel',setAdminD:'Sign-in and address of the panel itself; only you and your team use it. Customers never see this address.',setSubT:'Subscription (customers)',setSubD:'Everything a customer sees: subscription links, QR codes, the mini app and TLS inbounds.',setNeedSave:'After changing it, press Save at the bottom of the page.'});
+Object.assign(D.fa,{sudoT:'تأیید هویت',sudoD:'این کار حساسه. رمز ورودت رو دوباره بزن؛ تا ۱۰ دقیقه دیگه پرسیده نمیشه.',sudoNo:'انجام نشد: هویت تأیید نشد',
+ secretSet:'ذخیره شده. برای عوض کردن، مقدار جدید رو بنویس.',secretDel:'حذف',secretDelOn:'با ذخیره حذف میشه',secretUndo:'منصرف شدم',
+ bkT:'بکاپ',bkD:'فایل بکاپ همه‌ی مشتری‌ها و کلیدها رو داره، پس همیشه با رمز قفل میشه. رمز رو جایی نگه دار؛ بدون اون فایل باز نمیشه.',bkPass:'رمز این فایل (حداقل ۱۰ کاراکتر)',bkBad:'رمز بکاپ باید حداقل ۱۰ کاراکتر باشه',bkDone:'بکاپ دانلود شد',
+ bkBotPass:'رمز بکاپ تلگرام (حداقل ۱۰ کاراکتر)',bkBotNeed:'تا رمز نذاری، بکاپی به تلگرام فرستاده نمیشه.',
+ appAdmin:'بخش مدیریت داخل مینی‌اپ',appAdminD:'ورود مدیر با امضای خود تلگرام چک میشه. اگه از گوشی مدیریت نمی‌کنی، خاموشش کن.',
+ secSess:'نشست‌های باز',secSessD:'مرورگرهایی که الان با حساب مدیر اصلی وارد هستن.',secSessEnd:'خروج از بقیه‌ی دستگاه‌ها',secSessDone:'بقیه‌ی دستگاه‌ها خارج شدن',ck_backup_pass:'بکاپ تلگرام روشنه ولی رمز نداره، پس چیزی فرستاده نمیشه. از تب «ربات و اعلان» یک رمز بذار.'});
+Object.assign(D.en,{sudoT:'Confirm it is you',sudoD:'This is a sensitive change. Type your password again; you will not be asked for the next 10 minutes.',sudoNo:'Not done: identity was not confirmed',
+ secretSet:'Saved. Type a new value to replace it.',secretDel:'Remove',secretDelOn:'Will be removed when you save',secretUndo:'Undo',
+ bkT:'Backup',bkD:'A backup holds every customer and key, so it is always locked with a password. Keep the password somewhere safe; the file cannot be opened without it.',bkPass:'Password for this file (at least 10 characters)',bkBad:'The backup password needs at least 10 characters',bkDone:'Backup downloaded',
+ bkBotPass:'Password for the Telegram backup (at least 10 characters)',bkBotNeed:'No backup is sent to Telegram until a password is set.',
+ appAdmin:'Admin section inside the mini app',appAdminD:'An admin is recognised by Telegram\'s own signature. Switch it off if you do not manage from your phone.',
+ secSess:'Open sessions',secSessD:'Browsers signed in to the owner account right now.',secSessEnd:'Sign out other devices',secSessDone:'Other devices were signed out',ck_backup_pass:'The Telegram backup is on but has no password, so nothing is sent. Set one in the "Bot and notifications" tab.'});
+// A saved secret is never sent to the page: the field only says that there is one.
+function Secret({s,set,k,label}){
+  const has=s[k+'_set']==='1',del=s[k+'_clear']==='1';
+  return html`<div><label>${label}</label><input class="ltr" type="password" id=${'f-'+k} value=${s[k]||''} disabled=${del} autocomplete="new-password" onInput=${e=>set(k,e.target.value)}/>
+    ${has&&html`<div class="row" style="margin-top:3px"><span class=${'sub'+(del?' warn':'')}>${t(del?'secretDelOn':'secretSet')}</span><button class="btn" id=${'del-'+k} onClick=${()=>set(k+'_clear',del?'':'1')}>${t(del?'secretUndo':'secretDel')}</button></div>`}</div>`;
+}
+function BackupCard(){
+  const [p,setP]=useState(''),[busy,setBusy]=useState(false);
+  const go=async()=>{if(p.length<10){toast(t('bkBad'));return}setBusy(true);
+    const ask=()=>fetch('api/backup',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Requested-With':'azad'},body:JSON.stringify({pass:p})});
+    try{let r=await ask();
+      if(r.status===403){const j=await r.json().catch(()=>({}));if(j.needSudo){if(!await askSudo(!!j.need2fa)){toast(t('sudoNo'));setBusy(false);return}r=await ask()}}
+      if(!r.ok){const j=await r.json().catch(()=>({}));toast(j.error||String(r.status));setBusy(false);return}
+      const u=URL.createObjectURL(await r.blob()),a=document.createElement('a');
+      a.href=u;a.download=((r.headers.get('Content-Disposition')||'').match(/filename="([^"]+)"/)||[])[1]||'azad-backup.azb';
+      document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);setP('');toast(t('bkDone'),'ok')}
+    catch{toast(t('net'))}setBusy(false)};
+  return html`<div class="card" id="backup-card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('bkT')}</div><div class="sub" style="margin-bottom:8px">${t('bkD')}</div>
+    <label>${t('bkPass')}</label><input type="password" class="ltr" id="bk-pass" value=${p} autocomplete="new-password" onInput=${e=>setP(e.target.value)}/>
+    <button class="btn" id="bk-go" style="margin-top:8px" disabled=${busy} onClick=${go}>⬇ ${t('backupDl')}</button></div>`;
+}
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','tg_app_admin','backup_pass','bot_token_clear','backup_pass_clear','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
 function BotTest({r}){
   const why={notStarted:'tNotStarted',blocked:'tBlocked',deactivated:'tDead',token:'tBadTok',network:'tNet'};
   const top=r.tokenCode==='noToken'?t('tNoTok'):r.tokenCode?t(why[r.tokenCode]||'tOther')+(why[r.tokenCode]?'':' '+(r.tokenError||'')):null;
@@ -591,7 +647,7 @@ function SettingsPage(){
   const set=(k,v)=>setS({...s,[k]:v});
   const F=(k,label,o={})=>html`<div><label>${label}</label><input type=${o.type||'text'} class=${o.ltr?'ltr':''} value=${s[k]||''} autocomplete="off" onInput=${e=>set(k,e.target.value)}/>${o.hint&&html`<div class="sub" style="margin-top:3px">${o.hint}</div>`}</div>`;
   const T=(k,label,rows)=>html`<div><label>${label}</label><textarea dir="auto" rows=${rows} value=${s[k]||''} onInput=${e=>set(k,e.target.value)}></textarea></div>`;
-  const dirtyBot=['bot_token','bot_admin_ids'].some(k=>(s[k]||'')!==(orig[k]||''));
+  const dirtyBot=['bot_token','bot_token_clear','bot_admin_ids'].some(k=>(s[k]||'')!==(orig[k]||''));
   const testBot=async()=>{setBusy(true);try{setTr(await api('bot/test','POST',{}))}catch{}setBusy(false)};
   const save=async()=>{
     const b={};SKEYS.forEach(k=>{if((s[k]||'')!==(orig[k]||''))b[k]=s[k]||''});
@@ -599,7 +655,8 @@ function SettingsPage(){
     if(!Object.keys(b).length){toast(t('noChange'),'ok');return}
     setBusy(true);
     try{
-      const r=await api('settings','POST',b);toast(t('saved'),'ok');setPw('');setOrig({...s});
+      const r=await api('settings','POST',b);toast(t('saved'),'ok');setPw('');
+      const n={...s};['bot_token','backup_pass'].forEach(k=>{if(n[k+'_clear']==='1')n[k+'_set']='0';else if(n[k])n[k+'_set']='1';n[k]='';n[k+'_clear']=''});setS(n);setOrig(n);
       if(r.restartRequired&&await confirmBox(t('restartNeed'))){
         try{await api('panel/restart','POST',null,true)}catch{}
         toast(t('restarting'),'ok');
@@ -628,6 +685,7 @@ function SettingsPage(){
       ${F('sub_cert_file',t('subCert'),{ltr:1})}${F('sub_key_file',t('subKey'),{ltr:1,hint:t('subCertHint')})}</div>
     <div class="sub" id="domain-tip" style="margin-top:8px">${t('secDomainTip')}</div></div></div>
   <div ...${pane('sec')}><${SecurityCard}/>
+  <${BackupCard}/>
   <div class="card" style="margin-top:12px" id="blockir-card"><div class="row" style="margin:8px 0"><${Switch} on=${s.block_ir==='1'} onClick=${()=>set('block_ir',s.block_ir==='1'?'0':'1')}/>${t('secBlockIr')}</div>
     <div class="sub">${t('secBlockIrHint')}</div><div class="sub" style="margin-top:6px">${t('setNeedSave')}</div></div></div>
   <div ...${pane('lim')}>
@@ -647,7 +705,9 @@ function SettingsPage(){
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>
-    <div class="fgrid">${F('bot_token',t('botToken'),{ltr:1})}${F('bot_admin_ids',t('botAdmins'),{ltr:1})}${F('default_inbound_id',t('defInbound'),{type:'number',ltr:1})}</div>
+    ${s.backup_to_bot==='1'&&html`<div style="margin-bottom:10px"><${Secret} s=${s} set=${set} k="backup_pass" label=${t('bkBotPass')}/>
+      ${s.backup_pass_set!=='1'&&!s.backup_pass&&html`<div class="sub warn" id="bk-bot-need">${t('bkBotNeed')}</div>`}</div>`}
+    <div class="fgrid"><${Secret} s=${s} set=${set} k="bot_token" label=${t('botToken')}/>${F('bot_admin_ids',t('botAdmins'),{ltr:1})}${F('default_inbound_id',t('defInbound'),{type:'number',ltr:1})}</div>
     <div class="sub" style="margin:6px 0 8px">${t('adminHint')}</div>
     <div class="row" style="margin-bottom:8px"><button class="btn" disabled=${busy||dirtyBot} onClick=${testBot}>${t('adminTest')}</button>${dirtyBot&&html`<span class="sub">${t('adminTestSave')}</span>`}</div>
     ${tr&&html`<${BotTest} r=${tr}/>`}
@@ -657,10 +717,10 @@ function SettingsPage(){
     <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_audit==='1'} onClick=${()=>set('notify_audit',s.notify_audit==='1'?'0':'1')}/>${t('nAudit')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sApp')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_enabled!=='0'} onClick=${()=>set('tg_app_enabled',s.tg_app_enabled==='0'?'1':'0')}/>${t('appOn')}</div>
+    ${s.tg_app_enabled!=='0'&&html`<div><div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_admin!=='0'} onClick=${()=>set('tg_app_admin',s.tg_app_admin==='0'?'1':'0')}/>${t('appAdmin')}</div><div class="sub" style="margin-bottom:8px">${t('appAdminD')}</div></div>`}
     ${s.appUrl?html`<label>${t('appUrl')}</label><div class="ltr sub" style="user-select:all">${s.appUrl}</div>`:html`<div class="sub warn">${t('appNeeds')}</div>`}</div>
   </div>
-  <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button>
-    <a class="btn" href="api/backup" download>⬇ ${t('backupDl')}</a></div>`;
+  <div class="row" style="margin-top:14px"><button class="btn pri" disabled=${busy} onClick=${save}>${t('save')}</button></div>`;
 }
 
 // ---------- WARP ----------
@@ -715,7 +775,7 @@ function WarpPage(){
 // ---------- Team (owner) and SNI test (owner + testers) ----------
 Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  stNew:'مدیر جدید',stEdit:'ویرایش مدیر',stUser:'نام کاربری (حرف انگلیسی، عدد، نقطه، خط)',stPass:'رمز عبور (حداقل ۸ حرف)',stPassKeep:'خالی = بدون تغییر',stTg:'آیدی عددی تلگرام (اختیاری)',
- stTgHint:'اگه بزنی رسیدهای خرید برای این آدم هم میره و از تلگرام هم میتونه تأیید کنه. @userbot رو بزن تا آیدی رو بگیره.',
+ stTgHint:'فقط برای شناختن این آدم توی ربات (دستور /id). رسیدها و تأیید خرید فقط برای مدیر اصلی میره. @userinfobot رو بزن تا آیدی رو بگیره.',
  stRights:'دسترسی‌ها',stNone:'هنوز مدیر دیگه‌ای نداری',stNoneD:'بساز و فقط همون چیزی رو بده که لازمه.',stLast:'آخرین ورود',stNever:'هنوز وارد نشده',
  stDelQ:'این مدیر حذف شود؟ نشست‌های بازش همین الان بسته میشه.',stDisableHint:'غیرفعال‌کردن، نشست‌های باز رو هم میبنده.',
  stNoMoney:'خریدها، رسیدها و پلن‌ها فقط دست مدیر اصلیه. هیچ دسترسی‌ای به اونها نمیده. هر تغییر مدیرها تو لاگ پایین ثبت میشه.',
@@ -770,7 +830,7 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  nodeNoTls:'A node has no TLS certificate. Use Reality or no security.',nodeScanNote:'The scan runs from the panel\'s network, not from the node. Try the address from the node itself once, too.',
  devNodeNote:'On a node the limit counts the devices connected to that node. A customer on several servers has a separate limit on each.',
  stNew:'New team member',stEdit:'Edit team member',stUser:'Username (letters, digits, dot, dash)',stPass:'Password (8+ characters)',stPassKeep:'Empty = unchanged',stTg:'Telegram numeric ID (optional)',
- stTgHint:'If set, purchase receipts also go to this person and they can approve from Telegram. Ask @userinfobot for the ID.',
+ stTgHint:'Only lets the bot recognise this person (the /id command). Receipts and purchase approval stay with the owner. Ask @userinfobot for the number.',
  stRights:'Access',stNone:'No other team members yet',stNoneD:'Create one and give only what is needed.',stLast:'Last login',stNever:'Never signed in',
  stDelQ:'Delete this member? Their open sessions end right now.',stDisableHint:'Disabling also ends open sessions.',
  stNoMoney:'Purchases, receipts and plans are for the owner only; no right gives access to them. Every change a member makes is written to the log below.',
@@ -1070,15 +1130,17 @@ function Shell({rerender}){
 }
 
 function Root(){
-  const [authed,setA]=useState(null),[toasts,setT]=useState([]),[dlg,setDlg]=useState(null),[,tick]=useState(0);
+  const [authed,setA]=useState(null),[toasts,setT]=useState([]),[dlg,setDlg]=useState(null),[su,setSu]=useState(null),[,tick]=useState(0);
   setAuthed=setA;
   pushToast=(m,kind)=>{const id=Math.random();setT(x=>[...x,{id,m,kind}]);setTimeout(()=>setT(x=>x.filter(i=>i.id!==id)),5000)};
   askConfirm=m=>new Promise(res=>setDlg({m,res}));
+  askSudo=need2fa=>new Promise(res=>setSu({need2fa,res}));
   const enter=()=>api('me','GET',null,true).then(m=>{ME={name:m.name,owner:!!m.owner,perms:m.perms||[]};if(!allowed((location.hash.slice(2)||'dash')))location.hash='#/'+firstPage();setA(true)}).catch(()=>setA(false));
   useEffect(()=>{enter()},[]);
   const close=v=>{dlg.res(v);setDlg(null)};
   return html`${authed===null?null:authed?html`<${Shell} rerender=${()=>tick(n=>n+1)}/>`:html`<${Login} onDone=${enter} rerender=${()=>tick(n=>n+1)}/>`}
     ${dlg&&html`<${Modal} title=${t('ok')} onClose=${()=>close(false)} footer=${html`<button class="btn" onClick=${()=>close(false)}>${t('cancel')}</button><button class="btn pri" onClick=${()=>close(true)}>${t('ok')}</button>`}>${dlg.m}<//>`}
+    ${su&&html`<${SudoBox} need2fa=${su.need2fa} done=${v=>{su.res(v);setSu(null)}}/>`}
     <div class="toasts">${toasts.map(x=>html`<div key=${x.id} class=${'toast '+(x.kind==='ok'?'ok':'')}>${x.m}</div>`)}</div>`;
 }
 applyPrefs();

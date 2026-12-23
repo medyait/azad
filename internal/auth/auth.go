@@ -1,6 +1,6 @@
 // Azad — MedyaIT · designed by Saeed
 
-// Package auth: password hashing (PBKDF2-HMAC-SHA256), signed session tokens, random helpers.
+// Package auth: password hashing (PBKDF2-HMAC-SHA256), two-factor codes, random helpers.
 package auth
 
 import (
@@ -12,10 +12,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 )
 
-const iters = 120000
+// Iterations is the cost of a new password hash (the figure OWASP gives for PBKDF2-SHA256). Hashes carry their own
+// cost, so older ones keep working and are replaced at the next login (NeedsRehash). Tests lower it.
+var Iterations = 600000
 
 var b64 = base64.RawStdEncoding
 
@@ -69,8 +70,8 @@ func pbkdf2(pw, salt []byte, iter, keyLen int) []byte {
 func HashPassword(pw string) string {
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
-	h := pbkdf2([]byte(pw), salt, iters, 32)
-	return fmt.Sprintf("pbkdf2$%d$%s$%s", iters, b64.EncodeToString(salt), b64.EncodeToString(h))
+	h := pbkdf2([]byte(pw), salt, Iterations, 32)
+	return fmt.Sprintf("pbkdf2$%d$%s$%s", Iterations, b64.EncodeToString(salt), b64.EncodeToString(h))
 }
 
 // CheckPassword verifies pw against a HashPassword result in constant time.
@@ -91,37 +92,17 @@ func CheckPassword(pw, enc string) bool {
 	return subtle.ConstantTimeCompare(pbkdf2([]byte(pw), salt, n, len(want)), want) == 1
 }
 
-func sign(secret, payload string) []byte {
-	m := hmac.New(sha256.New, []byte(secret))
-	m.Write([]byte(payload))
-	return m.Sum(nil)
+// NeedsRehash reports whether a stored hash was made with a lower cost than new ones get.
+func NeedsRehash(enc string) bool {
+	p := strings.Split(enc, "$")
+	if len(p) != 4 {
+		return true
+	}
+	n, err := strconv.Atoi(p[1])
+	return err != nil || n < Iterations
 }
 
-// NewToken creates a signed session token valid for ttl.
-func NewToken(secret, user string, ttl time.Duration) string {
-	payload := fmt.Sprintf("%s|%d", user, time.Now().Add(ttl).Unix())
-	return b64.EncodeToString([]byte(payload)) + "." + b64.EncodeToString(sign(secret, payload))
-}
-
-// ParseToken validates a token and returns the username.
-func ParseToken(secret, tok string) (string, bool) {
-	parts := strings.Split(tok, ".")
-	if len(parts) != 2 || secret == "" {
-		return "", false
-	}
-	pb, e1 := b64.DecodeString(parts[0])
-	sig, e2 := b64.DecodeString(parts[1])
-	if e1 != nil || e2 != nil || !hmac.Equal(sig, sign(secret, string(pb))) {
-		return "", false
-	}
-	s := string(pb)
-	i := strings.LastIndex(s, "|")
-	if i < 0 {
-		return "", false
-	}
-	exp, err := strconv.ParseInt(s[i+1:], 10, 64)
-	if err != nil || time.Now().Unix() > exp {
-		return "", false
-	}
-	return s[:i], true
+// DeriveKey turns a password into a 256-bit key.
+func DeriveKey(pass string, salt []byte, iters int) []byte {
+	return pbkdf2([]byte(pass), salt, iters, 32)
 }

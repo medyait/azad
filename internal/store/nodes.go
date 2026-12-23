@@ -229,10 +229,10 @@ func (s *Store) ApplyNodeStats(nodeID, seq int64, deltas map[string][2]int64) (l
 		return last, false, fmt.Errorf("batch %d does not follow %d", seq, last)
 	}
 	for email, d := range deltas {
-		if d[0] < 0 || d[1] < 0 {
-			continue
+		if d[0] < 0 || d[1] < 0 || d[0] > MaxTraffic || d[1] > MaxTraffic {
+			continue // not a number a real machine can report
 		}
-		if _, err := tx.Exec(`UPDATE clients SET up=up+?, down=down+? WHERE email=? AND inbound_id IN (SELECT id FROM inbounds WHERE node_id=?)`,
+		if _, err := tx.Exec(`UPDATE clients SET up=MIN(up+?,`+fmt.Sprint(MaxTraffic)+`), down=MIN(down+?,`+fmt.Sprint(MaxTraffic)+`) WHERE email=? AND inbound_id IN (SELECT id FROM inbounds WHERE node_id=?)`,
 			d[0], d[1], email, nodeID); err != nil {
 			return last, false, err
 		}

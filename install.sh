@@ -227,7 +227,7 @@ if [ -x "$INSTALL_DIR/azad" ]; then
   if [ "$UPDATE" -eq 1 ] && [ -f "$DATA_DIR/azad.db" ]; then
     echo "==> Backing up database before update"
     mkdir -p "$DATA_DIR/backups"
-    AZAD_DIR=$DATA_DIR "$INSTALL_DIR/azad" backup -o "$DATA_DIR/backups/pre-update-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null || ylw "pre-update backup failed (continuing)"
+    AZAD_BACKUP_PASS="" AZAD_DIR=$DATA_DIR "$INSTALL_DIR/azad" backup -o "$DATA_DIR/backups/pre-update-$(date +%Y%m%d-%H%M%S).db.gz" >/dev/null || ylw "pre-update backup failed (continuing)"
   fi
   rm -rf "$INSTALL_DIR.bak"; cp -a "$INSTALL_DIR" "$INSTALL_DIR.bak"
 fi
@@ -330,6 +330,10 @@ if [ "$UPDATE" -eq 0 ]; then
   # ---- configuration ----
   if [ -n "$RESTORE" ]; then
     echo "==> Restoring database from $RESTORE"
+    if [ "$(head -c 7 "$RESTORE" | tr -d '\0')" = AZADBK1 ] && [ -z "${AZAD_BACKUP_PASS:-}" ]; then
+      [ -t 0 ] || die "locked backup: export AZAD_BACKUP_PASS first"
+      ask_secret "Backup password: "; AZAD_BACKUP_PASS=$REPLY; export AZAD_BACKUP_PASS
+    fi
     case "$RESTORE" in
       *.enc)
         [ -n "${AZAD_BACKUP_PASS:-}" ] || die "encrypted backup: export AZAD_BACKUP_PASS first"

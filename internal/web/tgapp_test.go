@@ -17,7 +17,7 @@ func TestMiniApp(t *testing.T) {
 	e := newEnv(t)
 	const tok = "123456:test-token" // same as newEnv's bot_token
 	sign := func(id int64, age time.Duration) string {
-		return tgapp.Sign(tok, tgapp.User{ID: id, Username: "u"}, time.Now().Add(-age))
+		return tgapp.SignWith(tgTestKey, tok, tgapp.User{ID: id, Username: "u"}, time.Now().Add(-age))
 	}
 	admin, cust, other := sign(900, 0), sign(111, 0), sign(222, 0)
 	call := func(init, method, path string, body any) (int, []byte, http.Header) {

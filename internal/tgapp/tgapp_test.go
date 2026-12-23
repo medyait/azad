@@ -1,6 +1,7 @@
 package tgapp
 
 import (
+	"crypto/ed25519"
 	"net/url"
 	"strings"
 	"testing"
@@ -71,5 +72,36 @@ func TestVerifyCoversUnknownFields(t *testing.T) {
 	v.Set("signature", "extra-field-added-after-signing")
 	if _, err := Verify(v.Encode(), tok, time.Hour, now); err != ErrBad {
 		t.Fatalf("an added field must break the signature, got %v", err)
+	}
+}
+
+// Admin access rests on Telegram's own signature, which the bot token cannot produce.
+func TestTelegramSignature(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	keep := TelegramKey
+	defer func() { TelegramKey = keep }()
+	TelegramKey = pub
+	u := User{ID: 42}
+	good := SignWith(priv, tok, u, now)
+	if err := VerifyTelegram(good, tok); err != nil {
+		t.Fatalf("real signature refused: %v", err)
+	}
+	if _, err := Verify(good, tok, time.Hour, now); err != nil {
+		t.Fatalf("the usual check must accept it too: %v", err)
+	}
+	if err := VerifyTelegram(Sign(tok, u, now), tok); err != ErrOldApp {
+		t.Errorf("no signature: %v", err)
+	}
+	_, other, _ := ed25519.GenerateKey(nil)
+	if err := VerifyTelegram(SignWith(other, tok, u, now), tok); err != ErrBad {
+		t.Errorf("someone else's key: %v", err)
+	}
+	if err := VerifyTelegram(good, "654321:other-bot"); err != ErrBad {
+		t.Errorf("launch data of another bot: %v", err)
+	}
+	v, _ := url.ParseQuery(good)
+	v.Set("user", `{"id":7}`)
+	if err := VerifyTelegram(v.Encode(), tok); err != ErrBad {
+		t.Errorf("changed user: %v", err)
 	}
 }

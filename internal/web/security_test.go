@@ -329,8 +329,11 @@ func TestAllowlistGate(t *testing.T) {
 	var nm nodeMade
 	_ = json.Unmarshal(b, &nm)
 	e.app.refreshNodeAddrs()
-	if c, _, err := e.try(e.freshClient(), "203.0.113.50", "GET", "/secret/", nil); err != nil {
-		t.Errorf("the node's own address must be let through (got %d %v)", c, err)
+	if c, _, err := e.try(e.freshClient(), "203.0.113.50", "GET", "/secret/node/v1/sync", nil); err != nil || c != 401 {
+		t.Errorf("the node's own address must reach the agents' API (got %d %v)", c, err)
+	}
+	if _, _, err := e.try(e.freshClient(), "203.0.113.50", "GET", "/secret/", nil); err == nil {
+		t.Error("a node must not reach the panel itself")
 	}
 	if _, _, err := e.try(e.freshClient(), "203.0.113.51", "GET", "/secret/", nil); err == nil {
 		t.Error("an address next to the node's must not be let through")

@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.7.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.8.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -71,6 +71,11 @@ guess that needs a real measurement first.
 
 - Node customers show on the Online page and in the live numbers; the node enforces the device limit on its own core and reports blocks, which reach the customer on Telegram like a local one.
 - Still open: the limit is not shared across a customer's servers; agents before 2.7.0 must be updated; only the real core with one real source address and a fake second address was used in the tests, so a node with two real devices has not been seen; no real second server.
+
+## Done in 2.8: security review
+
+- The whole code was read as an attacker would and every confirmed finding fixed; the list is in `CHANGELOG.md`. Each has a test that states the rule (`internal/web/hardening_test.go`, `internal/store/hardening_test.go`, `internal/xray/users_test.go`), so a later change cannot quietly undo it.
+- Still open, on purpose listed here: releases are protected by a checksum from the same place as the file, not by a signature, so whoever controls the GitHub account controls every server and node; the panel and Xray run as root; the CI actions are pinned by tag, not by commit; `acme.sh` is fetched unpinned; an inbound without TLS or Reality can still be created.
 
 ## Next for nodes (in this order)
 
