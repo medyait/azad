@@ -107,7 +107,7 @@ async function api(path,method='GET',body,quiet){
   catch(e){if(!quiet)toast(t('net'));throw e}
   const x=await r.text();let j={};try{j=JSON.parse(x)}catch{}
   if(r.status===401&&path!=='login'){setAuthed(false);throw new Error('unauthorized')}
-  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet)toast(m);const e=new Error(m);e.status=r.status;throw e}
+  if(!r.ok){const m=j.error||x||String(r.status);if(!quiet)toast(m);const e=new Error(m);e.status=r.status;e.data=j;throw e}
   return j;
 }
 
@@ -118,14 +118,18 @@ const Modal=({title,onClose,children,footer,wide})=>html`<div class="back" onCli
   <div class="mb">${children}</div>${footer&&html`<div class="mf">${footer}</div>`}</div></div>`;
 
 function Login({onDone,rerender}){
-  const [u,setU]=useState(''),[p,setP]=useState(''),[busy,setBusy]=useState(false);
-  const go=async()=>{setBusy(true);try{await api('login','POST',{username:u,password:p},true);onDone()}
-    catch(e){toast(e.status===401?t('loginBad'):e.status===429?t('loginMany'):e.status?(e.message||t('net')):t('net'))}setBusy(false)};
+  const [u,setU]=useState(''),[p,setP]=useState(''),[c,setC]=useState(''),[need,setNeed]=useState(false),[busy,setBusy]=useState(false);
+  const go=async()=>{if(need&&!c.trim()){toast(t('login2fa'));return}setBusy(true);try{const b={username:u,password:p};if(need&&c.trim())b.code=c.trim();await api('login','POST',b,true);onDone()}
+    catch(e){const d=e.data||{};
+      if(e.status===401&&d.need2fa){setNeed(true);if(d.bad2fa){setC('');toast(t('login2faBad'))}}
+      else toast(e.status===401?t('loginBad'):e.status===429?t('loginMany'):e.status?(e.message||t('net')):t('net'))}setBusy(false)};
   const pref=(k,v)=>{setPref(k,v);rerender()};
   return html`<div class="login"><div class="card"><div class="brand"><img src="logo.svg" alt=""/>Azad</div>
     <div class="slogans"><div>اینترنت حق همگان است</div><div>ئینتەرنێت، مافی هەمووانە</div><div dir="ltr">Internet is everyone's right</div></div>
     <label>${t('user')}</label><input value=${u} onInput=${e=>setU(e.target.value)} autocomplete="username"/>
     <label>${t('pass')}</label><input type="password" value=${p} onInput=${e=>setP(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&go()} autocomplete="current-password"/>
+    ${need&&html`<div id="login-2fa"><label>${t('login2fa')}</label><input class="ltr" id="login-code" value=${c} onInput=${e=>setC(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&go()} autocomplete="one-time-code" autofocus placeholder="123456"/>
+      <div class="sub" style="margin-top:3px">${t('login2faHint')}</div></div>`}
     <div style="margin-top:16px"><button class="btn pri" style="width:100%" disabled=${busy} onClick=${go}>${t('login')}</button></div>
     <div class="row" id="login-prefs" style="margin-top:10px;justify-content:center"><button class="btn" aria-label=${t('theme')} onClick=${()=>pref('theme',theme==='dark'?'light':'dark')}>${theme==='dark'?'☀':'☾'}</button>
       <button class="btn" onClick=${()=>pref('lang',lang==='fa'?'en':'fa')}>${t('lang')}</button></div><${Credit}/></div></div>`;
@@ -161,7 +165,7 @@ function Dashboard(){
   if(!s||!l)return html`<div class="sub">…</div>`;
   const y=l.sys,b=buf.current;
   const restart=async()=>{if(!await confirmBox(t('restartQ')))return;try{await api('xray/restart','POST');toast(t('restarted'),'ok');load()}catch{}};
-  return html`<div class="grid">
+  return html`${ME.owner&&html`<${SecBanner}/>`}<div class="grid">
     <${Meter} k=${t('cpu')} v=${y.cpu.toFixed(1)+'%'} sub=${y.cores+' '+t('cores')} d=${b.cpu} id="gc"/>
     <${Meter} k=${t('ram')} v=${pc(y.memUsed,y.memTotal).toFixed(1)+'%'} sub=${fmtB(y.memUsed)+' / '+fmtB(y.memTotal)} d=${b.mem} id="gr"/>
     <div class="card"><div class="k">${t('disk')}</div><div class="v">${pc(y.diskUsed,y.diskTotal).toFixed(1)+'%'}</div>
@@ -488,8 +492,82 @@ function OrdersPage(){
     :html`<div style="text-align:center;padding:26px;font-weight:600">${t('noOrders')}</div>`}</div>`;
 }
 
+Object.assign(D.fa,{login2fa:'کد ورود دومرحله‌ای',login2faHint:'کد ۶ رقمی اپ احراز هویت، یا یکی از کدهای بازیابی.',login2faBad:'کد اشتباه است یا قبلاً استفاده شده',secTitle:'امنیت',secIntro:'جلوی لو رفتن سرور و ورود غیرمجاز رو میگیره. هر بخش جدا ذخیره میشه و همون لحظه اثر می‌کنه (به‌جز آدرس شنود).',secOk:'همه‌چیز سر جاشه',secFix:'مورد برای رسیدگی',sec2fa:'ورود دومرحله‌ای (2FA)',sec2faHint:'بعد از رمز، یک کد ۶ رقمی از اپ احراز هویت (Google Authenticator، Aegis، 2FAS و مشابه) لازمه. فقط برای مدیر اصلیه؛ اعضای تیم با رمز خودشون وارد میشن.',secOn:'روشن',secOff:'خاموش',sec2faStart:'روشن کردن',sec2faScan:'این QR رو با اپ احراز هویت اسکن کن. اگه نمیشه، این کلید رو دستی وارد کن:',sec2faCode:'کد ۶ رقمیِ اپ',sec2faConfirm:'تأیید و روشن کردن',sec2faCancel:'انصراف',secBadCode:'کد اشتباه است. ساعت گوشی رو چک کن و کد بعدی رو بزن.',secBadPass:'رمز عبور اشتباه است',secRecTitle:'کدهای بازیابی',secRecHint:'این ۸ کد فقط همین یک بار نشون داده میشن. هرکدوم یک بار جای کد اپ کار می‌کنه. جای امنی ذخیره‌شون کن. اگه گوشی رو گم کنی و اینا رو نداشته باشی، فقط از SSH می‌تونی 2FA رو خاموش کنی.',secRecCopy:'کپی همه',secRecCopied:'کپی شد',secRecDone:'ذخیره‌شون کردم',secRecLeft:'کد بازیابی باقی‌مانده',sec2faOffTitle:'خاموش کردن 2FA',sec2faOffHint:'رمز عبور و یک کد (اپ یا بازیابی) لازمه؛ فقط با نشست باز، 2FA خاموش نمیشه.',sec2faOffBtn:'خاموش کن',secAccess:'دسترسی به پورت پنل',secAllow:'IPهای مجاز',secAllowHint:'هر خط یک IP یا بازه (مثل 203.0.113.5 یا 203.0.113.0/24). خالی یعنی همه. بقیه حتی گواهی پنل رو هم نمی‌بینن: اتصالشون قبل از TLS بسته میشه. خود سرور (127.0.0.1) و نودهای ثبت‌شده همیشه مجازن.',secMyIP:'IP تو',secAddMine:'اضافه‌کردن IP من',secMineOut:'IP تو توی لیست نیست؛ بدون اون ذخیره نمیشه.',secNodesAuto:'نودهایی که خودکار مجازن',secNodeNote:'اگه IP خروجی یک نود با آدرس ثبت‌شده‌اش فرق داره، اون رو دستی اضافه کن.',secBind:'آدرس شنود پنل',secBindHint:'خالی یعنی همه‌ی آدرس‌ها. 127.0.0.1 یعنی فقط از خود سرور (تونل SSH یا ریورس‌پروکسی). اشتراک و مینی‌اپ دست نمی‌خورن. تغییرش ری‌استارت پنل می‌خواد و با 127.0.0.1 نودها هم به پنل نمی‌رسن.',secBindLoop:'می‌دونم با 127.0.0.1 فقط از تونل SSH به پنل می‌رسم',secApply:'اعمال',secSaved:'ذخیره شد',secFirewall:'مطمئن‌ترین راه، بستن پورت پنل در فایروال سرور ابری (Security Group) برای همه به‌جز IP خودته. این بخش لایه‌ی دومه، نه جایگزین اون.',secSeen:'در ۲۴ ساعت گذشته به پورت پنل رسیدن',secStrangers:'IP ناشناس',secBlocked:'IP ردشده',secDomains:'دامنه‌ها',secDomainTip:'پیشنهاد: دامنه‌ی اشتراک رو جدا بگیر و پشت Cloudflare (ابر نارنجی) بذار؛ پورت‌های ۲۰۸۳ و ۲۰۵۳ و ۸۴۴۳ رو پروکسی می‌کنه. دامنه‌ی پنل رو بدون پروکسی نگه دار یا اصلاً دامنه نده و پنل رو فقط با IP مجاز باز کن. اون‌وقت هیچ چیزِ دیدنیِ مشتری به دامنه یا IP پنل وصل نیست.',subDomain:'دامنه‌ی اشتراک (برای مشتری‌ها)',subDomainHint:'لینک اشتراک، لینک مستقیم، QR و مینی‌اپ با این دامنه ساخته میشن. خالی یعنی همون دامنه‌ی پنل.',subCert:'گواهی دامنه‌ی اشتراک (cert)',subKey:'کلید دامنه‌ی اشتراک (key)',subCertHint:'گواهی بگیر: azad ssl --domain دامنه --sub . اینباندهای TLS هم از همین گواهی استفاده می‌کنن.',secBlockIr:'بلاک مقصد ایران روی سرور',secBlockIrHint:'اتصال به آدرس‌های ایران و دامنه‌های .ir از این سرور خارجی خارج نمیشه و روی نودها هم اعمال میشه. اپی که خودش مسیر ایران رو مستقیم می‌فرسته (Happ و INCY با پروفایل مسیریابی) اصلاً اینجا نمیاره. بقیه‌ی کاربرها سایت‌های ایرانی رو باز نمی‌کنن. سایت‌های غیر .ir که روی سرور ایران هستن بلاک نمیشن. با ذخیره، Xray ری‌استارت میشه.',ck_panel_exposed:'پورت پنل از اینترنت باز دیده شده: {n} IP ناشناس بهش وصل شدن و گواهی دامنه‌ی پنل رو دیدن. IP سرور به دامنه‌ی پنل گره می‌خوره.',ck_panel_open:'پورت پنل برای همه بازه. هنوز IP ناشناسی ندیده، ولی مسئله‌ی زمانه. IP مجاز یا آدرس شنود بذار.',ck_allow_works:'لیست IP مجاز کار می‌کنه: {n} IP غریبه در ۲۴ ساعت گذشته ردشد.',ck_no_2fa:'ورود دومرحله‌ای خاموشه.',ck_panel_http:'پنل بدون HTTPS بالا اومده و رمزت بدون رمزنگاری رد میشه.',ck_shared_domain:'دامنه‌ی پنل همون دامنه‌ی اشتراکه و هر مشتری اون رو می‌بینه. دامنه‌ی اشتراک جدا بذار.',ck_sub_cert:'دامنه‌ی اشتراک جدا هست ولی گواهی جدا نداره؛ با گواهی پنل بالا میاد و اپ‌ها خطای گواهی میدن.'});
+Object.assign(D.en,{login2fa:'Two-factor code',login2faHint:'The 6-digit code from your authenticator app, or one of your recovery codes.',login2faBad:'Wrong code, or it was already used',secTitle:'Security',secIntro:'Keeps the server from being found and strangers from logging in. Each part saves on its own and takes effect at once (except the listen address).',secOk:'Everything is in place',secFix:'item(s) to look at',sec2fa:'Two-factor login (2FA)',sec2faHint:'After the password, a 6-digit code from an authenticator app (Google Authenticator, Aegis, 2FAS and the like) is needed. It is for the owner only; team members sign in with their own password.',secOn:'On',secOff:'Off',sec2faStart:'Turn on',sec2faScan:'Scan this QR code with your authenticator app. If you cannot, type this key in by hand:',sec2faCode:'6-digit code from the app',sec2faConfirm:'Confirm and turn on',sec2faCancel:'Cancel',secBadCode:'Wrong code. Check your phone clock and try the next code.',secBadPass:'Wrong password',secRecTitle:'Recovery codes',secRecHint:'These 8 codes are shown only this once. Each works once in place of the app code. Keep them somewhere safe. If you lose your phone and do not have them, 2FA can only be turned off over SSH.',secRecCopy:'Copy all',secRecCopied:'Copied',secRecDone:'I saved them',secRecLeft:'recovery codes left',sec2faOffTitle:'Turn 2FA off',sec2faOffHint:'Needs the password and one code (app or recovery); an open session alone cannot turn it off.',sec2faOffBtn:'Turn off',secAccess:'Access to the panel port',secAllow:'Allowed IPs',secAllowHint:'One IP or range per line (like 203.0.113.5 or 203.0.113.0/24). Empty means everyone. Anyone else does not even see the panel certificate: their connection is closed before TLS. The server itself (127.0.0.1) and registered nodes are always allowed.',secMyIP:'Your IP',secAddMine:'Add my IP',secMineOut:'Your IP is not in the list; it cannot be saved without it.',secNodesAuto:'Nodes allowed automatically',secNodeNote:'If a node connects from a different address than the one registered, add that one by hand.',secBind:'Panel listen address',secBindHint:'Empty means all addresses. 127.0.0.1 means this machine only (SSH tunnel or a reverse proxy). Subscriptions and the mini app are not affected. Changing it needs a panel restart, and with 127.0.0.1 nodes cannot reach the panel either.',secBindLoop:'I know that with 127.0.0.1 I can reach the panel only through an SSH tunnel',secApply:'Apply',secSaved:'Saved',secFirewall:'The surest way is to close the panel port in the cloud firewall (Security Group) for everyone except your own IP. This part is the second layer, not a replacement.',secSeen:'reached the panel port in the last 24 hours',secStrangers:'unknown IPs',secBlocked:'IPs turned away',secDomains:'Domains',secDomainTip:'Suggestion: get a separate domain for subscriptions and put it behind Cloudflare (orange cloud); it proxies ports 2083, 2053 and 8443. Keep the panel domain unproxied, or give the panel no domain at all and open it only from allowed IPs. Then nothing a customer can see leads to the panel domain or its IP.',subDomain:'Subscription domain (for customers)',subDomainHint:'Subscription links, direct links, QR codes and the mini app are built with this domain. Empty means the panel domain.',subCert:'Subscription certificate (cert)',subKey:'Subscription key (key)',subCertHint:'Get one with: azad ssl --domain your.domain --sub . TLS inbounds use this certificate too.',secBlockIr:'Refuse Iranian destinations on the server',secBlockIrHint:'Connections to Iranian addresses and .ir names do not leave this foreign server, on nodes too. An app that sends Iranian traffic direct itself (Happ, INCY with the routing profile) never brings it here. Other users cannot open Iranian sites. Sites outside .ir that are hosted in Iran are not blocked. Saving restarts Xray.',ck_panel_exposed:'The panel port is open to the Internet: {n} unknown IPs connected and saw the panel certificate. The IP of this server can be tied to the panel domain.',ck_panel_open:'The panel port is open to everyone. No unknown IP has been seen yet, but it is a matter of time. Set allowed IPs or a listen address.',ck_allow_works:'The allowlist works: {n} stranger IPs were turned away in the last 24 hours.',ck_no_2fa:'Two-factor login is off.',ck_panel_http:'The panel runs without HTTPS, so your password travels unencrypted.',ck_shared_domain:'The panel domain is the subscription domain, and every customer sees it. Set a separate subscription domain.',ck_sub_cert:'The subscription domain is separate but has no certificate of its own; it starts with the panel certificate and apps will show a certificate error.'});
+
+// ---------- Security (owner) ----------
+const secTone=l=>l==='bad'?'bad':l==='ok'?'ok':'warnt';
+const secText=c=>t('ck_'+c.id).replace('{n}',c.n||0);
+const splitIPs=v=>(v||'').split(/[\s,;]+/).filter(Boolean);
+function SecBanner(){
+  const [S,setS]=useState(null);
+  useEffect(()=>{api('security','GET',null,true).then(setS).catch(()=>{})},[]);
+  if(!S||S.level==='ok')return null;
+  const L=S.checks.filter(c=>c.level!=='ok');
+  return html`<a href="#/set" class="card" id="sec-banner" style=${'display:block;margin-bottom:12px;text-decoration:none;color:inherit;border-color:var(--'+(S.level==='bad'?'bad':'warn')+')'}>
+    <div class="row" style="justify-content:space-between"><b>${t('secTitle')}</b><span class=${'tag '+secTone(S.level)}>${L.length} ${t('secFix')}</span></div>
+    ${L.map(c=>html`<div key=${c.id} class="sub" style="margin-top:4px">${secText(c)}</div>`)}</a>`;
+}
+function SecurityCard(){
+  const [S,setS]=useState(null),[busy,setBusy]=useState(false),[su,setSu]=useState(null),[code,setCode]=useState(''),[rec,setRec]=useState(null),
+    [dpw,setDpw]=useState(''),[dcode,setDcode]=useState(''),[allow,setAllow]=useState(''),[bind,setBind]=useState(''),[loopOk,setLoopOk]=useState(false);
+  const load=()=>api('security','GET',null,true).then(x=>{setS(x);setAllow(splitIPs(x.access.allow).join('\n'));setBind(x.access.bind||'')}).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!S)return null;
+  const A=S.access,loop=bind.trim()==='127.0.0.1'||bind.trim()==='::1';
+  const start=async()=>{setBusy(true);try{setSu(await api('security/2fa/setup','POST',{}));setCode('')}catch{}setBusy(false)};
+  const confirm=async()=>{setBusy(true);try{const r=await api('security/2fa/enable','POST',{code},true);setRec(r.recovery);setSu(null);setCode('');load()}
+    catch(e){toast(e.status===429?t('loginMany'):e.status===400?t('secBadCode'):(e.message||t('net')))}setBusy(false)};
+  const disable=async()=>{setBusy(true);try{await api('security/2fa/disable','POST',{password:dpw,code:dcode},true);setDpw('');setDcode('');toast(t('secSaved'),'ok');load()}
+    catch(e){const d=e.data||{};toast(e.status===429?t('loginMany'):d.need2fa?t('secBadCode'):e.status===403?t('secBadPass'):(e.message||t('net')))}setBusy(false)};
+  const copyRec=async()=>{try{await navigator.clipboard.writeText(rec.join('\n'));toast(t('secRecCopied'),'ok')}catch{}};
+  const addMine=()=>{const l=splitIPs(allow);if(!l.includes(A.myIP))l.push(A.myIP);setAllow(l.join('\n'))};
+  const saveAccess=async()=>{
+    const b={allow:splitIPs(allow).join(', ')};
+    if(bind.trim()!==(A.bind||'')){b.bind=bind.trim();if(loop)b.confirmLoopback=loopOk}
+    setBusy(true);
+    try{const r=await api('security/access','POST',b,true);toast(t('secSaved'),'ok');load();
+      if(r.restartRequired&&await confirmBox(t('restartNeed'))){try{await api('panel/restart','POST',null,true)}catch{}toast(t('restarting'),'ok');setTimeout(()=>location.reload(),3500)}}
+    catch(e){toast(e.status===400&&/own address/.test(e.message||'')?t('secMineOut'):(e.message||t('net')))}
+    setBusy(false)};
+  const sec=(id,children)=>html`<div id=${id} style="border-top:1px solid var(--bd);margin-top:12px;padding-top:12px">${children}</div>`;
+  return html`<div class="card" id="security-card" style="margin-bottom:12px">
+    <div class="row" style="justify-content:space-between"><div class="k">${t('secTitle')}</div>
+      <span class=${'tag '+secTone(S.level)}>${S.level==='ok'?t('secOk'):S.checks.filter(c=>c.level!=='ok').length+' '+t('secFix')}</span></div>
+    <div class="sub" style="margin:4px 0 8px">${t('secIntro')}</div>
+    ${S.checks.map(c=>html`<div key=${c.id} class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:4px 0"><span class=${'tag '+secTone(c.level)}>●</span><span class="sub">${secText(c)}</span></div>`)}
+    ${sec('sec-2fa',html`<div class="row" style="justify-content:space-between"><b>${t('sec2fa')}</b><span class=${'tag '+(S.twoFA.on?'ok':'warnt')}>${S.twoFA.on?t('secOn'):t('secOff')}</span></div>
+      <div class="sub" style="margin:4px 0 8px">${t('sec2faHint')}</div>
+      ${rec&&html`<div class="card warn" id="sec-rec" style="margin-bottom:8px"><b>${t('secRecTitle')}</b><div class="sub" style="margin:4px 0">${t('secRecHint')}</div>
+        <div class="ltr" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-family:ui-monospace,Menlo,Consolas,monospace;margin:8px 0">${rec.map(c=>html`<span key=${c}>${c}</span>`)}</div>
+        <div class="row"><button class="btn" onClick=${copyRec}>${t('secRecCopy')}</button><button class="btn pri" id="sec-rec-done" onClick=${()=>setRec(null)}>${t('secRecDone')}</button></div></div>`}
+      ${!S.twoFA.on&&!su&&html`<button class="btn pri" id="sec-2fa-start" disabled=${busy} onClick=${start}>${t('sec2faStart')}</button>`}
+      ${su&&html`<div id="sec-setup"><div class="sub">${t('sec2faScan')}</div>
+        <div class="row" style="align-items:center;margin:8px 0"><img src=${su.qr} alt="" width="168" height="168" style="background:#fff;border-radius:8px;padding:6px"/>
+          <bdi class="ltr" id="sec-secret" style="font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all">${su.secret}</bdi></div>
+        <label>${t('sec2faCode')}</label><input class="ltr" id="sec-code" value=${code} autocomplete="off" inputmode="numeric" onInput=${e=>setCode(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&confirm()}/>
+        <div class="row" style="margin-top:8px"><button class="btn pri" id="sec-2fa-confirm" disabled=${busy||!code.trim()} onClick=${confirm}>${t('sec2faConfirm')}</button><button class="btn" onClick=${()=>setSu(null)}>${t('sec2faCancel')}</button></div></div>`}
+      ${S.twoFA.on&&html`<div><div class="sub">${S.twoFA.recoveryLeft} ${t('secRecLeft')}</div>
+        <div style="margin-top:10px"><b>${t('sec2faOffTitle')}</b><div class="sub" style="margin:2px 0 6px">${t('sec2faOffHint')}</div>
+        <div class="fgrid"><div><label>${t('pass')}</label><input type="password" id="sec-dpw" value=${dpw} autocomplete="current-password" onInput=${e=>setDpw(e.target.value)}/></div>
+          <div><label>${t('login2fa')}</label><input class="ltr" id="sec-dcode" value=${dcode} autocomplete="off" onInput=${e=>setDcode(e.target.value)}/></div></div>
+        <button class="btn" id="sec-2fa-off" style="margin-top:8px" disabled=${busy||!dpw||!dcode.trim()} onClick=${disable}>${t('sec2faOffBtn')}</button></div></div>`}`)}
+    ${sec('sec-access',html`<b>${t('secAccess')}</b>
+      <div class="row" style="margin:6px 0"><span class="tag ok">${S.exposure.strangers} ${t('secStrangers')}</span><span class="tag">${S.exposure.blocked} ${t('secBlocked')}</span><span class="sub">${t('secSeen')}</span></div>
+      <label>${t('secAllow')}</label><textarea class="ltr" id="sec-allow" dir="ltr" rows="4" value=${allow} onInput=${e=>setAllow(e.target.value)}></textarea>
+      <div class="sub" style="margin:3px 0">${t('secAllowHint')}</div>
+      <div class="row" style="margin:6px 0"><span class="sub">${t('secMyIP')}: <bdi class="ltr" id="sec-myip">${A.myIP}</bdi></span><button class="btn" id="sec-addmine" onClick=${addMine}>${t('secAddMine')}</button></div>
+      ${A.nodeIPs&&A.nodeIPs.length>0&&html`<div class="sub">${t('secNodesAuto')}: <bdi class="ltr">${A.nodeIPs.join(', ')}</bdi><br/>${t('secNodeNote')}</div>`}
+      <div style="margin-top:10px"><label>${t('secBind')}</label><input class="ltr" id="sec-bind" value=${bind} autocomplete="off" placeholder="127.0.0.1" onInput=${e=>{setBind(e.target.value);setLoopOk(false)}}/></div>
+      <div class="sub" style="margin:3px 0">${t('secBindHint')}</div>
+      ${loop&&html`<div class="row" style="margin:6px 0"><${Switch} on=${loopOk} onClick=${()=>setLoopOk(!loopOk)}/><span class="warn" id="sec-loopok">${t('secBindLoop')}</span></div>`}
+      <button class="btn pri" id="sec-access-save" style="margin-top:6px" disabled=${busy||(loop&&bind.trim()!==(A.bind||'')&&!loopOk)} onClick=${saveAccess}>${t('secApply')}</button>
+      <div class="sub warn" style="margin-top:8px">${t('secFirewall')}</div>`)}
+  </div>`;
+}
+
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
 function BotTest({r}){
   const why={notStarted:'tNotStarted',blocked:'tBlocked',deactivated:'tDead',token:'tBadTok',network:'tNet'};
   const top=r.tokenCode==='noToken'?t('tNoTok'):r.tokenCode?t(why[r.tokenCode]||'tOther')+(why[r.tokenCode]?'':' '+(r.tokenError||'')):null;
@@ -529,12 +607,14 @@ function SettingsPage(){
     }catch{}
     setBusy(false);
   };
-  return html`<div class="card"><div class="k" style="margin-bottom:6px">${t('sPanel')}</div><div class="fgrid">
+  return html`<${SecurityCard}/><div class="card"><div class="k" style="margin-bottom:6px">${t('sPanel')}</div><div class="fgrid">
       ${F('username',t('username'))}<div><label>${t('newPass')}</label><input type="password" value=${pw} autocomplete="new-password" onInput=${e=>setPw(e.target.value)}/></div>
       ${F('web_port',t('webPort'),{type:'number',ltr:1})}${F('sub_port',t('subPort'),{type:'number',ltr:1})}
       ${F('web_base',t('webBase'),{ltr:1})}${F('sub_path',t('subPath'),{ltr:1})}
-      ${F('server_domain',t('domain'),{ltr:1})}<div></div>
-      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}</div>
+      ${F('server_domain',t('domain'),{ltr:1})}${F('sub_domain',t('subDomain'),{ltr:1,hint:t('subDomainHint')})}
+      ${F('cert_file',t('certFile'),{ltr:1})}${F('key_file',t('keyFile'),{ltr:1})}
+      ${F('sub_cert_file',t('subCert'),{ltr:1})}${F('sub_key_file',t('subKey'),{ltr:1,hint:t('subCertHint')})}</div>
+    <div class="sub" id="domain-tip" style="margin-top:8px">${t('secDomainTip')}</div>
     <div class="sub" style="margin-top:8px">${t('restartHint')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
     <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div>
@@ -547,6 +627,8 @@ function SettingsPage(){
       <div class="sub" style="margin:4px 0 8px">${t('routeListHint')}</div>
       <div class="fgrid">${F('routing_geoip',t('routeGeoIP'),{ltr:1})}${F('routing_geosite',t('routeGeoSite'),{ltr:1})}${F('routing_dns',t('routeDns'),{ltr:1})}</div></div>`}
     <div class="sub warn" style="margin-top:8px">${t('routeApps')}</div></div>
+  <div class="card" style="margin-top:12px" id="blockir-card"><div class="row" style="margin:8px 0"><${Switch} on=${s.block_ir==='1'} onClick=${()=>set('block_ir',s.block_ir==='1'?'0':'1')}/>${t('secBlockIr')}</div>
+    <div class="sub">${t('secBlockIrHint')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sBot')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.bot_enabled!=='0'} onClick=${()=>set('bot_enabled',s.bot_enabled==='0'?'1':'0')}/>${t('botOn')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.backup_to_bot==='1'} onClick=${()=>set('backup_to_bot',s.backup_to_bot==='1'?'0':'1')}/>${t('backupBot')}</div>

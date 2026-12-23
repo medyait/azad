@@ -355,3 +355,128 @@ func TestCheckAssetsLive(t *testing.T) {
 		t.Fatal("complete override must be used")
 	}
 }
+
+func TestWithBlockIRPlacement(t *testing.T) {
+	base, err := Build([]store.Inbound{{ID: 1, Port: 20001, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}}, nil, "", "", time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := withBlockIR(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Routing struct {
+			Rules []struct {
+				Protocol    []string `json:"protocol"`
+				Domain      []string `json:"domain"`
+				IP          []string `json:"ip"`
+				OutboundTag string   `json:"outboundTag"`
+			} `json:"rules"`
+		} `json:"routing"`
+	}
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatal(err)
+	}
+	r := doc.Routing.Rules
+	if len(r) < 5 || len(r[2].Protocol) == 0 {
+		t.Fatalf("expected the base rules plus two: %+v", r)
+	}
+	if len(r[3].Domain) != 1 || r[3].Domain[0] != "domain:ir" || r[3].OutboundTag != "block" {
+		t.Errorf("the name rule must follow the bittorrent block: %+v", r[3])
+	}
+	if len(r[4].IP) != 1 || r[4].IP[0] != "geoip:ir" || r[4].OutboundTag != "block" {
+		t.Errorf("the address rule must follow the name rule: %+v", r[4])
+	}
+	// it still comes before a WARP route
+	w, err := BuildWithWarpRoutes([]store.Inbound{{ID: 1, Port: 20001, Protocol: "vless", Network: "tcp", Security: "none", Enable: true}}, nil, "", "", time.Now().Unix(), &warpconfig.Profile{PrivateKey: "x", Addresses: []string{"172.16.0.2/32"}, PublicKey: "y", Endpoint: "engage.cloudflareclient.com:2408"}, map[int64]bool{1: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err = withBlockIR(w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Routing.Rules = nil
+	_ = json.Unmarshal(out, &doc)
+	last := doc.Routing.Rules[len(doc.Routing.Rules)-1]
+	if last.OutboundTag != "warp" || doc.Routing.Rules[3].Domain[0] != "domain:ir" {
+		t.Errorf("block rules must come before the WARP route: %+v", doc.Routing.Rules)
+	}
+}
+
+// With a real Xray: a request for a .ir name or an address in Iran is sent to the blackhole, anything else is not.
+func TestBlockIRLive(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip("XRAY_TEST_BIN not set")
+	}
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("curl not available")
+	}
+	dir := t.TempDir()
+	uuid := "bbbbbbbb-2222-4333-8444-555555555555"
+	inbs := []store.Inbound{{ID: 6, Port: 20458, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true}}
+	base, err := Build(inbs, []store.Client{{ID: 1, InboundID: 6, Email: "ir@x", UUID: uuid, Enable: true}}, "", "", time.Now().Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := withBlockIR(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	_ = json.Unmarshal(cfg, &doc)
+	doc["log"] = map[string]any{"loglevel": "info"} // routing decisions are logged at info
+	cfg, _ = json.Marshal(doc)
+	m := &Manager{Bin: bin, Dir: dir, APIAddr: "127.0.0.1:10085"}
+	sp := filepath.Join(dir, "server.json")
+	if err := os.WriteFile(sp, cfg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := m.runCmd(20*time.Second, false, "run", "-test", "-c", sp); err != nil {
+		t.Fatalf("xray rejected the config with the Iran rules: %v\n%s", err, out)
+	}
+	if err := m.startLocked(sp); err != nil {
+		t.Fatal(err)
+	}
+	defer m.Stop()
+	client := `{"inbounds":[{"listen":"127.0.0.1","port":20810,"protocol":"socks","settings":{"udp":false}}],
+	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20458,"users":[{"id":"` + uuid + `","security":"auto"}]}]},
+	"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
+	cp := filepath.Join(dir, "client.json")
+	_ = os.WriteFile(cp, []byte(client), 0o600)
+	cc := exec.Command(bin, "run", "-c", cp)
+	cc.Env = m.env()
+	if err := cc.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cc.Process.Kill(); _ = cc.Wait() }()
+	time.Sleep(2 * time.Second)
+	for _, u := range []string{"http://shop.example.ir/", "http://2.144.1.1/", "http://example.com/"} {
+		_, _ = exec.Command("curl", "-s", "-m", "4", "--socks5-hostname", "127.0.0.1:20810", u).CombinedOutput()
+	}
+	time.Sleep(time.Second)
+	logb, _ := os.ReadFile(filepath.Join(dir, "xray.log"))
+	log := string(logb)
+	routed := func(dest string) string { // the dispatcher logs "taking detour [tag] for [tcp:dest:80]" or the default route
+		for _, ln := range strings.Split(log, "\n") {
+			if strings.Contains(ln, dest+":80") && (strings.Contains(ln, "detour") || strings.Contains(ln, "default route")) {
+				return ln
+			}
+		}
+		return ""
+	}
+	if ln := routed("shop.example.ir"); !strings.Contains(ln, "[block]") {
+		t.Errorf("a .ir name must go to the blackhole, log line: %q", ln)
+	}
+	if ln := routed("2.144.1.1"); !strings.Contains(ln, "[block]") {
+		t.Errorf("an address in Iran must go to the blackhole, log line: %q", ln)
+	}
+	if ln := routed("example.com"); ln == "" || strings.Contains(ln, "[block]") {
+		t.Errorf("an ordinary site must not be blocked, log line: %q", ln)
+	}
+	if t.Failed() {
+		t.Logf("xray log:\n%s", log)
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -171,6 +172,12 @@ func settingCmd(dir string, args []string) {
 	domain := fs.String("domain", "", "set server domain or IP used in links")
 	cert := fs.String("cert", "", "TLS certificate (fullchain) file")
 	key := fs.String("key", "", "TLS private key file")
+	subDomain := fs.String("sub-domain", "", "domain customers use for subscriptions and links (separate from the panel's; 'off' clears it)")
+	subCert := fs.String("sub-cert", "", "TLS certificate (fullchain) of the subscription domain")
+	subKey := fs.String("sub-key", "", "TLS private key of the subscription domain")
+	panelAllow := fs.String("panel-allow", "", "IPs/CIDRs allowed to reach the panel port, comma separated ('off' lets everyone in again)")
+	panelBind := fs.String("panel-bind", "", "address the panel listens on, e.g. 127.0.0.1 ('all' = every address)")
+	no2fa := fs.Bool("no-2fa", false, "turn two-factor login off (for a lost phone and lost recovery codes)")
 	token := fs.String("bot-token", "", "Telegram bot token")
 	admins := fs.String("admin-ids", "", "Telegram admin IDs, comma separated")
 	_ = fs.Parse(args)
@@ -208,7 +215,42 @@ func settingCmd(dir string, args []string) {
 		}
 		_ = st.SetSetting("web_base", "/"+b)
 	}
-	for k, v := range map[string]string{"server_domain": *domain, "cert_file": *cert, "key_file": *key, "bot_token": *token, "bot_admin_ids": *admins} {
+	if *subDomain != "" {
+		v := ""
+		if *subDomain != "off" {
+			var err error
+			if v, err = web.CheckHostname(*subDomain); err != nil {
+				log.Fatalf("-sub-domain: %v", err)
+			}
+		}
+		_ = st.SetSetting("sub_domain", v)
+	}
+	if *panelAllow != "" {
+		v := ""
+		if *panelAllow != "off" {
+			var err error
+			if v, err = web.CheckTrustedSetting(*panelAllow); err != nil {
+				log.Fatalf("-panel-allow: %v", err)
+			}
+		}
+		_ = st.SetSetting("panel_allow", v)
+	}
+	if *panelBind != "" {
+		v := strings.TrimSpace(*panelBind)
+		if v == "all" {
+			v = ""
+		} else if a, err := netip.ParseAddr(v); err != nil || a.IsUnspecified() {
+			log.Fatal("-panel-bind must be an IP address such as 127.0.0.1, or 'all'")
+		}
+		_ = st.SetSetting("panel_bind", v)
+	}
+	if *no2fa {
+		for _, k := range []string{"totp_secret", "totp_pending", "totp_last", "totp_recovery"} {
+			_ = st.SetSetting(k, "")
+		}
+		fmt.Println("two-factor login is off")
+	}
+	for k, v := range map[string]string{"sub_cert_file": *subCert, "sub_key_file": *subKey, "server_domain": *domain, "cert_file": *cert, "key_file": *key, "bot_token": *token, "bot_admin_ids": *admins} {
 		if v != "" {
 			_ = st.SetSetting(k, v)
 		}
@@ -217,7 +259,16 @@ func settingCmd(dir string, args []string) {
 		fmt.Printf("username : %s\npanel port: %s\nsubscription port: %s\nsubscription path: %s\nbase path: %s\ndomain   : %s\nTLS      : %v\nurl      : %s\n",
 			st.Setting("username"), st.Setting("web_port"), st.Setting("sub_port"), st.Setting("sub_path"), st.Setting("web_base"), st.Setting("server_domain"),
 			fileOK(st.Setting("cert_file")) && fileOK(st.Setting("key_file")), panelURL(st))
+		fmt.Printf("sub domain: %s\nsub TLS  : %v\npanel allow: %s\npanel bind : %s\n2FA      : %v\n",
+			orNone(st.Setting("sub_domain")), fileOK(st.Setting("sub_cert_file")) && fileOK(st.Setting("sub_key_file")), orNone(st.Setting("panel_allow")), orNone(st.Setting("panel_bind")), st.Setting("totp_secret") != "")
 	}
+}
+
+func orNone(v string) string {
+	if v == "" {
+		return "(none)"
+	}
+	return v
 }
 
 func backupCmd(dir string, args []string) {

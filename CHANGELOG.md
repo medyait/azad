@@ -4,6 +4,29 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-23
+
+### Added
+- **A separate domain for subscriptions.** New settings `sub_domain`, `sub_cert_file`, `sub_key_file`. Subscription links, direct links, the QR code, the Telegram mini app address and the inbound form hints use it; the panel domain stays on the panel port, the node install command and nodes. The subscription port and TLS inbounds use the subscription certificate when both files exist, else the panel's. `azad ssl --domain D --sub` issues and installs it, `install.sh --sub-domain D` does the same at install time, `azad setting -sub-domain/-sub-cert/-sub-key` sets it by hand.
+- **Two-factor login (TOTP, RFC 6238) for the owner.** Enable and disable in Settings → Security. A code is accepted once; recovery codes (8, stored as hashes, each used once); guessing is limited per IP and overall; turning it off needs the password and a code. `azad setting -no-2fa` clears it from the server. Team members are not asked for a code.
+- **Allowed IPs for the panel port** (`panel_allow`), checked on the raw TCP connection (before TLS, so a stranger does not see the panel certificate) and again at HTTP level. Loopback and the addresses of enabled nodes are always allowed. A list that would lock the requester out is refused. `azad setting -panel-allow`.
+- **Panel listen address** (`panel_bind`) with a confirmation for loopback. The panel listener retries every 10 seconds if the address is not up yet, so the subscription listener keeps working. `azad setting -panel-bind`.
+- **Refuse Iran on the server** (`block_ir`, off by default): `geoip:ir` and `domain:ir` to the blackhole, on this server and on nodes (node state `blockIr`, the agent restarts Xray when it changes).
+- **Exposure warning.** The panel remembers which public addresses reached the panel port in the last 24 hours and warns when unknown ones did; a Security card in Settings lists the checks (panel exposed, panel open, allowlist working, 2FA off, panel without HTTPS, panel and subscription on one domain, subscription domain without its own certificate), and the owner sees a banner on the dashboard.
+
+### Changed
+- `azad setting -show` also prints the subscription domain and certificate state, the allowlist, the bind address and whether 2FA is on.
+- The login page asks for the code after the password is right.
+
+### Not done / limits
+- **Not run:** a real browser, a real Telegram, real AWS, real Cloudflare, issuing a real certificate for the subscription domain, the end-to-end `install.sh` on a fresh server, and a first start on the production database.
+- The cloud Security Group is the real first layer; the allowlist is the second.
+- The exposure warning is evidence of what connected, not a scan from outside; it resets on restart.
+- A node's outgoing address may differ from its registered host; add it to the allowlist by hand then.
+- Team members have no 2FA. The TOTP secret is stored in the settings table, next to the password hash.
+- `domain:ir` catches `.ir` names only; sites outside `.ir` hosted in Iran are not blocked.
+- The internal tunnel / relay is not built.
+
 ## [2.5.1] - 2026-12-22
 
 ### Added

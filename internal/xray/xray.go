@@ -175,6 +175,9 @@ func streamSettings(i store.Inbound, cert, key string) (map[string]any, error) {
 // BuildConfig renders the full Xray config from the database, applying the optional ad blocker.
 func (m *Manager) BuildConfig() ([]byte, error) {
 	b, err := m.buildBase()
+	if err == nil && m.St.Setting("block_ir") == "1" {
+		b, err = withBlockIR(b)
+	}
 	if err != nil || m.St.Setting("adblock") != "1" {
 		return b, err
 	}
@@ -209,6 +212,40 @@ func withAdBlock(cfg []byte, custom []string) ([]byte, error) {
 	}
 	rule := map[string]any{"type": "field", "domain": append([]string{"geosite:category-ads-all"}, custom...), "outboundTag": "block"}
 	out := append(append(append([]any{}, rules[:at]...), rule), rules[at:]...)
+	rt["rules"] = out
+	return json.MarshalIndent(doc, "", "  ")
+}
+
+// withBlockIR refuses connections to Iran: addresses in geoip:ir and names under .ir go to the blackhole.
+// Two rules, because one rule needs all its conditions to match: an address rule never sees a request that
+// arrives as a name, and the name rule catches those. It sits right after the leading private-network and
+// bittorrent blocks, like the ad blocker, so WARP routes added later cannot win over it.
+//
+// What it does not do: a site outside .ir whose server is in Iran, reached by name, is not matched (the core
+// does not resolve names for routing). A client that splits traffic itself never sends Iranian traffic here.
+func withBlockIR(cfg []byte) ([]byte, error) {
+	var doc map[string]any
+	if err := json.Unmarshal(cfg, &doc); err != nil {
+		return nil, err
+	}
+	rt, ok := doc["routing"].(map[string]any)
+	if !ok {
+		return cfg, nil
+	}
+	rules, _ := rt["rules"].([]any)
+	at := 0
+	for i, r := range rules {
+		if rm, ok := r.(map[string]any); ok {
+			if _, isProto := rm["protocol"]; isProto {
+				at = i + 1
+			}
+		}
+	}
+	add := []any{
+		map[string]any{"type": "field", "domain": []string{"domain:ir"}, "outboundTag": "block"},
+		map[string]any{"type": "field", "ip": []string{"geoip:ir"}, "outboundTag": "block"},
+	}
+	out := append(append(append([]any{}, rules[:at]...), add...), rules[at:]...)
 	rt["rules"] = out
 	return json.MarshalIndent(doc, "", "  ")
 }
@@ -253,6 +290,7 @@ func (m *Manager) buildBase() ([]byte, error) {
 		return nil, err
 	}
 	inbs, clients = LocalOnly(inbs, clients)
+	cert, key := m.St.PublicCert() // TLS inbounds use the certificate customers meet, not the panel's own
 	if m.St.Setting("warp_xray_enabled") == "1" {
 		dataDir := m.Dir // the same data directory the panel keeps the WARP files in
 		profilePath := filepath.Join(dataDir, "warp", "wgcf-profile.conf")
@@ -267,9 +305,9 @@ func (m *Manager) buildBase() ([]byte, error) {
 			}
 		}
 		profile = m.pinWarp(profile)
-		return BuildWithWarpRoutes(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix(), &profile, routes)
+		return BuildWithWarpRoutes(inbs, clients, cert, key, time.Now().Unix(), &profile, routes)
 	}
-	return Build(inbs, clients, m.St.Setting("cert_file"), m.St.Setting("key_file"), time.Now().Unix())
+	return Build(inbs, clients, cert, key, time.Now().Unix())
 }
 
 // Build is the pure config generator (no I/O), kept separate so it can be unit-tested.

@@ -52,9 +52,14 @@ type Server struct {
 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
 	Exit func()
 
-	lim   limiter
-	trust trustCache
-	pub   hitWindow // limits on the public test-link pages
+	lim     limiter
+	lim2fa  limiter // wrong two-factor codes from anyone: a 6-digit code must not be guessable by spreading tries over many addresses
+	trust   trustCache
+	allow   trustCache // the panel_allow list, parsed once per change
+	pub     hitWindow  // limits on the public test-link pages
+	exp     exposure   // who has touched the panel port
+	nodeIPs nodeAddrCache
+	totpMu  sync.Mutex // one two-factor check at a time, so a code cannot be used twice by two requests
 }
 
 // ---------- login rate limiting ----------
@@ -64,10 +69,13 @@ type limiter struct {
 	fail map[string][]time.Time
 }
 
-func (l *limiter) blocked(ip string) bool {
+func (l *limiter) blocked(ip string) bool { return l.blockedN(ip, 5*time.Minute, 5) }
+
+// blockedN is true once key has max failures inside the window.
+func (l *limiter) blockedN(ip string, win time.Duration, max int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	cut := time.Now().Add(-5 * time.Minute)
+	cut := time.Now().Add(-win)
 	var keep []time.Time
 	for _, t := range l.fail[ip] {
 		if t.After(cut) {
@@ -78,7 +86,7 @@ func (l *limiter) blocked(ip string) bool {
 		l.fail = map[string][]time.Time{}
 	}
 	l.fail[ip] = keep
-	return len(keep) >= 5
+	return len(keep) >= max
 }
 
 func (l *limiter) hit(ip string) {
@@ -236,6 +244,11 @@ func (s *Server) panelMux() http.Handler {
 	g("PUT /api/staff/{id}", s.updateStaff)
 	g("DELETE /api/staff/{id}", s.deleteStaff)
 	g("GET /api/audit", s.auditList)
+	g("GET /api/security", s.securityState)
+	g("POST /api/security/access", s.securityAccess)
+	g("POST /api/security/2fa/setup", s.twoFASetup)
+	g("POST /api/security/2fa/enable", s.twoFAEnable)
+	g("POST /api/security/2fa/disable", s.twoFADisable)
 	g("GET /api/settings", s.getSettings)
 	g("POST /api/settings", s.postSettings)
 	g("POST /api/bot/test", s.testBot)
@@ -269,7 +282,7 @@ func (s *Server) panelHandler() http.Handler {
 	} else {
 		root.Handle(base+"/", http.StripPrefix(base, s.panelMux()))
 	}
-	return secure(root)
+	return s.allowGate(secure(root))
 }
 
 func (s *Server) SubscriptionHandler() http.Handler {
@@ -305,11 +318,14 @@ func (s *Server) Run(ctx context.Context) error {
 		return fmt.Errorf("panel port and subscription port must be different")
 	}
 	base := normBase(s.St.Setting("web_base"))
-	makeServer := func(port int, h http.Handler) *http.Server {
-		return &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
+	// panel_bind keeps the panel on one address (127.0.0.1 behind a tunnel or reverse proxy, a VPN address).
+	// The subscription listener always serves everyone: customers must reach it.
+	bind := strings.TrimSpace(s.St.Setting("panel_bind"))
+	makeServer := func(addr string, h http.Handler) *http.Server {
+		return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	}
-	panelSrv := makeServer(panelPort, s.panelHandler())
-	subSrv := makeServer(subPort, s.SubscriptionHandler())
+	panelSrv := makeServer(net.JoinHostPort(bind, strconv.Itoa(panelPort)), s.panelHandler())
+	subSrv := makeServer(fmt.Sprintf(":%d", subPort), s.SubscriptionHandler())
 	shutdown := func() {
 		sc, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -317,14 +333,50 @@ func (s *Server) Run(ctx context.Context) error {
 		_ = subSrv.Shutdown(sc)
 	}
 	go func() { <-ctx.Done(); shutdown() }()
-	serve := func(name string, srv *http.Server) chan error {
+	go func() { // node hosts may be domains: look them up again now and then
+		s.refreshNodeAddrs()
+		for t := time.NewTicker(time.Minute); ; {
+			select {
+			case <-ctx.Done():
+				t.Stop()
+				return
+			case <-t.C:
+				s.refreshNodeAddrs()
+			}
+		}
+	}()
+	// serve listens and serves. With retry, a listen that fails (an address that is not up yet at boot) is
+	// tried again every few seconds instead of ending the process, so the subscription listener keeps working.
+	serve := func(name string, srv *http.Server, guard bool, cert, key string, retry bool) chan error {
 		ch := make(chan error, 1)
 		go func() {
+			var ln net.Listener
+			for {
+				l, err := net.Listen("tcp", srv.Addr)
+				if err == nil {
+					ln = l
+					break
+				}
+				if !retry {
+					ch <- fmt.Errorf("%s: %w", name, err)
+					return
+				}
+				log.Printf("%s: cannot listen on %s yet (%v); trying again", name, srv.Addr, err)
+				select {
+				case <-ctx.Done():
+					ch <- nil
+					return
+				case <-time.After(10 * time.Second):
+				}
+			}
+			if guard {
+				ln = &guardedListener{Listener: ln, allow: s.peerAllowed, note: s.exp.hit}
+			}
 			var err error
-			if s.Svc.TLSEnabled() {
-				err = srv.ListenAndServeTLS(s.St.Setting("cert_file"), s.St.Setting("key_file"))
+			if cert != "" && key != "" {
+				err = srv.ServeTLS(ln, cert, key)
 			} else {
-				err = srv.ListenAndServe()
+				err = srv.Serve(ln)
 			}
 			if errors.Is(err, http.ErrServerClosed) {
 				err = nil
@@ -337,9 +389,18 @@ func (s *Server) Run(ctx context.Context) error {
 		}()
 		return ch
 	}
-	log.Printf("panel listening on %s://0.0.0.0:%d%s/", map[bool]string{true: "https", false: "http"}[s.Svc.TLSEnabled()], panelPort, base)
-	log.Printf("subscriptions listening on %s://0.0.0.0:%d%s/{id}", map[bool]string{true: "https", false: "http"}[s.Svc.TLSEnabled()], subPort, s.subPath())
-	pch, sch := serve("panel", panelSrv), serve("subscriptions", subSrv)
+	var pcert, pkey string
+	if s.Svc.TLSEnabled() {
+		pcert, pkey = s.St.Setting("cert_file"), s.St.Setting("key_file")
+	}
+	scert, skey := s.Svc.SubCerts()
+	shown := bind
+	if shown == "" {
+		shown = "0.0.0.0"
+	}
+	log.Printf("panel listening on %s://%s:%d%s/", map[bool]string{true: "https", false: "http"}[pcert != ""], shown, panelPort, base)
+	log.Printf("subscriptions listening on %s://0.0.0.0:%d%s/{id}", map[bool]string{true: "https", false: "http"}[scert != ""], subPort, s.subPath())
+	pch, sch := serve("panel", panelSrv, true, pcert, pkey, bind != ""), serve("subscriptions", subSrv, false, scert, skey, false)
 	select {
 	case err := <-pch:
 		shutdown()
@@ -365,7 +426,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 429, errors.New("too many failed attempts, try again in a few minutes"))
 		return
 	}
-	var req struct{ Username, Password string }
+	var req struct{ Username, Password, Code string }
 	if !readJSON(w, r, &req) {
 		return
 	}
@@ -383,6 +444,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var tok string
 	switch {
 	case okOwner && ownerPass:
+		// With two-factor login on, the right password is only the first step. The answer to a missing or wrong
+		// code says so ("need2fa") and counts against the limiter, so the code cannot be guessed.
+		if s.twoFAOn() && !s.twoFAGate(w, req.Code, ip, true) {
+			return
+		}
 		tok = ownerToken(req.Username)
 	case !okOwner && serr == nil && st.Enable && staffPass:
 		tok = staffToken(st)
@@ -504,7 +570,7 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 			i.RealitySID = xray.GenShortID()
 		}
 	case "tls":
-		if !s.Svc.TLSEnabled() {
+		if !s.Svc.SubTLSEnabled() {
 			return errors.New("TLS needs a certificate: set a domain with SSL first (installer or settings)")
 		}
 	}
@@ -775,10 +841,25 @@ func (s *Server) runsHere(inboundID int64) bool {
 	return err != nil || i.NodeID == 0
 }
 
+// hostFor is the address customers get in links: the subscription domain when there is one, else the server
+// domain, else the host the request came in on. The panel's own domain stays out of anything a customer sees
+// as soon as a subscription domain is set.
 func (s *Server) hostFor(r *http.Request) string {
+	if h := s.Svc.SubHost(); h != "" {
+		return h
+	}
+	return s.reqHost(r)
+}
+
+// panelHostFor is the address of the panel itself, for the install command of a node and the like.
+func (s *Server) panelHostFor(r *http.Request) string {
 	if h := s.St.Setting("server_domain"); h != "" {
 		return h
 	}
+	return s.reqHost(r)
+}
+
+func (s *Server) reqHost(r *http.Request) string {
 	h, _, err := net.SplitHostPort(r.Host)
 	if err != nil {
 		return r.Host
@@ -1004,12 +1085,12 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 // ---------- settings ----------
 
-var editable = []string{"server_domain", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
+var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key_file", "block_ir", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "support_text", "adblock", "default_ip_limit",
 	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "trusted_proxies",
 	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns"}
 
-var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "key_file": true}
+var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	all, err := s.St.AllSettings()
@@ -1038,6 +1119,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	restart := false
 	adOld := s.St.Setting("adblock") == "1"
+	irOld := s.St.Setting("block_ir") == "1"
 	routingTouched := false // true only when a routing value really changed
 	if _, err := s.checkRouting(in); err != nil {
 		fail(w, 400, err)
@@ -1085,7 +1167,14 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			v = nv
-		case "adblock", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
+		case "sub_domain":
+			nv, err := CheckHostname(v)
+			if err != nil {
+				fail(w, 400, err)
+				return
+			}
+			v = nv
+		case "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled":
 			if v != "1" {
 				v = "0"
 			}
@@ -1099,7 +1188,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		case "web_base":
 			v = normBase(v)
-		case "cert_file", "key_file":
+		case "cert_file", "key_file", "sub_cert_file", "sub_key_file":
 			if v != "" {
 				if _, err := os.Stat(v); err != nil {
 					fail(w, 400, fmt.Errorf("file not found: %s", v))
@@ -1123,7 +1212,8 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 	if routingTouched {
 		s.bumpRouting()
 	}
-	if v, ok := in["adblock"]; ok && (strings.TrimSpace(v) == "1") != adOld {
+	irNew := s.St.Setting("block_ir") == "1"
+	if v, ok := in["adblock"]; (ok && (strings.TrimSpace(v) == "1") != adOld) || irNew != irOld {
 		if err := s.X.Restart(); err != nil {
 			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
 			return

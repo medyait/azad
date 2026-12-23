@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.5.1 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.6.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -60,6 +60,12 @@ guess that needs a real measurement first.
 
 - The Nodes page shows a health level with reasons and the agent's CPU, memory, disk, load and uptime; the owner can update an outdated agent (and all of them) from the panel. The agent checks the release's SHA-256 and the new binary's version before it replaces itself.
 - Still open: agents from before 2.5.0 need one reinstall; Xray itself is not updated; no Telegram alert when a node goes down; no real GitHub download, no real systemd restart, no real second server was used in the tests.
+
+## Done in 2.6: security package
+
+- A separate subscription domain with its own certificate, 2FA (TOTP) for the owner, an IP allowlist and a bind address for the panel port, an optional Iran block on the server and on nodes, and a warning when the panel port looks open. Details and limits are in the README and the changelog.
+- Still open: real-world checks (browser, Telegram, AWS, Cloudflare, a real certificate for the subscription domain); 2FA for team members; a real probe from outside instead of "who connected"; panel port and subscription port both behind the same IP remain visible to a scan of the server.
+- **The internal tunnel / relay is not built.** Decide first what it is for: hiding the foreign IP, surviving a cut of international internet, or speed. Each needs a different design, and a real Iranian VPS is needed to test any of them.
 
 ## Next for nodes (in this order)
 

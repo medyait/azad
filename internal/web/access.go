@@ -116,6 +116,9 @@ type statusRec struct {
 
 func (w *statusRec) WriteHeader(c int) { w.code = c; w.ResponseWriter.WriteHeader(c) }
 
+// Unwrap lets http.ResponseController reach the real writer (flushing, deadlines).
+func (w *statusRec) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // guardFor wraps a handler: CSRF header, a valid session, and the check (nil = any logged-in account).
 // Changes made by staff are written to the audit log; handlers that log more precisely themselves are
 // listed in selfAudited.

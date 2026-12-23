@@ -89,18 +89,18 @@ cmd_migrate() {  # migrate user@host [--ssh-port N] [--domain NAME]
   ylw "Users keep their links as long as the domain stays the same."
 }
 
-cmd_ssl() {  # ssl --domain D [--email E] [--cf-token T | env CF_TOKEN] [--renew] [--no-restart]
+cmd_ssl() {  # ssl --domain D [--sub] [--email E] [--cf-token T | env CF_TOKEN] [--renew] [--no-restart]
   need_root
-  local domain="" email="" restart=1 cftoken="${CF_TOKEN:-}"
+  local domain="" email="" restart=1 cftoken="${CF_TOKEN:-}" sub=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --domain) domain=$2; shift 2;; --email) email=$2; shift 2;; --no-restart) restart=0; shift;;
-      --cf-token) cftoken=$2; shift 2;;
+      --cf-token) cftoken=$2; shift 2;; --sub) sub=1; shift;;
       --renew) "$HOME/.acme.sh/acme.sh" --cron; return;;
       *) die "unknown option $1";;
     esac
   done
-  [ -n "$domain" ] || die "usage: azad ssl --domain example.com [--email you@example.com]"
+  [ -n "$domain" ] || die "usage: azad ssl --domain example.com [--sub] [--email you@example.com]   (--sub: the certificate and domain customers use for subscriptions, separate from the panel's)"
   [[ "$domain" =~ ^[A-Za-z0-9.-]+$ ]] || die "invalid domain"
   local myip dnsip LISTEN_V6=0
   myip=$(curl -4fsS --max-time 8 https://api.ipify.org 2>/dev/null || true)
@@ -146,11 +146,19 @@ cmd_ssl() {  # ssl --domain D [--email E] [--cf-token T | env CF_TOKEN] [--renew
     fi
   }
   mkdir -p "$CERT_DIR"; chmod 700 "$CERT_DIR"
-  "$acme" --install-cert -d "$domain" --ecc --fullchain-file "$CERT_DIR/fullchain.pem" --key-file "$CERT_DIR/privkey.pem" \
+  # --sub keeps a second pair for the subscription domain, so the panel's domain never shows up on what customers meet.
+  local crt="$CERT_DIR/fullchain.pem" key="$CERT_DIR/privkey.pem"
+  if [ "$sub" -eq 1 ]; then crt="$CERT_DIR/sub-fullchain.pem"; key="$CERT_DIR/sub-privkey.pem"; fi
+  "$acme" --install-cert -d "$domain" --ecc --fullchain-file "$crt" --key-file "$key" \
     --reloadcmd "systemctl restart $SERVICE" >/dev/null
-  chmod 600 "$CERT_DIR/privkey.pem"
-  "$BIN" setting -domain "$domain" -cert "$CERT_DIR/fullchain.pem" -key "$CERT_DIR/privkey.pem" >/dev/null
-  grn "SSL ready for $domain (auto-renewal via acme.sh cron)"
+  chmod 600 "$key"
+  if [ "$sub" -eq 1 ]; then
+    "$BIN" setting -sub-domain "$domain" -sub-cert "$crt" -sub-key "$key" >/dev/null
+    grn "SSL ready for the subscription domain $domain (auto-renewal via acme.sh cron)"
+  else
+    "$BIN" setting -domain "$domain" -cert "$crt" -key "$key" >/dev/null
+    grn "SSL ready for $domain (auto-renewal via acme.sh cron)"
+  fi
   if [ "$restart" -eq 1 ]; then systemctl restart "$SERVICE"; fi
 }
 

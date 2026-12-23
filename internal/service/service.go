@@ -85,9 +85,34 @@ func (s *Service) TLSEnabled() bool {
 	return fileExists(s.St.Setting("cert_file")) && fileExists(s.St.Setting("key_file"))
 }
 
+// SubHost is the domain customers use for subscriptions, links and the Telegram mini app. It is the panel's own
+// domain unless the owner set a separate one (`sub_domain`), so the panel's domain never has to appear in
+// anything a customer sees.
+func (s *Service) SubHost() string {
+	if h := strings.TrimSpace(s.St.Setting("sub_domain")); h != "" {
+		return h
+	}
+	return s.St.Setting("server_domain")
+}
+
+// SubCerts returns the certificate the subscription listener and TLS inbounds serve: the subscription
+// domain's own pair when it is set and both files exist, otherwise the panel's pair.
+func (s *Service) SubCerts() (cert, key string) { return s.St.PublicCert() }
+
+// SubTLSEnabled reports whether the subscription listener (and the mini app on it) serves HTTPS.
+func (s *Service) SubTLSEnabled() bool {
+	c, _ := s.SubCerts()
+	return c != ""
+}
+
+// SubCertSeparate reports whether the subscription listener has a certificate of its own.
+func (s *Service) SubCertSeparate() bool {
+	return fileExists(s.St.Setting("sub_cert_file")) && fileExists(s.St.Setting("sub_key_file"))
+}
+
 // SubURL returns the public subscription URL for a sub id.
 func (s *Service) SubURL(subID string) string {
-	host := s.St.Setting("server_domain")
+	host := s.SubHost()
 	if host == "" {
 		path := strings.Trim(s.St.Setting("sub_path"), "/")
 		if path == "" {
@@ -96,7 +121,7 @@ func (s *Service) SubURL(subID string) string {
 		return "/" + path + "/" + subID
 	}
 	scheme := "http"
-	if s.TLSEnabled() {
+	if s.SubTLSEnabled() {
 		scheme = "https"
 	}
 	port := s.St.Setting("sub_port")
@@ -111,12 +136,12 @@ func (s *Service) SubURL(subID string) string {
 }
 
 // AppURL is the address of the Telegram mini app, or "" when it cannot work: Telegram only opens
-// HTTPS pages, so it needs a server domain and a certificate.
+// HTTPS pages, so it needs a domain and a certificate. The app is served by the subscription listener.
 func (s *Service) AppURL() string {
-	if s.St.Setting("tg_app_enabled") == "0" || !s.TLSEnabled() {
+	if s.St.Setting("tg_app_enabled") == "0" || !s.SubTLSEnabled() {
 		return ""
 	}
-	host, path := s.St.Setting("server_domain"), strings.Trim(s.St.Setting("tg_app_path"), "/")
+	host, path := s.SubHost(), strings.Trim(s.St.Setting("tg_app_path"), "/")
 	if host == "" || path == "" {
 		return ""
 	}
@@ -131,7 +156,7 @@ func (s *Service) AppURL() string {
 func (s *Service) SubQR(subID string) ([]byte, error) {
 	u := s.SubURL(subID)
 	if !strings.HasPrefix(u, "http") {
-		return nil, errors.New("set server_domain in settings so links are absolute")
+		return nil, errors.New("set a domain in settings so links are absolute")
 	}
 	return qr.PNG(u, 512)
 }

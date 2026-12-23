@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -335,5 +336,71 @@ func TestAgentRefusesAnInsecurePanelAndShortTokens(t *testing.T) {
 	defer a.St.Close()
 	if a.Panel != "https://panel.example.com:2053/x" {
 		t.Errorf("panel %q", a.Panel)
+	}
+}
+
+// The panel's "refuse Iran" switch reaches a node's core: turning it on rewrites the node's config and
+// restarts it, turning it off takes the rules out again, and an unchanged state does not restart anything.
+func TestAgentAppliesTheIranBlockFromThePanel(t *testing.T) {
+	bin := os.Getenv("XRAY_TEST_BIN")
+	if bin == "" {
+		t.Skip("XRAY_TEST_BIN not set")
+	}
+	dir := t.TempDir()
+	a, err := NewAgent("https://panel.test/x", tok, dir, bin, false)
+	if err != nil {
+		if strings.Contains(err.Error(), "unknown driver") {
+			t.Skip("no SQLite driver linked in this build")
+		}
+		t.Fatal(err)
+	}
+	defer a.St.Close()
+	defer a.X.Stop()
+	in := store.Inbound{ID: 1, Remark: "r", Port: 20561, Protocol: "vmess", Network: "ws", Security: "none", Path: "/x", Enable: true}
+	st := State{Inbounds: []store.Inbound{in}, Clients: []NodeClient{{ID: 1, InboundID: 1, Email: "a@x", UUID: "aaaaaaaa-2222-4333-8444-555555555555"}}}
+	cfg := func() string {
+		b, err := os.ReadFile(filepath.Join(dir, "xray-config.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	restarts := func() int { a.mu.Lock(); defer a.mu.Unlock(); return a.restarts }
+
+	if err := a.apply(st); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(cfg(), "geoip:ir") || a.St.Setting("block_ir") == "1" {
+		t.Fatal("off by default")
+	}
+	r0 := restarts()
+	if err := a.apply(st); err != nil || restarts() != r0 {
+		t.Fatalf("the same state again must not restart the core (restarts %d -> %d, err %v)", r0, restarts(), err)
+	}
+
+	st.BlockIR = true
+	if err := a.apply(st); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cfg(), "geoip:ir") || !strings.Contains(cfg(), "domain:ir") || a.St.Setting("block_ir") != "1" {
+		t.Fatalf("on: the node's config lacks the Iran rules:\n%s", cfg())
+	}
+	if restarts() != r0+1 {
+		t.Errorf("a change of the rules needs exactly one restart, restarts %d -> %d", r0, restarts())
+	}
+	r1 := restarts()
+	if err := a.apply(st); err != nil || restarts() != r1 {
+		t.Errorf("the same state again must not restart the core (restarts %d -> %d, err %v)", r1, restarts(), err)
+	}
+
+	st.BlockIR = false
+	if err := a.apply(st); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(cfg(), "geoip:ir") || strings.Contains(cfg(), "domain:ir") || a.St.Setting("block_ir") != "0" {
+		t.Fatalf("off again: the rules must be gone:\n%s", cfg())
+	}
+	if restarts() != r1+1 {
+		t.Errorf("turning it off needs one restart, restarts %d -> %d", r1, restarts())
 	}
 }

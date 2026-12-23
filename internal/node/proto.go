@@ -32,6 +32,9 @@ type NodeClient struct {
 type State struct {
 	Inbounds []store.Inbound `json:"inbounds"`
 	Clients  []NodeClient    `json:"clients"`
+	// BlockIR is the panel's "refuse connections to Iran" switch. It is left out when off, so a panel that
+	// never turns it on sends exactly the state it always did.
+	BlockIR bool `json:"blockIr,omitempty"`
 }
 
 // Hash identifies a State; the agent sends the hash it has and the panel answers only when it differs.
@@ -43,7 +46,7 @@ func (s State) Hash() string {
 
 // Build derives the state of one node from the database. A disabled node gets an empty state.
 func Build(st *store.Store, n store.Node, now int64) (State, error) {
-	out := State{Inbounds: []store.Inbound{}, Clients: []NodeClient{}}
+	out := State{Inbounds: []store.Inbound{}, Clients: []NodeClient{}, BlockIR: st.Setting("block_ir") == "1"}
 	if !n.Enable {
 		return out, nil
 	}

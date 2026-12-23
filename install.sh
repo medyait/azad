@@ -15,7 +15,7 @@ INSTALL_DIR=/usr/local/azad
 DATA_DIR=/etc/azad
 SERVICE=azad
 
-VERSION=latest XRAY_VERSION=latest DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
+VERSION=latest XRAY_VERSION=latest DOMAIN="" SUB_DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
 BOT_TOKEN="" ADMIN_IDS="" RESTORE="" UPDATE=0 NO_SSL=0 CF_TOKEN="${CF_TOKEN:-}"
 NODE_PANEL="" NODE_TOKEN="" NODE_INSECURE=0
 
@@ -37,6 +37,8 @@ Options:
   --domain NAME        domain for the panel (enables Let's Encrypt SSL; DNS must already point here)
   --email ADDR         e-mail for Let's Encrypt
   --port N             admin panel port (default: 2053)
+  --sub-domain D       a separate domain for subscriptions, links and the Telegram mini app, with its own certificate;
+                       the panel's domain then never appears in anything a customer sees
   --sub-port N         public subscription port (default: 2083)
   --sub-path PATH      public subscription path (default: /sub)
   --username/--password   admin credentials (prompted on interactive install)
@@ -57,7 +59,7 @@ U
 while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION=$2; shift 2;;      --xray-version) XRAY_VERSION=$2; shift 2;;
-    --domain) DOMAIN=$2; shift 2;;        --email) EMAIL=$2; shift 2;;
+    --domain) DOMAIN=$2; shift 2;;        --sub-domain) SUB_DOMAIN=$2; shift 2;; --email) EMAIL=$2; shift 2;;
     --port) PORT=$2; shift 2;;            --sub-port) SUB_PORT=$2; shift 2;; --sub-path) SUB_PATH=$2; shift 2;;
     --username) USERNAME=$2; shift 2;;
     --password) PASSWORD=$2; shift 2;;    --bot-token) BOT_TOKEN=$2; shift 2;;
@@ -75,6 +77,7 @@ command -v systemctl >/dev/null || die "systemd is required"
 [ -z "$PORT" ] || { [[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || die "invalid --port"
 [ -z "$SUB_PORT" ] || { [[ "$SUB_PORT" =~ ^[0-9]+$ ]] && [ "$SUB_PORT" -ge 1 ] && [ "$SUB_PORT" -le 65535 ]; } || die "invalid --sub-port"
 [ -z "$PORT" ] || [ -z "$SUB_PORT" ] || [ "$PORT" != "$SUB_PORT" ] || die "panel and subscription ports must be different"
+[ -z "$SUB_DOMAIN" ] || { [[ "$SUB_DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]] && [[ "$SUB_DOMAIN" =~ [A-Za-z] ]]; } || die "invalid --sub-domain: use a domain name such as sub.example.com"
 [ -z "$PASSWORD" ] || [ "${#PASSWORD}" -ge 8 ] || die "--password must be at least 8 characters"
 if [ -n "$NODE_PANEL$NODE_TOKEN" ]; then
   [ -n "$NODE_PANEL" ] && [ -n "$NODE_TOKEN" ] || die "--node-panel and --node-token go together"
@@ -135,7 +138,7 @@ choose_mode() {
   fi
 }
 if [ -t 0 ] && [ "$UPDATE" -eq 0 ] && [ "$NO_SSL" -eq 0 ] && [ ! -f "$DATA_DIR/azad.db" ] &&
-   [ -z "$NODE_PANEL$NODE_TOKEN$RESTORE$DOMAIN$EMAIL$BOT_TOKEN$ADMIN_IDS$USERNAME$PASSWORD$CF_TOKEN$PORT$SUB_PORT$SUB_PATH" ]; then
+   [ -z "$NODE_PANEL$NODE_TOKEN$RESTORE$DOMAIN$SUB_DOMAIN$EMAIL$BOT_TOKEN$ADMIN_IDS$USERNAME$PASSWORD$CF_TOKEN$PORT$SUB_PORT$SUB_PATH" ]; then
   choose_mode
 fi
 # <<< panel-or-node
@@ -405,6 +408,7 @@ if [ "$UPDATE" -eq 0 ]; then
   [ -z "$PORT" ] || SET_ARGS+=(-port "$PORT")
   [ -z "$SUB_PORT" ] || SET_ARGS+=(-sub-port "$SUB_PORT")
   [ -z "$SUB_PATH" ] || SET_ARGS+=(-sub-path "$SUB_PATH")
+  [ -z "$SUB_DOMAIN" ] || SET_ARGS+=(-sub-domain "$SUB_DOMAIN")
   [ -z "$BOT_TOKEN" ] || SET_ARGS+=(-bot-token "$BOT_TOKEN")
   [ -z "$ADMIN_IDS" ] || SET_ARGS+=(-admin-ids "$ADMIN_IDS")
   if [ -n "$DOMAIN" ]; then SET_ARGS+=(-domain "$DOMAIN"); elif [ -n "$IP" ] && [ -z "$RESTORE" ] && [ "$EXISTING" -eq 0 ]; then SET_ARGS+=(-domain "$IP"); fi
@@ -427,6 +431,12 @@ if [ "$UPDATE" -eq 0 ] && [ -n "$DOMAIN" ] && [ "$NO_SSL" -eq 0 ]; then
   else
     ylw "IP address detected; SSL was skipped. Set a domain later and run: azad ssl --domain your.domain"
   fi
+fi
+
+if [ "$UPDATE" -eq 0 ] && [ -n "$SUB_DOMAIN" ] && [ "$NO_SSL" -eq 0 ]; then
+  echo "==> Issuing SSL certificate for the subscription domain $SUB_DOMAIN"
+  export CF_TOKEN
+  "$INSTALL_DIR/azad.sh" ssl --domain "$SUB_DOMAIN" --sub ${EMAIL:+--email "$EMAIL"} --no-restart || ylw "SSL step for the subscription domain failed — subscriptions will use the panel's certificate or plain HTTP. Fix DNS/port 80, then run: azad ssl --domain $SUB_DOMAIN --sub"
 fi
 
 # ---- start ----

@@ -98,8 +98,8 @@ func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
 		reserved = append(reserved, s.St.SettingInt("web_port", 2053), s.St.SettingInt("sub_port", 2083))
 	}
 	writeJSON(w, 200, map[string]any{
-		"tls":      node == 0 && s.Svc.TLSEnabled(),
-		"domain":   s.St.Setting("server_domain"),
+		"tls":      node == 0 && s.Svc.SubTLSEnabled(),
+		"domain":   s.Svc.SubHost(),
 		"dest":     "www.microsoft.com:443",
 		"ports":    map[string]int{"reality": s.freePort([]int{443, 8443, 2096, 2087}, node), "tls": s.freePort([]int{443, 8443, 2096, 2087}, node)},
 		"reserved": reserved,

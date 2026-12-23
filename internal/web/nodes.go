@@ -210,7 +210,7 @@ func (s *Server) panelURL(r *http.Request) string {
 		scheme = "https"
 	}
 	port := strconv.Itoa(s.St.SettingInt("web_port", 2053))
-	return scheme + "://" + net.JoinHostPort(s.hostFor(r), port) + normBase(s.St.Setting("web_base"))
+	return scheme + "://" + net.JoinHostPort(s.panelHostFor(r), port) + normBase(s.St.Setting("web_base"))
 }
 
 func cleanNode(n *store.Node) error {
@@ -230,6 +230,7 @@ func cleanNode(n *store.Node) error {
 }
 
 func (s *Server) createNode(w http.ResponseWriter, r *http.Request) {
+	defer func() { go s.refreshNodeAddrs() }() // the panel-port allowlist admits the registered nodes
 	var n store.Node
 	if !readJSON(w, r, &n) {
 		return
@@ -249,6 +250,7 @@ func (s *Server) createNode(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
+	defer func() { go s.refreshNodeAddrs() }() // the panel-port allowlist admits the registered nodes
 	cur, err := s.St.Node(pathID(r))
 	if err != nil {
 		fail(w, 404, errors.New("node not found"))
@@ -296,6 +298,7 @@ func (s *Server) rotateNodeToken(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
+	defer func() { go s.refreshNodeAddrs() }() // the panel-port allowlist admits the registered nodes
 	cur, err := s.St.Node(pathID(r))
 	if err != nil {
 		fail(w, 404, errors.New("node not found"))

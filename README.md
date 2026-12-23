@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.5.1`** · تاریخ انتشار: 2026-12-22 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.6.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -19,14 +19,14 @@
 ریپو: `github.com/medyait/azad`
 
 ۱. **انتشار نسخه:** پروژه از Semantic Versioning استفاده می‌کند:
-- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.5.1` به `v2.5.2`.
-- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.5.1` به `v2.6.0`.
-- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.5.1` به `v3.0.0`.
+- اصلاح کوچک و رفع اشکال: افزایش PATCH، مانند `v2.6.0` به `v2.6.1`.
+- قابلیت جدید یا تغییر عمده اما سازگار: افزایش MINOR، مانند `v2.6.0` به `v2.7.0`.
+- تغییر ناسازگار در رابط/API/داده: افزایش MAJOR، مانند `v2.6.0` به `v3.0.0`.
 
 شماره نسخه باید هم‌زمان در `VERSION`، بخش نسخه در هر دو بخش `README.md` (فارسی و انگلیسی) و ابتدای `CHANGELOG.md` به‌روزرسانی شود. مقدار نسخه باینری در زمان انتشار از تگ Git توسط GoReleaser تزریق می‌شود. برای انتشار، پس از ثبت تغییرات و اجرای تست‌ها، تگ را بسازید و Push کنید:
 ```bash
-git tag -a v2.5.1 -m "AZAD v2.5.1"
-git push origin v2.5.1
+git tag -a v2.6.0 -m "AZAD v2.6.0"
+git push origin v2.6.0
 ```
 GitHub Actions باینری‌های amd64/arm64 و `checksums.txt` را در Releases می‌سازد. در انتشار بعدی، شماره نمونه بالا را با نسخه جدید جایگزین کنید.
 
@@ -36,6 +36,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
   --domain panel.example.com --email you@example.com --port 2053 \
   --bot-token "123:ABC" --admin-ids 111111111
 ```
+برای دامنهٔ اشتراکِ جدا (پیشنهادی، بخش «بستهٔ امنیت») `--sub-domain sub.example.com` را هم بده؛ گواهی جدا برایش گرفته می‌شود.
 بدون `--domain` پنل روی HTTP بالا می‌آید (رمز بدون رمزنگاری می‌رود!) و بعداً با `azad ssl --domain ...` گواهی بگیرید.
 **پنل یا نود؟** اگر نصاب را بدون هیچ گزینه‌ای پشت کیبورد اجرا کنی (`bash <(curl -Ls …/install.sh)`)، اول می‌پرسد روی این سرور «۱) پنل» می‌خواهی یا «۲) نود». با نود، آدرس پنل و توکن را از صفحهٔ نودها می‌پرسد (توکن موقع تایپ دیده نمی‌شود) و نسخه را (Enter یعنی آخرین؛ بهتر است همان نسخهٔ پنل باشد). روی سروری که از قبل نود است، Enter آدرس و توکن ذخیره‌شده را نگه می‌دارد. اگر هر گزینه‌ای بدهی (`--domain`، `--node-panel` و …)، یا سرور از قبل پنل داشته باشد، یا نصب با pipe باشد (`curl … | bash`)، سؤالی نمی‌پرسد و مثل قبل رفتار می‌کند.
 **AWS:** همان دستور را در User Data بگذارید (`deploy/aws-user-data.sh`) و در Security Group پورت‌های ۸۰، ۴۴۳، پورت پنل و پورت inboundها را باز کنید. نصاب هرجا اجرا شود همان نتیجه را می‌دهد، پس برای N سرور همان خط را تکرار کنید.
@@ -139,11 +140,30 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 بلاک IP‌های خصوصی روی هستهٔ Xray (جلوگیری از دسترسی کاربران به متادیتای AWS و شبکهٔ داخلی)، و بلاک BitTorrent.
 تأیید سفارش idempotent است (یک سفارش دو بار تحویل نمی‌شود).
 
+### بستهٔ امنیت (از ۲٫۶٫۰)
+همه‌اش در **تنظیمات ← امنیت** است و هیچ‌کدام اجباری نیست. بالای داشبورد (فقط برای مدیر اصلی) هم یک هشدار نشان داده می‌شود اگر چیزی نیاز به رسیدگی داشته باشد.
+
+- **دامنهٔ پنل جدا از دامنهٔ اشتراک.** در «دامنهٔ اشتراک» یک دامنهٔ دیگر بگذار (مثلاً `sub.example.com`). لینک اشتراک، لینک مستقیم، QR، مینی‌اپ تلگرام و راهنمای اینباند با همین دامنه ساخته می‌شوند و دامنه یا IP پنل در هیچ چیزِ دیدنیِ مشتری نمی‌آید. گواهی: `azad ssl --domain sub.example.com --sub` (یا موقع نصب `--sub-domain`). این گواهی برای پورت اشتراک و اینباندهای TLS استفاده می‌شود و گواهی پنل فقط برای پورت پنل می‌ماند. نودها و دستور نصب نود از دامنهٔ پنل استفاده می‌کنند. پیشنهاد: دامنهٔ اشتراک را پشت Cloudflare (ابر نارنجی) بگذار و دامنهٔ پنل را بدون پروکسی نگه دار، یا اصلاً دامنه نده و پنل را فقط با IP مجاز باز کن.
+- **ورود دومرحله‌ای (TOTP) برای مدیر اصلی.** کد ۶ رقمی از Google Authenticator، Aegis، 2FAS و مشابه. هر کد فقط یک بار پذیرفته می‌شود. ۸ کد بازیابی فقط یک بار نشان داده می‌شود. حدس‌زدن کد هم از هر IP و هم کلی محدود است. خاموش‌کردن از پنل رمز و یک کد می‌خواهد. اگر گوشی و کدهای بازیابی را گم کردی: `azad setting -no-2fa` روی سرور. اعضای تیم کد نمی‌خواهند.
+- **لیست IP مجاز برای پورت پنل.** هر خط یک IP یا بازه. بقیه حتی گواهی پنل را نمی‌بینند، چون اتصالشان قبل از TLS بسته می‌شود. خود سرور و نودهای ثبت‌شده همیشه مجازند. پنل جلوی قفل‌کردن خودت را می‌گیرد: ذخیره فقط از IPی ممکن است که توی لیست باشد. از CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"` و برای برداشتن `-panel-allow off`.
+- **آدرس شنود (bind).** `-panel-bind 127.0.0.1` پنل را فقط از خود سرور باز می‌کند (تونل SSH یا ریورس‌پروکسی). پورت اشتراک و مینی‌اپ دست نمی‌خورند. نودها هم دیگر به پنل نمی‌رسند، پس با نود ترکیبش نکن. تغییرش ری‌استارت می‌خواهد. برداشتن: `-panel-bind all`.
+- **بلاک ایران روی سرور (اختیاری، پیش‌فرض خاموش).** دو قانون روی Xray: `geoip:ir` و `domain:ir` به بلک‌هول. روی نودها هم اعمال می‌شود. برنامه‌هایی که خودشان مسیر ایران را مستقیم می‌فرستند (Happ و INCY با پروفایل مسیریابی) اصلاً چیزی به اینجا نمی‌فرستند. بقیه سایت‌های ایرانی را باز نمی‌کنند. سایت‌های غیر `.ir` که روی سرور ایران هستند بلاک نمی‌شوند.
+- **هشدار پورت باز.** پنل ۲۴ ساعت اخیر را به یاد دارد: اگر IPهای عمومیِ ناشناس به پورت پنل وصل شده باشند هشدار قرمز می‌دهد (گواهی دامنهٔ پنل را دیده‌اند). اگر لیست مجاز کار کرده باشد، تعداد ردشده‌ها را نشان می‌دهد. هشدارهای دیگر: 2FA خاموش، پنل بدون HTTPS، دامنهٔ مشترک پنل و اشتراک، دامنهٔ اشتراک بدون گواهی جدا.
+
+**محدودیت‌ها (صادقانه):**
+- فایروال Security Group در AWS لایهٔ اولِ واقعی است: پورت پنل را برای همه به‌جز IP خودت ببند. لیست مجاز لایهٔ دوم است و جایگزینش نمی‌شود.
+- هشدار «پورت باز» شاهدِ دیدن است، نه اسکن از بیرون. با ری‌استارت پنل صفر می‌شود و چیزی را که هنوز کسی نزده نمی‌بیند.
+- IP خروجی یک نود ممکن است با آدرسی که ثبت کرده‌ای فرق کند. آن‌وقت دستی به لیست اضافه‌اش کن.
+- 2FA فقط مدیر اصلی را می‌گیرد، نه اعضای تیم. پیام «کد لازم است» در لاگین نشان می‌دهد رمز درست بوده.
+- راز TOTP در همان دیتابیسی است که هش رمز هست؛ کسی که دیتابیس را بردارد هر دو را دارد.
+- این بسته را در مرورگر واقعی، تلگرام واقعی و روی AWS واقعی نیازموده‌ام (بخش «وضعیت تست»).
+
 ## وضعیت تست
 - **اجرا شد و پاس شد (با Xray 26.11.9 واقعی):** کانفیگ Reality/TLS/WS/gRPC/Trojan/VMess پذیرفته می‌شود؛ add/remove زندهٔ کاربر؛ شمارش ترافیک (شمارنده‌های مطلق، بدون ریست هسته) با ترافیک واقعی، و عدم از دست رفتن ترافیک هنگام توقف هسته؛ بلاک IP خصوصی.
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **در CI اجرا می‌شود (workflow `test`):** تست‌های `store` و `web` با SQLite واقعی (`modernc.org/sqlite`). در محیط ساخت این نسخه همین تست‌ها با یک درایور جایگزین روی libsqlite3 سیستم و Xray واقعی اجرا و پاس شدند؛ درایور اصلی پروژه در آن محیط قابل دانلود نبود.
-- **روی هیچ سرور یا تلگرام واقعی اجرا نشده:** نود روی سرور دوم واقعی، لینک تست از گوشی یک کاربر واقعی در ایران (و اینکه اپراتور درست حدس زده شود)، مرورگر واقعی، مینی‌اپ داخل تلگرام، `setChatMenuButton`، دریافت `client_id` از API کلودفلر، محدودیت دستگاه با چند IP واقعی و اسکریپت‌های نصب (`shellcheck` تمیز است).
+- **بستهٔ امنیت ۲٫۶٫۰ (اجرا شد):** TOTP با بردارهای RFC 6238، ورود با و بدون کد، ضدتکرار، کد بازیابی، محدودیت حدس، لیست مجاز روی اتصال خام TCP و روی HTTP، bind، دامنهٔ اشتراک و گواهی جدا، بلاک ایران با Xray واقعی (ترافیک `.ir` و IP ایرانی بلاک می‌شود، `example.com` نه) و رسیدن آن به عامل نود. هر تست را با خراب‌کردن عمدی کد امتحان کردم که واقعاً می‌شکند.
+- **روی هیچ سرور یا تلگرام واقعی اجرا نشده:** بستهٔ امنیت (مرورگر واقعی، AWS و Cloudflare واقعی، گرفتن گواهی واقعی برای دامنهٔ اشتراک)، نود روی سرور دوم واقعی، لینک تست از گوشی یک کاربر واقعی در ایران (و اینکه اپراتور درست حدس زده شود)، مرورگر واقعی، مینی‌اپ داخل تلگرام، `setChatMenuButton`، دریافت `client_id` از API کلودفلر، محدودیت دستگاه با چند IP واقعی و اسکریپت‌های نصب (`shellcheck` تمیز است).
   قبل از فروش واقعی، یک بار روی یک VPS آزمایشی کل جریان را (نصب → ساخت inbound/کاربر → خرید با بات و مینی‌اپ → بکاپ/ریستور) تست کنید.
 
 ## محدودیت‌های فعلی
@@ -190,7 +210,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.5.1`** · released 2026-12-22 · [Changelog](CHANGELOG.md)
+**Current version: `v2.6.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -199,14 +219,14 @@ Written in Go; the output is one binary plus Xray-core. Database: SQLite (a sing
 Repository: `github.com/medyait/azad`
 
 1. **Releasing a version.** The project follows Semantic Versioning:
-   - A small fix or bug fix: raise PATCH, for example `v2.5.1` to `v2.5.2`.
-   - A new feature or a big but compatible change: raise MINOR, for example `v2.5.1` to `v2.6.0`.
-   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.5.1` to `v3.0.0`.
+   - A small fix or bug fix: raise PATCH, for example `v2.6.0` to `v2.6.1`.
+   - A new feature or a big but compatible change: raise MINOR, for example `v2.6.0` to `v2.7.0`.
+   - A change that breaks the interface, the API or the data: raise MAJOR, for example `v2.6.0` to `v3.0.0`.
 
    The version number must be updated together in `VERSION`, the version line in both language sections of `README.md` (Persian and English), and the top of `CHANGELOG.md`. At release time GoReleaser injects the binary's version from the Git tag. To release, commit, run the tests, then create and push the tag:
    ```bash
-   git tag -a v2.5.1 -m "AZAD v2.5.1"
-   git push origin v2.5.1
+   git tag -a v2.6.0 -m "AZAD v2.6.0"
+   git push origin v2.6.0
    ```
    GitHub Actions builds the amd64/arm64 binaries and `checksums.txt` into Releases. For the next release, replace the example number above with the new version.
 
@@ -216,6 +236,7 @@ Repository: `github.com/medyait/azad`
      --domain panel.example.com --email you@example.com --port 2053 \
      --bot-token "123:ABC" --admin-ids 111111111
    ```
+   For a separate subscription domain (recommended, see "The security package") add `--sub-domain sub.example.com`; it gets its own certificate.
    Without `--domain` the panel comes up over HTTP (passwords travel unencrypted!); get a certificate later with `azad ssl --domain ...`.
    **Panel or node?** Run the installer with no options at a keyboard (`bash <(curl -Ls …/install.sh)`) and it first asks whether this server should be "1) Panel" or "2) Node". For a node it asks for the panel address and the token from the Nodes page (the token is not shown as you type) and for the release (Enter means the latest; better the same version as the panel). On a server that is already a node, Enter keeps the saved address and token. With any option (`--domain`, `--node-panel`, …), on a server that already runs a panel, or in a piped install (`curl … | bash`) it asks nothing and behaves as before.
    **AWS:** put the same command in User Data (`deploy/aws-user-data.sh`) and open ports 80, 443, the panel port and the inbound ports in the Security Group. The installer gives the same result wherever it runs, so for N servers repeat the same line.
@@ -318,11 +339,30 @@ A random panel path, PBKDF2 passwords, a signed session + a Strict cookie, CSRF 
 blocking private IPs on the Xray core (so users cannot reach AWS metadata or the internal network), and a BitTorrent block.
 Order approval is idempotent (an order is never delivered twice).
 
+### The security package (since 2.6.0)
+All of it is under **Settings → Security**, and none of it is forced on you. The owner also gets a banner at the top of the dashboard when something needs attention.
+
+- **Panel domain apart from the subscription domain.** Set a different domain as the "subscription domain" (say `sub.example.com`). Subscription links, direct links, QR codes, the Telegram mini app and the inbound form hints are built with it, so the panel's domain or IP appears in nothing a customer can see. Certificate: `azad ssl --domain sub.example.com --sub` (or `--sub-domain` at install time). It serves the subscription port and TLS inbounds; the panel certificate stays on the panel port only. Nodes and the node install command use the panel domain. Suggestion: put the subscription domain behind Cloudflare (orange cloud) and keep the panel domain unproxied, or give the panel no domain at all and open it only from allowed IPs.
+- **Two-factor login (TOTP) for the owner.** A 6-digit code from Google Authenticator, Aegis, 2FAS and the like. Each code is accepted once. 8 recovery codes are shown a single time. Guessing is limited per IP and overall. Turning it off from the panel needs the password and a code. If you lose the phone and the recovery codes: `azad setting -no-2fa` on the server. Team members are not asked for a code.
+- **Allowed IPs for the panel port.** One IP or range per line. Anyone else does not even see the panel certificate: their connection is closed before TLS. The server itself and registered nodes are always allowed. The panel refuses a list that would lock you out: it can only be saved from an address inside it. From the CLI: `azad setting -panel-allow "1.2.3.4,5.6.7.0/24"`, and `-panel-allow off` to clear it.
+- **Listen address (bind).** `-panel-bind 127.0.0.1` opens the panel to this machine only (SSH tunnel or a reverse proxy). The subscription port and the mini app are not affected. Nodes cannot reach the panel either, so do not combine it with nodes. Changing it needs a restart. Clear it with `-panel-bind all`.
+- **Refuse Iran on the server (optional, off by default).** Two Xray rules, `geoip:ir` and `domain:ir`, to the blackhole. It reaches nodes too. Apps that route Iranian traffic direct by themselves (Happ and INCY with the routing profile) never send it here. Everyone else cannot open Iranian sites. Sites outside `.ir` that are hosted in Iran are not blocked.
+- **Open-port warning.** The panel remembers the last 24 hours: if unknown public IPs connected to the panel port it warns in red (they saw the panel domain's certificate). If the allowlist is working it shows how many strangers were turned away. Other warnings: 2FA off, panel without HTTPS, panel and subscription on one domain, a separate subscription domain without its own certificate.
+
+**Limits (honestly):**
+- The cloud Security Group is the real first layer: close the panel port to everyone except your own IP. The allowlist is the second layer and does not replace it.
+- The open-port warning is evidence of what connected, not a scan from outside. It resets when the panel restarts and cannot see what nobody has tried yet.
+- A node's outgoing IP can differ from the address you registered. Then add it to the list by hand.
+- 2FA covers the owner, not team members. The "code needed" answer at login shows that the password was right.
+- The TOTP secret sits in the same database as the password hash; whoever takes the database has both.
+- This package has not been tried in a real browser, a real Telegram or on a real AWS server (see "Test status").
+
 ## Test status
 - **Run and passed (with a real Xray 26.11.9):** Reality/TLS/WS/gRPC/Trojan/VMess configs are accepted; live add/remove of a user; traffic counting (absolute counters, no core reset) with real traffic, and no traffic lost when the core stops; the private-IP block.
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **Runs in CI (workflow `test`):** the `store` and `web` tests with the real SQLite (`modernc.org/sqlite`). In this version's build environment the same tests were run and passed with a replacement driver over the system libsqlite3 and a real Xray; the project's own driver could not be downloaded there.
-- **Not run on any real server or Telegram:** a node on a real second server, a test link from the phone of a real user in Iran (and whether the operator is guessed correctly), a real browser, the mini app inside Telegram, `setChatMenuButton`, fetching `client_id` from Cloudflare's API, the device limit with several real IPs, and the install scripts (`shellcheck` is clean).
+- **The 2.6.0 security package (run):** TOTP against the RFC 6238 vectors, login with and without a code, replay refusal, recovery codes, the guess limit, the allowlist on the raw TCP connection and on HTTP, bind, the separate subscription domain and certificate, the Iran block with a real Xray (`.ir` and Iranian IP traffic is blocked, `example.com` is not) and its arrival at a node agent. Each test was checked by breaking the code on purpose and seeing it fail.
+- **Not run on any real server or Telegram:** the security package (real browser, real AWS and Cloudflare, issuing a real certificate for the subscription domain), a node on a real second server, a test link from the phone of a real user in Iran (and whether the operator is guessed correctly), a real browser, the mini app inside Telegram, `setChatMenuButton`, fetching `client_id` from Cloudflare's API, the device limit with several real IPs, and the install scripts (`shellcheck` is clean).
   Before real sales, test the whole flow once on a trial VPS (install → create an inbound/user → buy with the bot and the mini app → backup/restore).
 
 ## Current limits

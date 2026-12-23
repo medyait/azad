@@ -299,6 +299,29 @@ func (s *Store) Setting(key string) string {
 	return v
 }
 
+func fileThere(p string) bool {
+	if p == "" {
+		return false
+	}
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// PublicCert is the certificate customers meet: the one on the subscription listener and on TLS inbounds. It
+// is the pair set for the subscription domain when both files exist, otherwise the panel's own pair, so a
+// panel with a single domain behaves as it always did. Both are "" when there is no certificate.
+func (s *Store) PublicCert() (cert, key string) {
+	c, k := s.Setting("sub_cert_file"), s.Setting("sub_key_file")
+	if fileThere(c) && fileThere(k) {
+		return c, k
+	}
+	c, k = s.Setting("cert_file"), s.Setting("key_file")
+	if fileThere(c) && fileThere(k) {
+		return c, k
+	}
+	return "", ""
+}
+
 func (s *Store) SettingInt(key string, def int) int {
 	n, err := strconv.Atoi(strings.TrimSpace(s.Setting(key)))
 	if err != nil {

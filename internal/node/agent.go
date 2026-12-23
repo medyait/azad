@@ -291,9 +291,21 @@ func (a *Agent) apply(s State) error {
 	if err := a.St.ReplaceNodeState(inbs, clients); err != nil {
 		return err
 	}
+	// The panel's switch for refusing Iranian destinations is kept in the node's own settings, where the
+	// config builder reads it; a change needs a restart like any other change of the core's rules.
+	wantIR := "0"
+	if s.BlockIR {
+		wantIR = "1"
+	}
+	irChanged := (a.St.Setting("block_ir") == "1") != s.BlockIR
+	if irChanged {
+		if err := a.St.SetSetting("block_ir", wantIR); err != nil {
+			return err
+		}
+	}
 	ob, _ := json.Marshal(oldI)
 	nb, _ := json.Marshal(inbs)
-	if !a.X.Running() || a.X.Dirty() || !bytes.Equal(ob, nb) {
+	if !a.X.Running() || a.X.Dirty() || irChanged || !bytes.Equal(ob, nb) {
 		a.count(true)
 		return a.X.Restart()
 	}
