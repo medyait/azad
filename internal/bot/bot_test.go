@@ -78,7 +78,18 @@ func (f *fakeTG) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.calls = append(f.calls, c)
 	f.mu.Unlock()
-	_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+	switch chat, _ := c.JSON["chat_id"].(float64); {
+	case method == "getChat" && chat == -1002: // a public channel
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"type":"channel","username":"openchannel"}}`))
+	case method == "getChat":
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"type":"channel"}}`))
+	case method == "getMe":
+		_, _ = w.Write([]byte(`{"ok":true,"result":{"username":"azadbot"}}`))
+	case (method == "copyMessage" || method == "sendPhoto") && chat == -1003: // a channel the bot was removed from
+		_, _ = w.Write([]byte(`{"ok":false,"description":"chat not found"}`))
+	default:
+		_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+	}
 }
 
 func (f *fakeTG) find(method string, pred func(call) bool) *call {

@@ -56,6 +56,9 @@ type Server struct {
 
 	nodesOnce sync.Once
 	nodes     *node.Server
+	xrayMu    sync.Mutex
+	xrayNum   string // this server's Xray version, the one nodes are offered
+	xrayAt    time.Time
 
 	lim     limiter
 	lim2fa  limiter // wrong two-factor codes from anyone: a 6-digit code must not be guessable by spreading tries over many addresses
@@ -186,6 +189,7 @@ func (s *Server) panelMux() http.Handler {
 	g("PUT /api/nodes/{id}", s.updateNode)
 	gs("POST /api/nodes/{id}/token", s.rotateNodeToken)
 	g("POST /api/nodes/{id}/update", s.updateNodeAgent)
+	g("POST /api/nodes/{id}/xray", s.updateNodeXray)
 	g("DELETE /api/nodes/{id}", s.deleteNode)
 	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
 	gp(service.PermClients, "POST /api/clients", s.createClient)
@@ -211,6 +215,15 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/sni/links/{id}/revoke", s.sniLinkRevoke)
 	g("DELETE /api/sni/links/{id}", s.sniLinkDelete)
 	g("GET /api/sni/runs", s.sniRuns)
+	g("GET /api/sellers", s.listSellers)
+	gs("POST /api/sellers", s.saveSeller)
+	gs("PUT /api/sellers/{id}", s.saveSeller)
+	g("GET /api/sellers/{id}", s.sellerDetail)
+	gs("POST /api/sellers/{id}/wallet", s.sellerWallet)
+	gs("POST /api/sellers/{id}/customers", s.sellerCustomer)
+	gs("DELETE /api/sellers/{id}/customers/{tg}", s.sellerCustomer)
+	g("POST /api/seller-alert", s.sellerAlert)
+	gs("DELETE /api/receipt-channel", s.dropReceiptChannel)
 	g("GET /api/staff", s.listStaff)
 	gs("POST /api/staff", s.createStaff)
 	gs("PUT /api/staff/{id}", s.updateStaff)

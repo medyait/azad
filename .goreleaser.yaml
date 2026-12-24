@@ -15,7 +15,7 @@ archives:
     formats: [tar.gz]
     name_template: "azad_{{ .Os }}_{{ .Arch }}"
     wrap_in_directory: false
-    files: [azad.sh, azad.service]
+    files: [azad.sh, azad.service, install.sh]
 checksum:
   name_template: checksums.txt
 changelog:

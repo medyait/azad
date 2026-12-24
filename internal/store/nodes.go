@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // A node is another machine that runs Xray for inbounds assigned to it. The panel keeps the truth (inbounds,
@@ -34,16 +35,25 @@ type Node struct {
 	UpdateID    int64  `json:"updateId"`
 	UpdateState string `json:"updateState"`
 	UpdateErr   string `json:"updateError"`
-	Inbounds    int    `json:"inbounds"` // counts, filled by NodeList
-	Clients     int    `json:"clients"`
+	UpdateKind  string `json:"updateKind"` // what UpdateTo names: "" the agent, "xray" the core
+	// Drain takes a node out of sales: its customers keep working and can renew, nothing new is sold on it.
+	Drain bool `json:"drain"`
+	// DownSince and DownTold remember an outage between two looks of the watcher, so it is told once.
+	DownSince  int64 `json:"-"`
+	DownTold   bool  `json:"-"`
+	Inbounds   int   `json:"inbounds"` // counts, filled by NodeList
+	Clients    int   `json:"clients"`
+	Active     int   `json:"active"`     // clients that can connect today, filled by NodeList
+	LastExpiry int64 `json:"lastExpiry"` // the latest end date among them; 0 = one of them never ends, or none
 }
 
-const nodeCols = "id,name,country,host,enable,created_at,last_seen,running,xray_ver,agent_ver,last_error,stats_seq,health,update_to,update_id,update_state,update_err"
+const nodeCols = "id,name,country,host,enable,created_at,last_seen,running,xray_ver,agent_ver,last_error,stats_seq,health,update_to,update_id,update_state,update_err,update_kind,drain,down_since,down_told"
 
 func scanNode(sc scanner, extra ...any) (Node, error) {
 	var n Node
 	dst := append([]any{&n.ID, &n.Name, &n.Country, &n.Host, &n.Enable, &n.CreatedAt, &n.LastSeen, &n.Running,
-		&n.XrayVer, &n.AgentVer, &n.LastError, &n.StatsSeq, &n.Health, &n.UpdateTo, &n.UpdateID, &n.UpdateState, &n.UpdateErr}, extra...)
+		&n.XrayVer, &n.AgentVer, &n.LastError, &n.StatsSeq, &n.Health, &n.UpdateTo, &n.UpdateID, &n.UpdateState, &n.UpdateErr,
+		&n.UpdateKind, &n.Drain, &n.DownSince, &n.DownTold}, extra...)
 	err := sc.Scan(dst...)
 	return n, err
 }
@@ -76,6 +86,13 @@ func (s *Store) NodeList() ([]Node, error) {
 	for k := range out {
 		_ = s.DB.QueryRow("SELECT count(*) FROM inbounds WHERE node_id=?", out[k].ID).Scan(&out[k].Inbounds)
 		_ = s.DB.QueryRow("SELECT count(*) FROM clients WHERE inbound_id IN (SELECT id FROM inbounds WHERE node_id=?)", out[k].ID).Scan(&out[k].Clients)
+		var forever int
+		_ = s.DB.QueryRow(`SELECT count(*), COALESCE(sum(expiry=0),0), COALESCE(max(expiry),0) FROM clients
+			WHERE enable=1 AND (expiry=0 OR expiry>?) AND (total_bytes=0 OR up+down<total_bytes)
+			AND inbound_id IN (SELECT id FROM inbounds WHERE node_id=?)`, time.Now().Unix(), out[k].ID).Scan(&out[k].Active, &forever, &out[k].LastExpiry)
+		if forever > 0 {
+			out[k].LastExpiry = 0
+		}
 	}
 	if out == nil {
 		out = []Node{}
@@ -123,7 +140,7 @@ func (s *Store) InsertNode(n *Node, token string) error {
 }
 
 func (s *Store) SaveNode(n Node) error {
-	res, err := s.DB.Exec("UPDATE nodes SET name=?,country=?,host=?,enable=? WHERE id=?", n.Name, n.Country, n.Host, n.Enable, n.ID)
+	res, err := s.DB.Exec("UPDATE nodes SET name=?,country=?,host=?,enable=?,drain=? WHERE id=?", n.Name, n.Country, n.Host, n.Enable, n.Drain, n.ID)
 	if err != nil {
 		return err
 	}
@@ -183,9 +200,10 @@ func (s *Store) NoteNodeHealth(id int64, running bool, xrayVer, agentVer, lastEr
 		now, running, xrayVer, agentVer, lastErr, health, id)
 }
 
-// AskNodeUpdate records the owner's request: the agent must install version `to`. It returns the request id.
-func (s *Store) AskNodeUpdate(id int64, to string, reqID int64) error {
-	res, err := s.DB.Exec("UPDATE nodes SET update_to=?,update_id=?,update_state='pending',update_err='' WHERE id=?", to, reqID, id)
+// AskNodeUpdate records the owner's request: the node must install version `to` of the agent (kind "") or of
+// Xray (kind "xray").
+func (s *Store) AskNodeUpdate(id int64, kind, to string, reqID int64) error {
+	res, err := s.DB.Exec("UPDATE nodes SET update_to=?,update_kind=?,update_id=?,update_state='pending',update_err='' WHERE id=?", to, kind, reqID, id)
 	if err != nil {
 		return err
 	}
@@ -193,6 +211,11 @@ func (s *Store) AskNodeUpdate(id int64, to string, reqID int64) error {
 		return errors.New("node not found")
 	}
 	return nil
+}
+
+// SetNodeDown stores what the watcher knows about a running outage (0, false ends it).
+func (s *Store) SetNodeDown(id, since int64, told bool) {
+	_, _ = s.DB.Exec("UPDATE nodes SET down_since=?,down_told=? WHERE id=?", since, told, id)
 }
 
 // NoteNodeUpdate moves a pending request along ("downloading", "installing") for the request with this id.

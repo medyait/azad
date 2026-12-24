@@ -786,7 +786,7 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  ndInstall:'نصب نود',ndTokenOnce:'این توکن فقط همین یک بار نشون داده میشه. اگه گمش کردی «توکن جدید» بزن؛ توکن قبلی همون لحظه از کار میفته.',
  ndNeedSsl:'پنل هنوز SSL نداره. توکن و کلیدهای Reality روی http بدون رمز میرن. اول برای پنل دامنه و SSL بگیر (azad ssl) و بعد نود رو نصب کن.',
  ndCmd:'دستور نصب روی سرور نود (با root)',ndInstallHint:'رو یه سرور تازه اجرا کن. چند ثانیه بعد همین صفحه «آنلاین» نشونش میده. پورت هر اینباندی که برای این نود میسازی رو تو فایروال همون سرور باز کن.',
- ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',ndDelQ:'این نود حذف شود؟',
+ ndDrain:'خروج از فروش',ndSell:'برگشت به فروش',ndDrained:'خارج از فروش',ndDrainQ:'نود {name} از فروش خارج شود؟ مشتری‌های فعلی وصل می‌مانند و می‌توانند تمدید کنند. خرید جدید روی آن نمی‌رود و پلنی که این لوکیشن را دارد تا برگرداندن یا ویرایش پلن فروخته نمی‌شود.',ndDrainLeft:'{n} کاربر فعال مانده',ndDrainLast:'آخرین انقضا:',ndDrainEmpty:'کاربر فعالی ندارد؛ می‌شود جمعش کرد.',ndXrayDiff:'با پنل فرق دارد',ndXrayUp:'آپدیت Xray',ndXrayOld:'برای آپدیت Xray اول خود عامل نود را آپدیت کن.',ndXrayQ:'Xray نود {name} به نسخهٔ {v} (همان نسخهٔ پنل) برود؟ هسته چند ثانیه ری‌استارت می‌شود. اگر نسخهٔ جدید بالا نیاید، قبلی برمی‌گردد.', ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',ndDelQ:'این نود حذف شود؟',
  ndNone:'هنوز نودی نداری',ndNoneD:'یه سرور دیگه (با کشور یا آی‌پی دیگه) اضافه کن و اینباند روش بساز.',
  ndLimits:'نود فعلاً اینها رو نداره: اینباند TLS، ادبلاک و WARP. حجم و انقضای مشتری با پلنِ چندلوکیشن بین همهٔ لوکیشن‌هاش مشترکه؛ کاربری که دستی روی چند سرور ساخته شده روی هر سرور حجم جدا داره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
  nodeNoTls:'روی نود گواهی TLS نیست. Reality یا بدون امنیت بزن.',nodeScanNote:'اسکن از شبکه‌ی خود پنل انجام میشه، نه از نود. آدرس رو یه بار هم از خود نود امتحان کن.',
@@ -824,7 +824,7 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  ndInstall:'Install node',ndTokenOnce:'This token is shown only once. If you lose it, make a new one; the old one stops working at that moment.',
  ndNeedSsl:'The panel has no SSL yet. The token and the Reality keys would travel over plain http. Give the panel a domain and SSL first (azad ssl), then install the node.',
  ndCmd:'Install command for the node server (as root)',ndInstallHint:'Run it on a fresh server. A few seconds later this page shows it as online. Open the port of every inbound you make for this node in that server\'s firewall.',
- ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',ndDelQ:'Delete this node?',
+ ndDrain:'Stop selling',ndSell:'Sell again',ndDrained:'not on sale',ndDrainQ:'Take node {name} out of sales? Current customers stay connected and can renew. New purchases do not go to it, and a plan that includes this location is not sold until you bring the node back or edit the plan.',ndDrainLeft:'{n} active users left',ndDrainLast:'last one ends:',ndDrainEmpty:'No active users; it can be removed.',ndXrayDiff:'differs from the panel',ndXrayUp:'Update Xray',ndXrayOld:'Update the node agent first, then Xray.',ndXrayQ:'Move Xray on node {name} to version {v} (the one this server runs)? The core restarts for a few seconds. If the new one does not start, the old one comes back.', ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',ndDelQ:'Delete this node?',
  ndNone:'No nodes yet',ndNoneD:'Add another server (other country or IP) and create an inbound on it.',
  ndLimits:'Nodes do not have these yet: TLS inbounds, ad blocker and WARP. For a plan with several locations the quota and expiry are shared across all of its locations; a client made by hand on several servers has a separate quota on each. The Reality scan runs from the panel, not from the node.',
  nodeNoTls:'A node has no TLS certificate. Use Reality or no security.',nodeScanNote:'The scan runs from the panel\'s network, not from the node. Try the address from the node itself once, too.',
@@ -1084,28 +1084,98 @@ function NodesPage(){
       ${n.lastError&&n.enable&&html`<div class="sub badc ltr" style="max-width:260px;word-break:break-word">${n.lastError}</div>`}`};
   const res=n=>{const s=n.health&&n.health.sys;if(!s)return html`<span class="sub">—</span>`;
     return html`<div class="sub" style="line-height:1.7;white-space:nowrap"><bdi class="ltr">CPU ${Math.round(s.cpu)}% · RAM ${pctOf(s.memUsed,s.memTotal)}% · ${t('ndDisk')} ${pctOf(s.diskUsed,s.diskTotal)}%</bdi><br/><bdi class="ltr">${t('ndLoad')} ${(+s.load1||0).toFixed(2)} / ${s.cores||'?'} · ${fmtUp(s.uptime||0)}</bdi>${n.health.coreRestarts>0&&html`<br/>${t('ndRestarts')}: <bdi>${n.health.coreRestarts}</bdi>`}</div>`};
+  const drain=async n=>{if(!n.drain&&!await confirmBox(t('ndDrainQ').replace('{name}',nodeName(n))))return;try{await api('nodes/'+n.id,'PUT',{name:n.name,country:n.country,host:n.host,drain:!n.drain});load()}catch{}};
+  const updX=async n=>{if(!await confirmBox(t('ndXrayQ').replace('{name}',nodeName(n)).replace('{v}',n.xray.target)))return;try{await api('nodes/'+n.id+'/xray','POST');toast(t('ndUpAsked'),'ok');load()}catch{}};
   const UP={pending:'ndUpPending',downloading:'ndUpDownloading',installing:'ndUpInstalling',restarting:'ndUpRestarting'};
   const version=n=>{const u=n.update||{};
     return html`<div><bdi class="ltr">${n.agentVersion||'—'}</bdi>${u.outdated&&html` <span class="tag warnt">${t('ndOutdated')}</span>`}</div>
-      <div class="sub"><bdi class="ltr">Xray ${n.xrayVersion?n.xrayVersion.replace(/ \(.*$/,'').replace(/^Xray /,''):'—'}</bdi></div>
+      <div class="sub"><bdi class="ltr">Xray ${n.xrayVersion?n.xrayVersion.replace(/ \(.*$/,'').replace(/^Xray /,''):'—'}</bdi>${n.xray&&n.xray.outdated&&html` <span class="tag warnt">${t('ndXrayDiff')}</span>`}</div>
+      ${n.xray&&n.xray.outdated&&n.xray.why==='oldAgent'&&html`<div class="sub" style="max-width:240px">${t('ndXrayOld')}</div>`}
       ${n.updateTo&&UP[n.updateState]&&html`<div class="sub warn">${t(UP[n.updateState])}</div>`}
       ${!n.updateTo&&n.updateState==='failed'&&html`<div class="sub badc" style="max-width:240px;word-break:break-word">${t('ndUpFailed')} <bdi class="ltr">${n.updateError}</bdi></div>`}
-      ${!n.updateTo&&n.updateState==='done'&&!u.outdated&&html`<div class="sub okc">${t('ndUpDone')}</div>`}
+      ${!n.updateTo&&n.updateState==='done'&&(n.updateKind==='xray'?!(n.xray&&n.xray.outdated):!u.outdated)&&html`<div class="sub okc">${t('ndUpDone')}</div>`}
       ${u.outdated&&!u.canAsk&&u.why&&u.why!=='busy'&&html`<div class="sub" style="max-width:240px">${t('ndWhy_'+u.why)}${u.why==='readonly'&&u.whyText?html` <bdi class="ltr">(${u.whyText})</bdi>`:''}</div>`}`};
   return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" onClick=${()=>setM({})}>+ ${t('ndNew')}</button>
       ${askable.length>0&&html`<button class="btn" id="nodes-update-all" onClick=${updAll}>${t('ndUpdateAll').replace('{n}',askable.length)}</button>`}</div>
     ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('ndName')}</th><th>${t('server')}</th><th>${t('ndHealth')}</th><th>${t('ndRes')}</th><th>${t('ndVer')}</th><th>${t('ndSeen')}</th><th>${t('ndInbs')}</th><th>${t('ndClients')}</th><th></th></tr></thead><tbody>
-      ${L.map(n=>html`<tr key=${n.id}><td><${Switch} on=${n.enable} onClick=${()=>toggle(n)}/></td><td><bdi>${nodeName(n)}</bdi></td><td><bdi class="ltr">${n.host}</bdi></td>
+      ${L.map(n=>html`<tr key=${n.id}><td><${Switch} on=${n.enable} onClick=${()=>toggle(n)}/></td><td><bdi>${nodeName(n)}</bdi>${n.drain&&html`<div><span class="tag warnt">${t('ndDrained')}</span></div><div class="sub" style="max-width:200px">${n.active?t('ndDrainLeft').replace('{n}',n.active)+(n.lastExpiry?' · '+t('ndDrainLast')+' '+fmtDT(n.lastExpiry):''):t('ndDrainEmpty')}</div>`}</td><td><bdi class="ltr">${n.host}</bdi></td>
         <td>${health(n)}</td><td>${res(n)}</td><td>${version(n)}</td>
         <td style="white-space:nowrap">${n.lastSeen?html`<bdi>${fmtDT(n.lastSeen)}</bdi>`:html`<span class="sub">${t('ndNever')}</span>`}</td><td>${n.inbounds}</td><td>${n.clients}</td>
-        <td class="row" style="flex-wrap:nowrap">${n.update&&n.update.outdated&&n.update.canAsk&&html`<button class="btn pri node-update" onClick=${()=>upd(n)}>${t('ndUpdate')}</button>`}<button class="btn" onClick=${()=>setM(n)}>${t('edit')}</button><button class="btn" onClick=${()=>rot(n)}>${t('ndRot')}</button><button class="btn bad ghost" onClick=${()=>del(n)}>${t('del')}</button></td></tr>`)}</tbody></table></div>`
+        <td class="row" style="flex-wrap:wrap;min-width:220px">${n.update&&n.update.outdated&&n.update.canAsk&&html`<button class="btn pri node-update" onClick=${()=>upd(n)}>${t('ndUpdate')}</button>`}${n.xray&&n.xray.canAsk&&html`<button class="btn node-xray" onClick=${()=>updX(n)}>${t('ndXrayUp')}</button>`}<button class="btn node-drain" onClick=${()=>drain(n)}>${t(n.drain?'ndSell':'ndDrain')}</button><button class="btn" onClick=${()=>setM(n)}>${t('edit')}</button><button class="btn" onClick=${()=>rot(n)}>${t('ndRot')}</button><button class="btn bad ghost" onClick=${()=>del(n)}>${t('del')}</button></td></tr>`)}</tbody></table></div>`
     :html`<div style="text-align:center;padding:26px"><div style="font-weight:600">${t('ndNone')}</div><div class="sub">${t('ndNoneD')}</div></div>`}</div>
     <div class="sub" style="margin:10px 2px">${t('ndLimits')}</div>
     ${m&&html`<${NodeModal} n=${m} onClose=${()=>setM(null)} onSaved=${()=>{setM(null);load()}} onMade=${r=>{setM(null);setTok(r);load()}}/>`}
     ${tok&&html`<${TokenModal} r=${tok} onClose=${()=>setTok(null)}/>`}`;
 }
 
-const PAGES={dash:Dashboard,inb:Inbounds,nodes:NodesPage,onl:OnlinePage,ord:OrdersPage,sni:SniPage,adb:AdPage,plan:PlansPage,staff:StaffPage,warp:WarpPage,set:SettingsPage};
+// ---------- sellers ----------
+Object.assign(D.fa,{sell:'فروشنده‌ها',slNew:'فروشندهٔ جدید',slEdit:'ویرایش فروشنده',slName:'اسم',slTg:'آیدی عددی تلگرام',slTgH:'فروشنده /id را به ربات بفرستد و عددش را بده. بدون آن پنل فروشنده ندارد، ولی لینک مشتری کار می‌کند.',slPct:'درصد از حجم فروش',slPctH:'۱۰ یعنی از هر پلن ۵۰ گیگی، ۵ گیگ به کیفش می‌رود. تغییرش روی فروش‌های قبلی اثر ندارد.',
+ slBal:'موجودی کیف',slMonth:'فروش این ماه',slAll:'کل فروش',slCust:'مشتری',slLink:'کپی لینک مشتری',slDetail:'جزئیات',slGift:'کیف',slGiftT:'کیف ',slGB:'گیگابایت (برای کم کردن، عدد منفی)',slNote:'توضیح',slAlert:'وقتی فروش ماهانهٔ کسی از این مقدار (گیگ) رد شد خبرم کن؛ ۰ یعنی خاموش. ماه میلادی حساب می‌شود.',
+ slNone:'هنوز فروشنده‌ای نداری',slNoneD:'برای هر نفر یک فروشنده بساز و لینک مشتری‌اش را به او بده.',slChOn:'رسیدها به کانال خصوصی می‌روند.',slChOff:'رسیدها به چت خودت می‌آیند. برای کانال: کانال خصوصی بساز، ربات را ادمین کن و یک پیام کانال را برای ربات فوروارد کن.',slChDrop:'برگرداندن به چت خودم',
+ slServices:'سرویس‌ها',slCustomers:'مشتری‌های ثبت‌شده (Telegram)',slAdd:'اضافه کردن مشتری',slAddH:'برای کسی که بدون لینک آمده. فقط سفارش‌های بعدی‌اش به این فروشنده می‌رسد.',slLedger:'دفتر حساب',slK_sale:'فروش',slK_adjust:'هدیه/اصلاح',slK_spend:'مصرف از کیف',slGiftNote:'هدیه به خود مشتری را از صفحهٔ اینباندها بده (حجم یا تاریخ).',slAmount:'مبلغ (تومان)',slSold:'حجم فروخته',slChange:'تغییر کیف',slDrop:'حذف',slDropQ:'این مشتری از این فروشنده جدا شود؟ سرویس‌هایش دست نمی‌خورد.',slNoBot:'توکن بات تنظیم نشده؛ لینک مشتری ساخته نمی‌شود.'});
+Object.assign(D.en,{sell:'Sellers',slNew:'New seller',slEdit:'Edit seller',slName:'Name',slTg:'Telegram numeric id',slTgH:'The seller sends /id to the bot and gives you the number. Without it there is no seller panel, but the customer link works.',slPct:'Percent of the sold volume',slPctH:'10 means every 50 GB plan puts 5 GB in the wallet. Changing it does not touch earlier sales.',
+ slBal:'Wallet',slMonth:'This month',slAll:'All sales',slCust:'Customers',slLink:'Copy customer link',slDetail:'Details',slGift:'Wallet',slGiftT:'Wallet of ',slGB:'Gigabytes (negative to take away)',slNote:'Note',slAlert:'Tell me when a seller\'s sales in a month pass this many GB; 0 is off. Calendar month.',
+ slNone:'No sellers yet',slNoneD:'Make one for each person and give them their customer link.',slChOn:'Receipts go to the private channel.',slChOff:'Receipts come to your own chat. For a channel: make a private channel, add the bot as admin and forward one channel post to the bot.',slChDrop:'Back to my own chat',
+ slServices:'Services',slCustomers:'Bound customers (Telegram)',slAdd:'Add customer',slAddH:'For someone who came without the link. Only their later orders count for this seller.',slLedger:'Ledger',slK_sale:'Sale',slK_adjust:'Gift / correction',slK_spend:'Used from wallet',slGiftNote:'Give a gift to a customer from the Inbounds page (volume or date).',slAmount:'Amount (toman)',slSold:'Volume sold',slChange:'Wallet change',slDrop:'Remove',slDropQ:'Separate this customer from the seller? Their services are not touched.',slNoBot:'The bot token is not set, so there is no customer link.'});
+const gbText=n=>money(Math.round((+n||0)/(1<<30)*100)/100)+' GB';
+function SellerModal({m,onClose,onSaved}){
+  const [n,setN]=useState(m.name||''),[tg,setTg]=useState(m.tgUserId?String(m.tgUserId):''),[p,setP]=useState(String(m.percent??10)),[busy,setBusy]=useState(false);
+  const save=async()=>{setBusy(true);try{const body={name:n,tgUserId:+tg||0,percent:+p||0};
+    await api(m.id?'sellers/'+m.id:'sellers',m.id?'PUT':'POST',body);toast(t('saved'),'ok');onSaved()}catch{}setBusy(false)};
+  return html`<${Modal} title=${t(m.id?'slEdit':'slNew')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" id="sl-save" disabled=${busy||!n.trim()||+p>100} onClick=${save}>${t('save')}</button>`}>
+    <label>${t('slName')}</label><input id="sl-name" maxlength="40" value=${n} onInput=${e=>setN(e.target.value)}/>
+    <label>${t('slTg')}</label><input class="ltr" id="sl-tg" inputmode="numeric" value=${tg} onInput=${e=>setTg(e.target.value.replace(/\D/g,''))}/><div class="sub">${t('slTgH')}</div>
+    <label>${t('slPct')}</label><input class="ltr" id="sl-pct" inputmode="numeric" value=${p} onInput=${e=>setP(e.target.value.replace(/\D/g,''))}/><div class="sub">${t('slPctH')}</div><//>`;
+}
+function WalletModal({m,onClose,onSaved}){
+  const [g,setG]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false);
+  const save=async()=>{setBusy(true);try{await api('sellers/'+m.id+'/wallet','POST',{gb:parseInt(g,10),note});toast(t('saved'),'ok');onSaved()}catch{}setBusy(false)};
+  return html`<${Modal} title=${t('slGiftT')+m.name} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" id="sl-wsave" disabled=${busy||!parseInt(g,10)} onClick=${save}>${t('save')}</button>`}>
+    <div class="k">${t('slBal')}: <bdi>${gbText(m.balance)}</bdi></div>
+    <label>${t('slGB')}</label><input class="ltr" id="sl-gb" value=${g} onInput=${e=>setG(e.target.value.replace(/[^\d-]/g,''))}/>
+    <label>${t('slNote')}</label><input maxlength="120" value=${note} onInput=${e=>setNote(e.target.value)}/>
+    <div class="sub" style="margin-top:8px">${t('slGiftNote')}</div><//>`;
+}
+function SellerDetail({m,onClose,onChanged}){
+  const [d,setD]=useState(null),[tg,setTg]=useState('');
+  const load=()=>api('sellers/'+m.id,'GET',null,true).then(setD).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  const add=async()=>{try{await api('sellers/'+m.id+'/customers','POST',{tgUserId:+tg});setTg('');load();onChanged()}catch{}};
+  const drop=async id=>{if(await confirmBox(t('slDropQ')))try{await api('sellers/'+m.id+'/customers/'+id,'DELETE');load();onChanged()}catch{}};
+  return html`<${Modal} title=${m.name} wide onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button>`}>
+    ${!d?html`<div class="sub">…</div>`:html`
+    <b>${t('slServices')}</b>
+    <div class="scroll"><table class="tbl"><tbody>${d.services.map(c=>html`<tr key=${c.id}><td><bdi>${c.note||c.email}</bdi></td><td><bdi class="ltr">${fmtB(c.used)} / ${c.totalBytes?fmtB(c.totalBytes):'∞'}</bdi></td><td><bdi class="ltr">${fmtExp(c.expiry)}</bdi></td></tr>`)}</tbody></table></div>
+    <b>${t('slCustomers')}</b>
+    <div class="scroll"><table class="tbl"><tbody>${d.customers.map(c=>html`<tr key=${c.tgUserId}><td><bdi class="ltr">${c.username?'@'+c.username:c.tgUserId}</bdi></td><td><button class="btn bad ghost" onClick=${()=>drop(c.tgUserId)}>${t('slDrop')}</button></td></tr>`)}</tbody></table></div>
+    <div class="row"><input class="ltr" id="sl-cust" style="max-width:220px" inputmode="numeric" placeholder=${t('slTg')} value=${tg} onInput=${e=>setTg(e.target.value.replace(/\D/g,''))}/><button class="btn" id="sl-cadd" disabled=${!+tg} onClick=${add}>${t('slAdd')}</button></div>
+    <div class="sub">${t('slAddH')}</div>
+    <b>${t('slLedger')}</b>
+    <div class="scroll"><table class="tbl"><thead><tr><th>${t('auditWhen')}</th><th>${t('auditWhat')}</th><th>${t('slSold')}</th><th>${t('slAmount')}</th><th>${t('slChange')}</th><th>${t('slNote')}</th></tr></thead><tbody>
+      ${d.ledger.map(e=>html`<tr key=${e.id}><td style="white-space:nowrap"><bdi>${fmtDT(e.at)}</bdi></td><td>${t('slK_'+e.kind)}${e.kind==='sale'?' · '+e.percent+'%':''}</td><td>${e.kind==='sale'?gbText(e.soldBytes):''}</td><td>${e.kind==='sale'?money(e.amount):''}</td><td><bdi class="ltr">${(e.bytes>0?'+':'')+gbText(e.bytes)}</bdi></td><td class="sub"><bdi>${e.note}</bdi></td></tr>`)}</tbody></table></div>`}<//>`;
+}
+function SellersPage(){
+  const [d,setD]=useState(null),[m,setM]=useState(null),[w,setW]=useState(null),[o,setO]=useState(null),[al,setAl]=useState('');
+  const load=()=>api('sellers','GET',null,true).then(x=>{setD(x);setAl(String(x.alertGb))}).catch(()=>{});
+  useEffect(()=>{load()},[]);
+  if(!d)return html`<div class="sub">…</div>`;
+  const run=async f=>{try{await f();load()}catch{}};
+  const L=d.sellers;
+  return html`<div class="card"><div class="row" style="margin-bottom:12px"><button class="btn pri" id="sl-new" onClick=${()=>setM({})}>+ ${t('slNew')}</button></div>
+    ${L.length?html`<div class="scroll"><table class="tbl"><thead><tr><th>${t('enabled')}</th><th>${t('slName')}</th><th>%</th><th>${t('slBal')}</th><th>${t('slMonth')}</th><th>${t('slAll')}</th><th>${t('slCust')}</th><th></th></tr></thead><tbody>
+      ${L.map(s=>html`<tr key=${s.id}><td><${Switch} on=${s.enable} onClick=${()=>run(()=>api('sellers/'+s.id,'PUT',{enable:!s.enable}))}/></td><td><bdi>${s.name}</bdi></td><td>${s.percent}</td><td><bdi>${gbText(s.balance)}</bdi></td>
+        <td style="white-space:nowrap">${s.monthSales} · <bdi>${gbText(s.monthBytes)}</bdi> · ${money(s.monthAmount)}</td><td style="white-space:nowrap">${s.sales} · <bdi>${gbText(s.soldBytes)}</bdi> · ${money(s.amount)}</td><td>${s.customers}</td>
+        <td><div class="row" style="flex-wrap:nowrap"><button class="btn sl-detail" onClick=${()=>setO(s)}>${t('slDetail')}</button><button class="btn sl-wallet" onClick=${()=>setW(s)}>${t('slGift')}</button>${s.link&&html`<button class="btn sl-link" onClick=${()=>copy(s.link)}>${t('slLink')}</button>`}<button class="btn" onClick=${()=>setM(s)}>${t('edit')}</button></div></td></tr>`)}</tbody></table></div>
+      ${!L[0].link&&html`<div class="sub">${t('slNoBot')}</div>`}`
+    :html`<div style="text-align:center;padding:26px"><div style="font-weight:600">${t('slNone')}</div><div class="sub">${t('slNoneD')}</div></div>`}</div>
+    <div class="card" style="margin-top:12px"><label>${t('slAlert')}</label><div class="row"><input class="ltr" id="sl-alert" style="max-width:140px" inputmode="numeric" value=${al} onInput=${e=>setAl(e.target.value.replace(/\D/g,''))}/><button class="btn" id="sl-asave" onClick=${()=>run(async()=>{await api('seller-alert','POST',{gb:+al||0});toast(t('saved'),'ok')})}>${t('save')}</button></div></div>
+    <div class="card" style="margin-top:12px"><div>${t(d.receiptChannel?'slChOn':'slChOff')}</div>${d.receiptChannel&&html`<button class="btn" id="sl-chdrop" style="margin-top:8px" onClick=${()=>run(()=>api('receipt-channel','DELETE'))}>${t('slChDrop')}</button>`}</div>
+    ${m&&html`<${SellerModal} m=${m} onClose=${()=>setM(null)} onSaved=${()=>{setM(null);load()}}/>`}
+    ${w&&html`<${WalletModal} m=${w} onClose=${()=>setW(null)} onSaved=${()=>{setW(null);load()}}/>`}
+    ${o&&html`<${SellerDetail} m=${o} onClose=${()=>setO(null)} onChanged=${load}/>`}`;
+}
+
+const PAGES={dash:Dashboard,inb:Inbounds,nodes:NodesPage,onl:OnlinePage,ord:OrdersPage,sell:SellersPage,sni:SniPage,adb:AdPage,plan:PlansPage,staff:StaffPage,warp:WarpPage,set:SettingsPage};
 // what a team member may open; every page not listed here is for the owner only
 const NEED={dash:'view',inb:'view',onl:'view',sni:'sni'};
 const allowed=k=>ME.owner||(NEED[k]!==undefined&&can(NEED[k]));

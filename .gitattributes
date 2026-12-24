@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# scripts run by bash (also from a Windows checkout) and the signing key list keep Unix line endings
+*.sh text eol=lf
+*.pub text eol=lf

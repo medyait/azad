@@ -194,7 +194,12 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 	if n.UpdateTo != "" {
 		s.progressUpdate(n, in)
 		if cur, err := s.St.Node(n.ID); err == nil && cur.UpdateTo != "" {
-			rep.Update = &UpdateOrder{To: cur.UpdateTo, ID: cur.UpdateID}
+			o := &UpdateOrder{To: cur.UpdateTo, ID: cur.UpdateID}
+			if cur.UpdateKind == "xray" {
+				rep.XrayUpdate = o
+			} else {
+				rep.Update = o
+			}
 		}
 	}
 	reply(w, http.StatusOK, rep)
@@ -205,7 +210,8 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 // state change otherwise.
 func (s *Server) progressUpdate(n store.Node, in ReportReq) {
 	switch {
-	case in.AgentVer == n.UpdateTo:
+	case n.UpdateKind == "xray" && XrayNumber(in.Xray) == n.UpdateTo,
+		n.UpdateKind == "" && in.AgentVer == n.UpdateTo:
 		s.St.FinishNodeUpdate(n.ID, "done", "")
 	case in.UpdateID == n.UpdateID && in.UpdateState == "failed":
 		s.St.FinishNodeUpdate(n.ID, "failed", clip(in.UpdateErr, 300))

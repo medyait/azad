@@ -124,6 +124,9 @@ func (s *Service) CreateOrder(tgID int64, username string, planID, renewClientID
 			return zero, p, ErrPlanTooSmall
 		}
 	}
+	if renewClientID == 0 && !s.Sellable(p) {
+		return zero, p, ErrPlanGone // nobody should pay for something that cannot be delivered
+	}
 	now := time.Now()
 	if !s.mayOrder(tgID, now) {
 		return zero, p, ErrTooManyOrders
@@ -394,14 +397,20 @@ func (s *Service) ResetGroup(c store.Client) error {
 	return nil
 }
 
-// DisableClient turns a client off (quota/expiry/admin) and drops it from the running core.
-func (s *Service) DisableClient(c store.Client) error {
-	c.Enable = false
-	if err := s.St.SaveClient(c); err != nil {
-		return err
+// DisableClient switches off a client whose time or traffic has run out and drops it from the running core. The
+// caller's copy may be old (it may have been renewed since it was read), so the row is read again and only the
+// switch is written. It reports false when there was nothing to switch off.
+func (s *Service) DisableClient(c store.Client) (bool, error) {
+	now, err := s.St.Client(c.ID)
+	if err != nil || xray.Eligible(now, time.Now().Unix()) {
+		return false, err
 	}
-	s.removeLive(c)
-	return nil
+	ok, err := s.St.SwitchOff(now)
+	if err != nil || !ok {
+		return false, err
+	}
+	s.removeLive(now)
+	return true, nil
 }
 
 func (s *Service) DeleteClient(id int64) error {
@@ -430,9 +439,38 @@ func (s *Service) nodeUsable(i store.Inbound) bool {
 // Locations are the inbounds a purchase of the plan lands on: the plan's own list, or the default inbound when the
 // plan has none. Every place must exist, be switched on and not sit on a switched-off node; the plan is not sold
 // otherwise, because a customer who paid for three locations must not silently get two.
-func (s *Service) Locations(p store.Plan) ([]store.Inbound, error) {
+// A drained node is still a place here: this is what delivers an order that may have been paid before the drain.
+func (s *Service) Locations(p store.Plan) ([]store.Inbound, error) { return s.locations(p, false) }
+
+// Sellable tells whether a new purchase of the plan may be offered: all its places can be delivered and none of
+// them is on a node that is being taken out of sales.
+func (s *Service) Sellable(p store.Plan) bool {
+	_, err := s.locations(p, true)
+	return err == nil
+}
+
+// ForSale keeps the plans a new customer may buy.
+func (s *Service) ForSale(all []store.Plan) []store.Plan {
+	out := []store.Plan{}
+	for _, p := range all {
+		if s.Sellable(p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (s *Service) drained(i store.Inbound) bool {
+	if i.NodeID == 0 {
+		return false
+	}
+	n, err := s.St.Node(i.NodeID)
+	return err == nil && n.Drain
+}
+
+func (s *Service) locations(p store.Plan, selling bool) ([]store.Inbound, error) {
 	if len(p.InboundIDs) == 0 {
-		id, err := s.defaultInbound()
+		id, err := s.pickInbound(selling)
 		if err != nil {
 			return nil, err
 		}
@@ -453,6 +491,9 @@ func (s *Service) Locations(p store.Plan) ([]store.Inbound, error) {
 		if !i.Enable || !s.nodeUsable(i) {
 			return nil, fmt.Errorf("a location of this plan is switched off (%s): switch it on or edit the plan", i.Remark)
 		}
+		if selling && s.drained(i) {
+			return nil, fmt.Errorf("a location of this plan is being taken out of sales (%s)", i.Remark)
+		}
 		out = append(out, i)
 	}
 	return out, nil
@@ -461,19 +502,31 @@ func (s *Service) Locations(p store.Plan) ([]store.Inbound, error) {
 // DefaultInboundForTest exposes the inbound a new purchase would go to.
 func (s *Service) DefaultInboundForTest() (int64, error) { return s.defaultInbound() }
 
-func (s *Service) defaultInbound() (int64, error) {
-	if id := int64(s.St.SettingInt("default_inbound_id", 0)); id > 0 {
-		if i, err := s.St.Inbound(id); err == nil && i.Enable && s.nodeUsable(i) {
-			return id, nil
-		}
-	}
+func (s *Service) defaultInbound() (int64, error) { return s.pickInbound(false) }
+
+// pickInbound chooses the inbound for a plan without locations: the configured one, else the first usable one.
+// Drained nodes come last, and not at all when something is being offered for sale.
+func (s *Service) pickInbound(selling bool) (int64, error) {
 	inbs, err := s.St.Inbounds()
 	if err != nil {
 		return 0, err
 	}
-	for _, i := range inbs {
-		if i.Enable && s.nodeUsable(i) {
-			return i.ID, nil
+	if id := int64(s.St.SettingInt("default_inbound_id", 0)); id > 0 {
+		for k, i := range inbs {
+			if i.ID == id {
+				inbs = append([]store.Inbound{inbs[k]}, inbs...)
+				break
+			}
+		}
+	}
+	for _, takeDrained := range []bool{false, true} {
+		if takeDrained && selling {
+			break
+		}
+		for _, i := range inbs {
+			if i.Enable && s.nodeUsable(i) && (takeDrained || !s.drained(i)) {
+				return i.ID, nil
+			}
 		}
 	}
 	return 0, errors.New("no enabled inbound exists; create one in the panel first")
@@ -593,7 +646,7 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 			return revert(err)
 		}
 	}
-	if err := s.St.FinishOrder(id, c.ID); err != nil {
+	if err := s.finishOrder(o, plan, c.ID); err != nil {
 		log.Printf("order %d delivered but status update failed: %v", id, err)
 	}
 	if s.Notify != nil && o.TgUserID != 0 {

@@ -4,3 +4,5 @@
 .env
 dist/
 /azad
+checksums.txt.sig
+*.key

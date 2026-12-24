@@ -1,0 +1,2 @@
+# Public keys that may sign an Azad release, one per line. Written by scripts/sign-release.sh keygen.
+# While there is no key here, releases are checked by checksum only.

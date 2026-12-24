@@ -1,7 +1,7 @@
 # Multi-node: servers and IPs in several countries
 
 Status: **steps 1 and 2 of the order of work and the subscription part of step 3 are built in 2.1.0** (nodes,
-agent, one subscription across nodes, per-node traffic). **Step 4 (plans with locations, quota summed across nodes) is built in 2.4.0.** Of the operations step, node health, the version check and updating the agent from the panel are built in 2.5.0; drain and updating Xray are not. The sections below keep the original design; the first section says
+agent, one subscription across nodes, per-node traffic). **Step 4 (plans with locations, quota summed across nodes) is built in 2.4.0.** Of the operations step, node health, the version check and updating the agent from the panel are built in 2.5.0; drain, updating Xray and a node-down alert are built in 2.9.0. The sections below keep the original design; the first section says
 where the built version differs from it and what is missing.
 
 ## What 2.1.0 does
@@ -72,8 +72,7 @@ where the built version differs from it and what is missing.
   second is not detected.
 - Ports on a node are not checked against what else runs there. The panel only avoids its own inbounds on
   that node and 10085 (the agent's control port); a clash shows up as the node's last error.
-- **Operations (step 5):** no drain, no remote update of agents, no check that panel and agent versions
-  match. Update a node by running the same install command again.
+- **Operations (step 5):** version check and agent update (2.5.0); drain, Xray update and a node-down alert (2.9.0).
 - **Not tested:** a node on a real second server, real latency or packet loss, install.sh in node mode (it is
   syntax-checked and its argument checks were run, nothing more), and whether any node is reachable from Iran.
   The tests use a real Xray as the agent's core on the same machine, over loopback.

@@ -4,6 +4,31 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-23
+
+### Added
+- **Sellers** (new page in the panel, owner only). Each has a customer link `t.me/<bot>?start=s_<code>`; the seller's name is on the receipt. A link binds only someone with no earlier service or order, and the first link stays.
+- **Traffic wallet.** After the owner approves the money, a fixed share (set per seller) of the sold volume goes to the seller's wallet. In the bot the seller sees only their own customers, can make a 30-day account from the wallet, or add wallet traffic to one of their services. A running service keeps its end date. The owner is told on every use.
+- **Gifts and reports:** the owner adds or removes wallet traffic, sees sales (count, GB, toman; this month and total) and the ledger, and can set a monthly volume above which a Telegram alert is sent.
+- **Private receipts channel.** Forward a channel post to the bot to choose it. Only private channels, checked again before each receipt; only the owner's taps approve or reject; if the channel fails, receipts come to the owner's chat as before.
+
+### Fixed
+- The job that switches off finished services could write back an old copy of a service that had just been renewed, undoing a paid renewal. It now re-reads the row and writes only the on/off switch.
+
+## [2.9.0] - 2026-12-23
+
+### Added
+- **Signed releases.** A key that stays on the owner's computer signs each release (`scripts/sign-release.sh`). Once a key is in the project, `azad update`, the installer and the node's own update refuse anything not signed with it, including an old signed release put up under a newer number. Until the owner runs `keygen`, nothing changes.
+- **Take a node out of sales** ("Stop selling" on the Nodes page): its customers stay connected and can renew; new purchases do not go to it. The row shows how many active users are left and when the last one ends.
+- **Update Xray on a node** from the panel, to the version this server runs. The download is checked against its digest and must report that version; if the new core does not start, the old one is put back.
+- **Telegram alert** to the admins when a node is unreachable or its core is down for 3 minutes, and again when it is back. One message per outage.
+
+### Changed
+- `azad update` runs the installer that is inside the downloaded release instead of the one on the repository's branch. It refuses a "latest" that is older than the installed version; `--version vX.Y.Z` goes back on purpose.
+
+### Fixed
+- A plan whose location was switched off could still be ordered and paid for, and the order then failed at approval. It is no longer offered.
+
 ## [2.8.0] - 2026-12-23
 
 Security release, after a full review of the code. Everyone has to sign in again once after the update.

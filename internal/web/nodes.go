@@ -51,6 +51,7 @@ type nodeView struct {
 	Online bool       `json:"online"`
 	Health nodeHealth `json:"health"`
 	Update nodeUpdate `json:"update"`
+	Xray   nodeUpdate `json:"xray"` // the same for the node's Xray, compared with this server's
 }
 
 // Thresholds are deliberately plain: a disk or memory at 90% is worth a look, 97% on the disk is not far from
@@ -70,6 +71,77 @@ func pct(used, total uint64) float64 {
 
 func updateBusy(state string) bool {
 	return state == "pending" || state == "downloading" || state == "installing" || state == "restarting"
+}
+
+// xrayOf tells whether a node runs the same Xray as this server, and whether the panel may ask it to change.
+// Why adds "oldAgent": only agents from 2.9.0 on can replace Xray.
+func xrayOf(v nodeView, panelXray string) nodeUpdate {
+	n := v.Node
+	u := nodeUpdate{Target: panelXray}
+	have := node.XrayNumber(n.XrayVer)
+	var h node.Health
+	able := n.Health != "" && json.Unmarshal([]byte(n.Health), &h) == nil && h.Caps.Xray
+	u.Outdated = panelXray != "" && have != "" && have != panelXray
+	switch {
+	case panelXray == "":
+		u.Why = "dev"
+	case !v.Online:
+		u.Why = "offline"
+	case updateBusy(n.UpdateState) && n.UpdateTo != "":
+		u.Why = "busy"
+	case !u.Outdated:
+		u.Why = "same"
+	case !able:
+		u.Why = "oldAgent"
+	default:
+		u.CanAsk = true
+	}
+	return u
+}
+
+// ownXray is this server's Xray version, looked up at most once a minute.
+func (s *Server) ownXray() string {
+	if s.X == nil {
+		return ""
+	}
+	s.xrayMu.Lock()
+	defer s.xrayMu.Unlock()
+	if time.Since(s.xrayAt) > time.Minute {
+		s.xrayNum, s.xrayAt = node.XrayNumber(s.X.Version()), time.Now()
+	}
+	return s.xrayNum
+}
+
+// updateNodeXray asks a node to run the same Xray version as this server. The owner does not type a version:
+// matching the panel is what keeps inbound settings meaning the same on every server.
+func (s *Server) updateNodeXray(w http.ResponseWriter, r *http.Request) {
+	cur, err := s.St.Node(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("node not found"))
+		return
+	}
+	want := s.ownXray()
+	u := xrayOf(viewOf(cur, s.Version), want)
+	if !u.CanAsk {
+		msg := map[string]string{
+			"dev":      "this server's Xray version could not be read",
+			"offline":  "the node is offline; an update can only be asked of a node that is connected",
+			"busy":     "an update of this node is already in progress",
+			"same":     "the node already runs this server's Xray version",
+			"oldAgent": "update the node's agent first (2.9.0 or later can replace Xray)",
+		}[u.Why]
+		fail(w, 409, errors.New(msg))
+		return
+	}
+	if err := s.St.AskNodeUpdate(cur.ID, "xray", want, time.Now().UnixMilli()); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	s.St.Audit(actorOf(r), "node.xray", cur.Name+" "+node.XrayNumber(cur.XrayVer)+" -> "+want)
+	cur, _ = s.St.Node(cur.ID)
+	v := viewOf(cur, s.Version)
+	v.Xray = xrayOf(v, want)
+	writeJSON(w, 200, v)
 }
 
 // viewOf derives the health and the update options of one node. panelVer is this panel's own version.
@@ -165,8 +237,10 @@ func viewOf(n store.Node, panelVer string) nodeView {
 
 func (s *Server) nodeViews(ns []store.Node) []nodeView {
 	out := make([]nodeView, len(ns))
+	x := s.ownXray()
 	for k, n := range ns {
 		out[k] = viewOf(n, s.Version)
+		out[k].Xray = xrayOf(out[k], x)
 	}
 	return out
 }
@@ -261,6 +335,7 @@ func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
 		Country string `json:"country"`
 		Host    string `json:"host"`
 		Enable  *bool  `json:"enable"`
+		Drain   *bool  `json:"drain"`
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -268,6 +343,10 @@ func (s *Server) updateNode(w http.ResponseWriter, r *http.Request) {
 	cur.Name, cur.Country, cur.Host = in.Name, in.Country, in.Host
 	if in.Enable != nil {
 		cur.Enable = *in.Enable
+	}
+	if in.Drain != nil && *in.Drain != cur.Drain {
+		cur.Drain = *in.Drain
+		s.St.Audit(actorOf(r), "node.drain", cur.Name+" "+map[bool]string{true: "on", false: "off"}[cur.Drain])
 	}
 	if err := cleanNode(&cur); err != nil {
 		fail(w, 400, err)
@@ -396,7 +475,7 @@ func (s *Server) updateNodeAgent(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, errors.New(msg))
 		return
 	}
-	if err := s.St.AskNodeUpdate(cur.ID, s.Version, time.Now().UnixMilli()); err != nil {
+	if err := s.St.AskNodeUpdate(cur.ID, "", s.Version, time.Now().UnixMilli()); err != nil {
 		fail(w, 500, err)
 		return
 	}

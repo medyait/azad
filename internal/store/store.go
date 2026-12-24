@@ -182,7 +182,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // never run a query while iterating rows
-	for _, q := range schema {
+	for _, q := range append(append([]string{}, schema...), sellerSchema...) {
 		if _, err := db.Exec(q); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate: %w", err)
@@ -206,7 +206,10 @@ func Open(path string) (*Store, error) {
 	for _, c := range [][3]string{{"clients", "shared", "INTEGER NOT NULL DEFAULT 0"}, {"plans", "inbound_ids", "TEXT NOT NULL DEFAULT ''"},
 		{"nodes", "health", "TEXT NOT NULL DEFAULT ''"}, {"nodes", "update_to", "TEXT NOT NULL DEFAULT ''"},
 		{"nodes", "update_id", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "update_state", "TEXT NOT NULL DEFAULT ''"},
-		{"nodes", "update_err", "TEXT NOT NULL DEFAULT ''"}} {
+		{"nodes", "update_err", "TEXT NOT NULL DEFAULT ''"},
+		{"nodes", "drain", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "update_kind", "TEXT NOT NULL DEFAULT ''"},
+		{"nodes", "down_since", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "down_told", "INTEGER NOT NULL DEFAULT 0"},
+		{"orders", "seller_id", "INTEGER NOT NULL DEFAULT 0"}, {"clients", "seller_id", "INTEGER NOT NULL DEFAULT 0"}} {
 		if err := ensureColumn(db, c[0], c[1], c[2]); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate %s.%s: %w", c[0], c[1], err)
@@ -725,6 +728,12 @@ func (s *Store) InsertOrder(o *Order) error {
 		return err
 	}
 	o.ID, _ = res.LastInsertId()
+	// The seller is fixed when the order is made: who brought the customer at that moment gets the sale.
+	if v, err := s.SellerOfCustomer(o.TgUserID); err == nil {
+		if _, err := s.DB.Exec("UPDATE orders SET seller_id=? WHERE id=?", v.ID, o.ID); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

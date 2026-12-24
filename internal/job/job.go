@@ -30,6 +30,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 	defer bak.Stop()
 	defer adb.Stop()
 	warned := false
+	started := time.Now()
 	var syncTry syncState
 	for {
 		select {
@@ -40,6 +41,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			tr.Flush(st) // traffic is sampled every few seconds by the tracker and written here in batches
 			enforce(st, svc)
 			nt.Scan(time.Now())
+			watchNodes(st, nt, started, time.Now())
 			xm.TrimLog()
 			if xm.Running() && xm.Dirty() {
 				reconcile(xm, nt, &syncTry)
@@ -62,6 +64,62 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			if adblock.AutoDue(st, time.Now()) {
 				go autoUpdateAdblock(st, xm) // downloads and restarts Xray; must not hold up the 15-second loop
 			}
+		}
+	}
+}
+
+const (
+	nodeQuiet = 60  // seconds without a word after which a node counts as gone (it reports every 10)
+	nodeGrace = 180 // how long a node must stay broken before the admins hear of it
+)
+
+// watchNodes tells the admins when a node stays unreachable or without its core, and when it is back. One
+// message per outage: what is known about it is kept in the database, so a panel restart does not repeat it.
+func watchNodes(st *store.Store, nt *notify.Notifier, started, now time.Time) {
+	ns, err := st.NodeList()
+	if err != nil {
+		return
+	}
+	t := now.Unix()
+	for _, n := range ns {
+		if !n.Enable || n.LastSeen == 0 { // switched off on purpose, or never installed
+			if n.DownSince != 0 {
+				st.SetNodeDown(n.ID, 0, false)
+			}
+			continue
+		}
+		offline := t-n.LastSeen > nodeQuiet
+		// Right after a panel start every node looks silent: give them time to come back first.
+		if offline && now.Sub(started) < nodeGrace*time.Second {
+			continue
+		}
+		if !offline && (n.Running || n.Inbounds == 0) {
+			if n.DownTold {
+				nt.Admin(fmt.Sprintf("node-up-%d", n.ID), "نود «"+n.Name+"» دوباره سالم است.", now)
+			}
+			if n.DownSince != 0 {
+				st.SetNodeDown(n.ID, 0, false)
+			}
+			continue
+		}
+		since := n.DownSince
+		if since == 0 {
+			since = t
+			if offline {
+				since = n.LastSeen
+			}
+		}
+		told := n.DownTold
+		if !told && t-since >= nodeGrace {
+			what := "با پنل در ارتباط نیست"
+			if !offline {
+				what = "وصل است ولی Xray روی آن کار نمی‌کند"
+			}
+			nt.Admin(fmt.Sprintf("node-down-%d", n.ID), fmt.Sprintf("نود «%s» %s (%d دقیقه).", n.Name, what, (t-since)/60), now)
+			told = true
+		}
+		if since != n.DownSince || told != n.DownTold {
+			st.SetNodeDown(n.ID, since, told)
 		}
 	}
 }
@@ -126,8 +184,11 @@ func enforce(st *store.Store, svc *service.Service) {
 		if xray.Eligible(c, now) {
 			continue
 		}
-		if err := svc.DisableClient(c); err != nil {
+		off, err := svc.DisableClient(c)
+		if err != nil {
 			log.Printf("disable %s: %v", c.Email, err)
+		}
+		if !off {
 			continue
 		}
 		if c.TgUserID != 0 && svc.Notify != nil && (!c.Shared || c.Lead) {

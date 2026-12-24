@@ -79,6 +79,10 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"GET", "sni/links", nil, nil}, {"POST", "sni/links", map[string]any{"label": "x"}, nil},
 		{"POST", "sni/links/1/revoke", map[string]any{"revoked": true}, nil}, {"DELETE", "sni/links/1", nil, nil}, {"GET", "sni/runs", nil, nil},
 		{"POST", "panel/restart", nil, nil}, {"POST", "bot/test", nil, nil},
+		{"GET", "sellers", nil, nil}, {"POST", "sellers", map[string]any{"name": "x"}, nil}, {"GET", "sellers/1", nil, nil},
+		{"PUT", "sellers/1", map[string]any{}, nil}, {"POST", "sellers/1/wallet", map[string]any{"gb": 1}, nil},
+		{"POST", "sellers/1/customers", map[string]any{"tgUserId": 1}, nil}, {"DELETE", "sellers/1/customers/1", nil, nil},
+		{"POST", "seller-alert", map[string]any{"gb": 1}, nil}, {"DELETE", "receipt-channel", nil, nil},
 	}
 	names := map[*env]string{vic: "vic(view)", cal: "cal(clients)", sam: "sam(sni)"}
 	for _, r := range rows {

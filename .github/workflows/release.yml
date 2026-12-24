@@ -20,7 +20,17 @@ jobs:
       # go.sum is generated here, so you do not need Go installed locally.
       - run: go mod tidy
       - run: go vet ./...
+      # the key in the binaries and the key in install.sh must be the same
+      - run: go test ./internal/release/
       # --skip=validate: go.sum was just generated, so the git tree is "dirty" for goreleaser.
       - uses: goreleaser/goreleaser-action@v6
         with: { args: release --clean --skip=validate }
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      # With a signing key in the repository a new release stays a pre-release (so "latest" does not move)
+      # until scripts/sign-release.sh has added its signature from the owner's computer.
+      - name: Hold the release until it is signed
+        run: |
+          if grep -qv -e '^[[:space:]]*#' -e '^[[:space:]]*$' internal/release/release.pub; then
+            gh release edit "$GITHUB_REF_NAME" --prerelease
+          fi
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }

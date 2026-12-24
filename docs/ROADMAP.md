@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.8.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.10.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -75,7 +75,24 @@ guess that needs a real measurement first.
 ## Done in 2.8: security review
 
 - The whole code was read as an attacker would and every confirmed finding fixed; the list is in `CHANGELOG.md`. Each has a test that states the rule (`internal/web/hardening_test.go`, `internal/store/hardening_test.go`, `internal/xray/users_test.go`), so a later change cannot quietly undo it.
-- Still open, on purpose listed here: releases are protected by a checksum from the same place as the file, not by a signature, so whoever controls the GitHub account controls every server and node; the panel and Xray run as root; the CI actions are pinned by tag, not by commit; `acme.sh` is fetched unpinned; an inbound without TLS or Reality can still be created.
+- Still open, on purpose listed here: the panel and Xray run as root; the CI actions are pinned by tag, not by commit; `acme.sh` is fetched unpinned; an inbound without TLS or Reality can still be created.
+
+## Done in 2.9: signed releases and node operations
+
+- Releases signed with an offline Ed25519 key; checked by `azad update`, the installer and the node's self-update. **Starts only after the owner runs `scripts/sign-release.sh keygen`.**
+- Drain a node, update Xray on a node, Telegram alert for a node that is down.
+- Still open: a first install is not protected (the script comes from GitHub); the Xray download is checked against a digest from the same place; no real GitHub release has been signed yet; none of this has run on a real second server.
+
+## Done in 2.10: sellers and the receipts channel
+
+- Seller links, a traffic wallet fed by a percent of approved sales, seller pages in the bot, gifts, a monthly sales alert, a private receipts channel.
+- Still open: nothing has run against real Telegram; a seller can open a second account, use their own link and so buy at a discount equal to their percent; wallet accounts use one inbound only; a paid renewal drops what was left of a top-up; no money settlement (commission is traffic only).
+
+## Planned for 2.11
+
+1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
+2. **Education menu** in the bot.
+3. **Broadcast** (owner only): all, active, expired or never bought; test send to self; password again. The bot does not yet remember people who only pressed Start, so that has to be stored first.
 
 ## Next for nodes (in this order)
 
@@ -83,7 +100,7 @@ guess that needs a real measurement first.
    before building more on it. Everything so far ran on loopback.
 2. ~~Plans with locations and quota across nodes~~ — built in 2.4.0 (all locations in a plan; a customer choosing one location is not built).
 3. ~~Online page and device limit for node clients~~ — built in 2.7.0 (the limit is per email, so a customer with accounts on two servers has a separate limit on each; no shared limit across servers).
-4. **Operations:** ~~version check between panel and agent, update agents from the panel~~ — built in 2.5.0. Still to do: drain (take a node out of sales without cutting customers), update Xray on nodes, a Telegram alert when a node goes down.
+4. **Operations:** ~~version check between panel and agent, update agents from the panel~~ — built in 2.5.0. ~~Drain, update Xray on nodes, a Telegram alert when a node goes down~~ — built in 2.9.0.
 
 ## Still open from the 1.5 plan
 

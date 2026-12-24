@@ -18,6 +18,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	signed "azad/internal/release"
 )
 
 // ErrRestartForUpdate is what Run returns after it put a new binary in place. The caller should exit; the
@@ -32,6 +34,9 @@ const (
 )
 
 var repoRe = regexp.MustCompile(`^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`)
+
+// ReleaseKeys is a variable only so that tests can set keys of their own.
+var ReleaseKeys = signed.Embedded
 
 // repoOf reads the GitHub repository the installer recorded next to the binary ("owner/name").
 func repoOf(exe string) string {
@@ -176,6 +181,16 @@ func InstallRelease(ctx context.Context, hc *http.Client, base, ver, exe string,
 	var sums strings.Builder
 	if err := fetchLimited(ctx, hc, base+"/checksums.txt", maxChecksums, &sums); err != nil {
 		return fmt.Errorf("checksums: %w", err)
+	}
+	// With a key in this build the list itself must be signed for this very version, before anything in it is used.
+	if keys := ReleaseKeys(); len(keys) > 0 {
+		var sig strings.Builder
+		if err := fetchLimited(ctx, hc, base+"/"+signed.SigName, 1<<10, &sig); err != nil {
+			return fmt.Errorf("release %s has no signature: %w", ver, err)
+		}
+		if err := signed.Verify(keys, "v"+ver, []byte(sums.String()), []byte(sig.String())); err != nil {
+			return err
+		}
 	}
 	want, err := checksumFor(sums.String(), asset)
 	if err != nil {

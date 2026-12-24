@@ -14,6 +14,8 @@ REPO="${AZAD_REPO:-medyait/azad}"
 INSTALL_DIR=/usr/local/azad
 DATA_DIR=/etc/azad
 SERVICE=azad
+# Public keys that may sign a release (the same as internal/release/release.pub). Empty: checksum only.
+RELEASE_KEYS=""
 
 VERSION=latest XRAY_VERSION=latest DOMAIN="" SUB_DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
 BOT_TOKEN="" ADMIN_IDS="" RESTORE="" UPDATE=0 NO_SSL=0 CF_TOKEN="${CF_TOKEN:-}"
@@ -190,11 +192,36 @@ latest_tag() {
 
 dl() { curl -fL --retry 3 --retry-delay 2 -sS -o "$2" "$1"; }
 
+# >>> release-signature
+# verify_release TAG SUMS SIG: the checksum list must be signed by one of RELEASE_KEYS. With openssl 3 it is
+# checked here; an older openssl cannot, so an already installed azad does it. Returns 1 for a bad signature and
+# 2 when this server has nothing that could check it (a first install with an old openssl).
+verify_release() {
+  local tag=$1 sums=$2 sig=$3 dir line help
+  help=$(openssl pkeyutl -help 2>&1 || true)
+  dir=$(mktemp -d)
+  if [[ "$help" == *-rawin* ]]; then
+    { printf 'azad-release %s\n' "$tag"; cat "$sums"; } > "$dir/msg"
+    for line in $RELEASE_KEYS; do
+      printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$line" > "$dir/pub.pem"
+      if openssl pkeyutl -verify -rawin -pubin -inkey "$dir/pub.pem" -in "$dir/msg" -sigfile "$sig" >/dev/null 2>&1; then
+        rm -rf "$dir"; return 0
+      fi
+    done
+  elif [ ! -x "$INSTALL_DIR/azad" ]; then
+    rm -rf "$dir"; return 2
+  elif "$INSTALL_DIR/azad" verify-release -tag "$tag" -sums "$sums" -sig "$sig" >/dev/null 2>&1; then
+    rm -rf "$dir"; return 0
+  fi
+  rm -rf "$dir"; return 1
+}
+# <<< release-signature
+
 rand_port() {
   local p
   for _ in $(seq 1 50); do
     p=$(( (RANDOM % 40000) + 20000 ))
-    if ! ss -ltn 2>/dev/null | awk '{print $4}' | grep -q ":$p\$"; then echo "$p"; return; fi
+    if ! grep -q ":$p\$" <<<"$(ss -ltn 2>/dev/null | awk '{print $4}')"; then echo "$p"; return; fi
   done
   echo 2053
 }
@@ -242,6 +269,20 @@ ASSET="azad_linux_${ARCH}.tar.gz"
 BASE_URL="https://github.com/$REPO/releases/download/$VERSION"
 dl "$BASE_URL/$ASSET" "$TMP/$ASSET"
 dl "$BASE_URL/checksums.txt" "$TMP/checksums.txt"
+if [ -n "$RELEASE_KEYS" ]; then
+  if [ "${AZAD_SKIP_SIGNATURE:-}" = 1 ]; then
+    ylw "    signature NOT checked (AZAD_SKIP_SIGNATURE=1)"
+  else
+    dl "$BASE_URL/checksums.txt.sig" "$TMP/checksums.txt.sig" || die "release $VERSION has no signature; nothing was changed"
+    sig_rc=0; verify_release "$VERSION" "$TMP/checksums.txt" "$TMP/checksums.txt.sig" || sig_rc=$?
+    case $sig_rc in
+      0) echo "    signature OK";;
+      # A first install already trusts this script itself; an update never gets here, azad is there to check.
+      2) ylw "    this openssl is too old to check the signature (OpenSSL 3 is needed); only the checksum is checked for this first install";;
+      *) die "the signature of release $VERSION could not be verified; nothing was changed";;
+    esac
+  fi
+fi
 ( cd "$TMP" && grep " $ASSET\$" checksums.txt | sha256sum -c - >/dev/null ) || die "checksum mismatch for $ASSET — aborting"
 echo "    checksum OK"
 
@@ -387,7 +428,7 @@ if [ "$UPDATE" -eq 0 ]; then
 fi
 
 # ---- firewall (only if ufw is already active; cloud security groups are on you) ----
-if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q "Status: active"; then
+if command -v ufw >/dev/null && grep -q "Status: active" <<<"$(ufw status 2>/dev/null || true)"; then
   P=$(ctl setting -show | awk -F': *' '/^panel port/ {print $2}')
   SP=$(ctl setting -show | awk -F': *' '/^subscription port/ {print $2}')
   ufw allow "$P/tcp" >/dev/null || true; ufw allow "$SP/tcp" >/dev/null || true; ufw allow 80/tcp >/dev/null || true; ufw allow 443/tcp >/dev/null || true

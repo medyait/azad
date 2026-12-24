@@ -25,6 +25,7 @@ import (
 	"azad/internal/live"
 	"azad/internal/node"
 	"azad/internal/notify"
+	"azad/internal/release"
 	"azad/internal/service"
 	"azad/internal/store"
 	"azad/internal/web"
@@ -58,12 +59,41 @@ func main() {
 		restoreCmd(dir, args)
 	case "node":
 		nodeCmd(dir, args)
+	case "verify-release":
+		verifyReleaseCmd(args)
 	case "version", "-v", "--version":
 		fmt.Println(version)
 	default:
-		fmt.Fprintf(os.Stderr, "usage: azad [run|node|setting|backup|restore|version]\n")
+		fmt.Fprintf(os.Stderr, "usage: azad [run|node|setting|backup|restore|verify-release|version]\n")
 		os.Exit(2)
 	}
+}
+
+// verifyReleaseCmd is what "azad update" asks before it installs anything.
+func verifyReleaseCmd(args []string) {
+	fs := flag.NewFlagSet("verify-release", flag.ExitOnError)
+	tag := fs.String("tag", "", "release tag, such as v2.9.0")
+	sums := fs.String("sums", "", "checksums.txt of the release")
+	sig := fs.String("sig", "", "its signature")
+	_ = fs.Parse(args)
+	keys := release.Embedded()
+	if len(keys) == 0 {
+		fmt.Println("release signing is not set up in this build; only the checksum protects this download")
+		return
+	}
+	read := func(path string) []byte {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "release %s is not signed (%v)\n", *tag, err)
+			os.Exit(1)
+		}
+		return b
+	}
+	if err := release.Verify(keys, *tag, read(*sums), read(*sig)); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	fmt.Println("signature OK")
 }
 
 func dbPath(dir string) string { return filepath.Join(dir, "azad.db") }

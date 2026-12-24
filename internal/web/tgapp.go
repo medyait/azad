@@ -161,6 +161,8 @@ func (s *Server) tgPlans(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		v = s.Svc.PlansFor(v, c)
+	} else if err == nil {
+		v = s.Svc.ForSale(v)
 	}
 	if err != nil {
 		fail(w, 500, err)

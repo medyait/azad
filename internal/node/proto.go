@@ -93,6 +93,7 @@ type SyncReply struct {
 type Caps struct {
 	Update    bool   `json:"update"`              // can replace its own binary
 	UpdateWhy string `json:"updateWhy,omitempty"` // when it cannot: the reason, from the agent's own check
+	Xray      bool   `json:"xray,omitempty"`      // can replace its Xray binary (2.9.0 and later)
 }
 
 // Health is the machine and agent side of a report: what the panel shows as the node's health.
@@ -137,6 +138,9 @@ type ReportReq struct {
 type ReportReply struct {
 	StatsSeq int64        `json:"statsSeq"`
 	Update   *UpdateOrder `json:"update,omitempty"`
+	// XrayUpdate names an Xray version to install. It has its own field because an agent that does not know it
+	// must not mistake the number for an Azad release.
+	XrayUpdate *UpdateOrder `json:"xrayUpdate,omitempty"`
 	// Watch tells the agent that someone has the online page open, so it should send who is connected, and
 	// report more often for a while.
 	Watch bool `json:"watch,omitempty"`

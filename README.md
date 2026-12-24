@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.8.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.10.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -41,7 +41,26 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 - **چک بکاپ:** `azad restore --check فایل` فایل را در یک نسخهٔ موقت باز می‌کند (integrity_check، سازگاری با اسکیمای فعلی، شمارش ردیف‌ها، وجود لاگین ادمین) و به سرویس کاری ندارد. `azad restore فایل` هم همین چک را قبل از متوقف کردن سرویس انجام می‌دهد؛ اگر فایل خراب باشد سرویس خاموش نمی‌شود. بکاپ روزانه هم بلافاصله بعد از ساخت چک می‌شود و اگر قابل استفاده نباشد ادمین‌ها خبردار می‌شوند.
 - **لینک اشتراک جدید:** در صفحهٔ اینباندها، دکمهٔ 🔗 ردیف کاربر. لینک قبلی همان لحظه از کار می‌افتد، اتصال‌های فعلی قطع نمی‌شوند، و اگر مشتری تلگرام داشته باشد لینک جدید برایش فرستاده می‌شود.
 - **انتقال:** `azad migrate root@NEW_IP` → سرور جدید را نصب می‌کند و دیتابیس را بازیابی می‌کند. بعد DNS را عوض کنید؛ لینک اشتراک کاربران با همان دامنه ثابت می‌ماند.
-- **آپدیت:** `azad update` → بکاپ خودکار، و در صورت بالا نیامدن نسخهٔ جدید، بازگشت خودکار.
+- **آپدیت:** `azad update` → بکاپ خودکار، و در صورت بالا نیامدن نسخهٔ جدید، بازگشت خودکار. اگر «آخرین ریلیز» از نسخهٔ نصب‌شده قدیمی‌تر باشد رد می‌شود؛ برای برگشت عمدی `azad update --version vX.Y.Z`.
+
+## امضای ریلیز (از ۲٫۹٫۰)
+`checksums.txt` از همان حساب GitHub می‌آید که فایل‌ها می‌آیند، پس هرکه حساب را بگیرد هر دو را عوض می‌کند. با امضا، سرورها و نودها فقط فایلی را نصب می‌کنند که با کلیدی که **روی کامپیوتر خودت** است امضا شده باشد. تا وقتی `keygen` را اجرا نکرده‌ای هیچ‌چیز عوض نمی‌شود.
+
+**یک بار** (در پوشهٔ ریپو؛ Linux، macOS با OpenSSL 3، یا WSL / Git Bash روی ویندوز):
+```bash
+scripts/sign-release.sh keygen
+git add internal/release/release.pub install.sh
+git commit -m "release signing key" && git push
+```
+از `~/azad-release.key` و رمزش یک کپی جای امن دیگر (فلش) نگه دار. در ریپو، GitHub، تلگرام یا سرور نگذارش. اگر گم شود، سرورهای نصب‌شده دیگر آپدیت نمی‌گیرند مگر دوباره نصب شوند.
+
+**هر ریلیز:** تگ را مثل همیشه push کن، صبر کن workflow تمام شود (ریلیز به‌صورت pre-release می‌ماند)، بعد:
+```bash
+scripts/sign-release.sh sign v2.9.0
+```
+اسکریپت مطمئن می‌شود تگِ GitHub همان commit تگ خودت است، امضا می‌کند و اگر `gh` لاگین باشد خودش آپلود می‌کند؛ وگرنه فایل `checksums.txt.sig` را می‌سازد و می‌گوید کجا آپلودش کنی.
+
+**چیزی که امضا پوشش نمی‌دهد:** نصبِ اول با دستور `curl … install.sh`، چون خود اسکریپت از GitHub می‌آید. و امضا می‌گوید «این فایل را صاحب کلید تأیید کرده»، نه اینکه کد داخلش بررسی شده.
 
 ## دامنه پشت پراکسی کلادفلر (ابر نارنجی)
 - **می‌شود برای:** اینباندهای **WS** و **gRPC** با امنیت **TLS** (و خود پنل). **نمی‌شود برای:** Reality و TCP خام و هر پورت غیر HTTP.
@@ -73,6 +92,26 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 کاربر و ساخت سرویس خودکار (همان مسیر کد ساخت دستی در پنل). «سرویس‌های من» شامل حجم/روز باقی‌مانده و **تمدید**. اعلان پایان حجم/زمان خودکار.
 بعد از نصب در پنل → تنظیمات: توکن بات، ID ادمین‌ها، اطلاعات کارت، و در بخش پلن‌ها پلن بسازید. (ID عددی خود را با ارسال `/id` به بات بگیرید.)
 
+## فروشنده‌ها و کانال رسید (از ۲٫۱۰٫۰)
+**ساخت فروشنده:** پنل → فروشنده‌ها → فروشندهٔ جدید. اسم، درصد سهم و آیدی عددی تلگرام او را بده (خودش `/id` را به بات می‌فرستد). بعد «کپی لینک مشتری» را بزن و لینک را به او بده.
+
+**لینک مشتری:** کسی که با این لینک وارد بات شود مشتری همان فروشنده ثبت می‌شود و اسم فروشنده روی رسیدش می‌آید. کسی که قبلاً سرویس یا سفارش تأییدشده داشته جابه‌جا نمی‌شود و لینک اول می‌ماند. تو می‌توانی در «جزئیات» دستی مشتری اضافه یا حذف کنی.
+
+**کیف حجمی:** پول به حساب خودت می‌آید. بعد از تأیید تو، درصدی از حجم پلن فروخته‌شده به کیف فروشنده می‌رود (مثلاً ۱۰٪ از ۵۰ گیگ = ۵ گیگ). بدون تأیید چیزی اضافه نمی‌شود.
+
+**فروشنده در بات (دکمهٔ «پنل فروشنده»):** فقط مشتری‌های خودش را می‌بیند و از موجودی کیف:
+- اکانت جدید می‌سازد (۳۰ روزه، روی اینباند پیش‌فرض)، و لینکش را می‌گیرد.
+- سرویس فعال مشتری را شارژ می‌کند: فقط حجم اضافه می‌شود و تاریخ عوض نمی‌شود.
+- سرویس تمام‌شده را دوباره فعال می‌کند: فقط حجم جدید، ۳۰ روز.
+
+سرویسی که خودت خاموش کرده‌ای و هنوز حجم و زمان دارد را نمی‌تواند روشن کند. هر مصرف از کیف به تو خبر داده می‌شود. فروشنده ورود به پنل ندارد.
+
+**گزارش و هدیه:** صفحهٔ فروشنده‌ها فروش این ماه و کل (تعداد، گیگ، تومان)، موجودی و دفتر حساب را نشان می‌دهد. دکمهٔ «کیف» برای هدیه یا کم کردن است. می‌توانی تعیین کنی وقتی فروش ماهانهٔ کسی از چند گیگ رد شد پیام بگیری (ماه میلادی).
+
+**کانال خصوصی رسیدها:** یک کانال خصوصی بساز، ربات را ادمین کن، و یک پیام همان کانال را برای ربات فوروارد کن و دکمهٔ تأیید را بزن. از آن به بعد رسیدها با دکمهٔ تأیید/رد آنجا می‌آیند. دکمه‌ها فقط برای مدیر اصلی کار می‌کنند. کانال عمومی قبول نمی‌شود و اگر کانال در دسترس نبود رسید به چت خودت می‌آید. هر عضو کانال اطلاعات خریدار را می‌بیند.
+
+**محدودیت‌ها:** تمدید پولی مشتری حجم را برابر پلن می‌کند و باقی‌ماندهٔ شارژ کیف از بین می‌رود. حذف اکانت ساخته‌شده از کیف، گیگ را خودکار برنمی‌گرداند (از «کیف» دستی اضافه کن). سرویسی که خاموش کرده‌ای و حجم یا زمانش هم تمام شده، با شارژ فروشنده دوباره روشن می‌شود. اگر سفارش را از پنل تأیید کنی، دکمه‌های پیام کانال می‌مانند.
+
 ## اعلان‌ها و مینی‌اپ تلگرام
 - **اعلان به مشتری** (فقط سرویس‌هایی که از راه بات خریده شده‌اند و ID تلگرام دارند): هشدار ۳ روز و ۱ روز مانده به پایان (با دکمهٔ تمدید)، هشدار ۸۰٪ حجم، و پیام وقتی دستگاه اضافه بلاک شد (حداکثر ساعتی یکبار). هر اعلان یک‌بار ارسال می‌شود و با تمدید یا ریست مصرف دوباره فعال می‌شود.
 - **اعلان به ادمین:** از کار افتادن Xray، ری‌استارت ناموفق، شکست بکاپ (حداکثر ساعتی یکبار برای هر مورد).
@@ -81,7 +120,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 - هر دسته در پنل → تنظیمات قابل خاموش‌کردن است.
 - **مینی‌اپ:** روی پورت اشتراک (`sub_port`) و مسیر تصادفی `tg_app_path` سرو می‌شود؛ آدرس کامل در پنل → تنظیمات است و به‌صورت دکمهٔ منو در بات ظاهر می‌شود. نیاز دارد: توکن بات، `server_domain` و گواهی (HTTPS). مشتری: سرویس‌ها، QR، تمدید و خرید پلن. ادمین (ID در `bot_admin_ids`): نمای کلی، تأیید/رد سفارش، کاربران، آنلاین‌ها. تنظیمات، WARP، بکاپ و ویرایش اینباند عمداً در مینی‌اپ نیست.
 - هویت کاربر در هر درخواست از `initData` تلگرام (امضای HMAC با توکن بات؛ برای مدیر، امضای Ed25519 خود تلگرام هم) تأیید می‌شود؛ نشست/کوکی ندارد. مدیر باید تلگرامِ به‌روز داشته باشد. تلگرام برای مینی‌اپ HTTPS می‌خواهد؛ اگر روی پورت ۲۰۸۳ باز نشد، پشت پراکسی روی ۴۴۳ یا پورت‌های ۸۴۴۳ بگذارید (`sub_port`).
-- رسید پرداخت هنوز به‌صورت عکس در چت بات فرستاده می‌شود.
+- رسید پرداخت به‌صورت عکس در چت بات یا کانال خصوصی رسیدها فرستاده می‌شود.
 
 ## چند مدیر و تست SNI
 - **مدیران (پنل ← مدیران):** مدیر اصلی (نام کاربری در تنظیمات) همه‌چیز را دارد. برای هر نفر دیگر یک حساب بساز و فقط همان دسترسی لازم را بده: **تست SNI**، **دیدن وضعیت** (داشبورد، اینباندها، آنلاین‌ها؛ بدون UUID، لینک اشتراک و کلید خصوصی) و **مدیریت کاربران** (شامل دیدن وضعیت؛ بدون اینباند و تنظیمات). **خریدها، رسیدها و پلن‌ها فقط دست مدیر اصلی است** و هیچ دسترسی‌ای به آن‌ها نمی‌دهد؛ رسید در تلگرام هم فقط برای مدیر اصلی می‌آید.
@@ -118,12 +157,15 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
   همان `install.sh` و همان باینری پنل است؛ اسکریپت جدا لازم نیست. دستوری که پنل می‌دهد با `--version vX.Y.Z` نسخهٔ خودِ پنل را قفل می‌کند، پس نود همان نسخه را می‌گیرد (نه آخرین نسخهٔ GitHub). برای آپدیت نود همان دستور را دوباره اجرا کن.
 - **سلامت نودها (از ۲٫۵٫۰):** در صفحهٔ نودها برای هر نود «سالم / هشدار / مشکل» با دلیلش دیده می‌شود: قطع‌بودن (۴۵ ثانیه بی‌خبری)، بالا‌نبودن هستهٔ Xray، خطای گزارش‌شده، دیسک بالای ۹۰٪ (۹۷٪ و بیشتر «مشکل»)، رم بالای ۹۰٪، لود بیشتر از دو برابر تعداد هسته‌ها، و نسخهٔ عامل که با پنل فرق دارد. عامل هر ۱۰ ثانیه CPU، رم، دیسک، لود، آپ‌تایم سرور و تعداد ری‌استارت‌های هسته را می‌فرستد. این اعداد فقط برای مدیر اصلی است؛ اعضای تیم با دسترسی مشاهده فقط سطح سلامت را در لیست اینباندها می‌بینند.
 - **آپدیت نود از پنل (از ۲٫۵٫۰):** دکمهٔ «آپدیت» کنار نودِ آنلاینِ قدیمی (و «آپدیت نودهای قدیمی» برای همه). پنل فقط شمارهٔ نسخهٔ خودش را به عامل می‌دهد. عامل همان ریلیز رسمی را از GitHub می‌گیرد، SHA-256 آرشیو را با `checksums.txt` همان ریلیز می‌سنجد، اجرا می‌کند و می‌بیند باینری جدید واقعاً همان نسخه را گزارش می‌دهد، بعد جایگزین می‌کند (نسخهٔ قبلی کنار آن با نام `azad.old` می‌ماند) و سرویس ری‌استارت می‌شود. اگر هر چک رد شود، باینری دست‌نخورده می‌ماند و دلیل در صفحهٔ نودها نشان داده می‌شود. عامل هرگز به نسخهٔ پایین‌تر برنمی‌گردد.
-- **یک بار دستی لازم است:** عامل‌های قبل از ۲٫۵٫۰ خودشان را آپدیت نمی‌کنند و سرویسشان `/usr` را فقط‌خواندنی می‌بیند. برای هر نودِ قدیمی دستور نصب صفحهٔ نودها را یک بار دوباره اجرا کن (توکن جدید از «توکن جدید»)؛ از آن به بعد آپدیت از پنل کار می‌کند. صفحه هم همین را کنار نود می‌نویسد. آپدیت فقط خودِ عامل را عوض می‌کند، نه Xray را.
+- **یک بار دستی لازم است:** عامل‌های قبل از ۲٫۵٫۰ خودشان را آپدیت نمی‌کنند و سرویسشان `/usr` را فقط‌خواندنی می‌بیند. برای هر نودِ قدیمی دستور نصب صفحهٔ نودها را یک بار دوباره اجرا کن (توکن جدید از «توکن جدید»)؛ از آن به بعد آپدیت از پنل کار می‌کند. صفحه هم همین را کنار نود می‌نویسد. این آپدیت فقط عامل را عوض می‌کند؛ Xray دکمهٔ جدا دارد.
+- **خروج از فروش (از ۲٫۹٫۰):** دکمهٔ «خروج از فروش» در صفحهٔ نودها. مشتری‌های فعلی وصل می‌مانند و تمدید هم می‌کنند؛ خرید جدید روی آن نود نمی‌رود و پلنی که آن لوکیشن را دارد فروخته نمی‌شود تا نود را برگردانی یا پلن را ویرایش کنی. سفارشی که قبلاً ثبت شده هنوز تحویل می‌شود. کنار نود تعداد کاربر فعال و آخرین تاریخ انقضا دیده می‌شود.
+- **آپدیت Xray نود (از ۲٫۹٫۰):** وقتی Xray نود با Xray همین سرور فرق داشته باشد دکمهٔ «آپدیت Xray» می‌آید. عامل همان نسخه را از GitHubِ XTLS می‌گیرد، چک‌سام و شمارهٔ نسخه را می‌سنجد و اگر هستهٔ جدید بالا نیاید قبلی را برمی‌گرداند. امضای ریلیز Azad شامل Xray نمی‌شود. عامل باید ۲٫۹٫۰ یا بالاتر باشد.
+- **هشدار قطع نود (از ۲٫۹٫۰):** اگر نودی ۳ دقیقه در دسترس نباشد یا هسته‌اش کار نکند، ادمین‌ها یک پیام تلگرام می‌گیرند و وقتی برگشت یک پیام دیگر. (هشدار مدیر باید روشن باشد.)
 - موقع ساختن اینباند، **سرور** را انتخاب کن (همین سرور یا یکی از نودها). اینباند را بعداً نمی‌شود به سرور دیگر برد. روی نود: Reality یا بدون امنیت (گواهی TLS ندارد). پورت اینباند را در فایروال همان سرور باز کن.
 - کاربر روی نود با اضافه‌شدن، حذف، انقضا یا تمام‌شدن حجم، حدود یک ثانیه بعد روی نود اعمال می‌شود (بدون ری‌استارت Xray نود). ترافیک هر نود دقیقاً یک بار شمرده می‌شود. لینک اشتراک آدرس نود و نام «پرچم + نام نود» را دارد.
 - **پنل باید SSL داشته باشد** (`azad ssl`): توکن و کلیدهای Reality از همین مسیر می‌روند. عامل نود بدون `https://` کار نمی‌کند، مگر با `--node-insecure` روی شبکه‌ای که به آن اعتماد داری.
 - **آنلاین و محدودیت دستگاه روی نود (از ۲٫۷٫۰):** کاربرِ نود در صفحهٔ «آنلاین‌ها» و در عددهای زندهٔ داشبورد دیده می‌شود، با اسم نود، IPهایی که نود دیده و سرعتش. محدودیت دستگاه را خودِ نود اجرا می‌کند، چون فقط همان هسته می‌بیند چه IPهایی وصل‌اند: پنل حد هر کاربر را در state می‌فرستد، عامل با همان limiter پنل کار می‌کند و دستگاه‌های نگه‌داشته و مسدودشده را گزارش می‌دهد. وقتی صفحهٔ آنلاین باز نیست، نود هیچ IPای نمی‌فرستد و هزینهٔ اضافه ندارد؛ وقتی باز است، هر ۳ ثانیه گزارش می‌دهد. پیام تلگرام «دستگاه اضافه مسدود شد» برای کاربر نود هم می‌رود. حد برای هر ایمیل است، پس کاربری که روی دو سرور حساب دارد روی هر سرور حد جدا دارد. عامل‌های قبل از ۲٫۷٫۰ این را نمی‌فهمند و باید آپدیت شوند (دکمهٔ «آپدیت» در صفحهٔ نودها).
-- **هنوز نیست:** ادبلاک و WARP روی نود، آپدیت Xray نود از پنل، هشدار تلگرام وقتی نودی قطع می‌شود. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
+- **هنوز نیست:** ادبلاک و WARP روی نود، انتخاب یک لوکیشن توسط مشتری. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
 
 ## امنیت
 مسیر تصادفی پنل، رمز PBKDF2، نشست روی سرور + کوکی Strict، محافظت CSRF، rate-limit لاگین، تأیید checksum پنل و Xray در نصاب،
@@ -166,7 +208,8 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **در CI اجرا می‌شود (workflow `test`):** تست‌های `store` و `web` با SQLite واقعی (`modernc.org/sqlite`). در محیط ساخت این نسخه همین تست‌ها با یک درایور جایگزین روی libsqlite3 سیستم و Xray واقعی اجرا و پاس شدند؛ درایور اصلی پروژه در آن محیط قابل دانلود نبود.
 - **بستهٔ امنیت ۲٫۶٫۰ (اجرا شد):** TOTP با بردارهای RFC 6238، ورود با و بدون کد، ضدتکرار، کد بازیابی، محدودیت حدس، لیست مجاز روی اتصال خام TCP و روی HTTP، bind، دامنهٔ اشتراک و گواهی جدا، بلاک ایران با Xray واقعی (ترافیک `.ir` و IP ایرانی بلاک می‌شود، `example.com` نه) و رسیدن آن به عامل نود. هر تست را با خراب‌کردن عمدی کد امتحان کردم که واقعاً می‌شکند.
-- **روی هیچ سرور یا تلگرام واقعی اجرا نشده:** بستهٔ امنیت (مرورگر واقعی، AWS و Cloudflare واقعی، گرفتن گواهی واقعی برای دامنهٔ اشتراک)، نود روی سرور دوم واقعی، لینک تست از گوشی یک کاربر واقعی در ایران (و اینکه اپراتور درست حدس زده شود)، مرورگر واقعی، مینی‌اپ داخل تلگرام، `setChatMenuButton`، دریافت `client_id` از API کلودفلر، محدودیت دستگاه با چند IP واقعی و اسکریپت‌های نصب (`shellcheck` تمیز است).
+- **فروشنده‌ها (۲٫۱۰٫۰، اجرا شد):** کل مسیر با باینری واقعی، Xray واقعی و تلگرام شبیه‌سازی‌شده، روی دیتابیس ۲٫۹٫۰ آپدیت‌شده.
+- **روی هیچ سرور یا تلگرام واقعی اجرا نشده:** فروشنده‌ها و کانال رسید (کانال واقعی و فوروارد واقعی)، بستهٔ امنیت (مرورگر واقعی، AWS و Cloudflare واقعی، گرفتن گواهی واقعی برای دامنهٔ اشتراک)، نود روی سرور دوم واقعی، لینک تست از گوشی یک کاربر واقعی در ایران (و اینکه اپراتور درست حدس زده شود)، مرورگر واقعی، مینی‌اپ داخل تلگرام، `setChatMenuButton`، دریافت `client_id` از API کلودفلر، محدودیت دستگاه با چند IP واقعی و اسکریپت‌های نصب روی سرور واقعی (`shellcheck` تمیز است).
   قبل از فروش واقعی، یک بار روی یک VPS آزمایشی کل جریان را (نصب → ساخت inbound/کاربر → خرید با بات و مینی‌اپ → بکاپ/ریستور) تست کنید.
 
 ## محدودیت‌های فعلی
@@ -213,7 +256,7 @@ bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) 
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.8.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.10.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -244,7 +287,26 @@ If Azad is already installed and you run the installer again, your password and 
 - **Backup check:** `azad restore --check file` opens the file in a temporary copy (integrity_check, compatibility with the current schema, row counts, an admin login exists) and does not touch the service. `azad restore file` runs the same check before stopping the service; if the file is damaged the service is not stopped. The daily backup is checked right after it is made, and the admins are told if it is unusable.
 - **New subscription link:** the 🔗 button on a client row on the Inbounds page. The old link stops working at once, current connections are not cut, and if the customer has Telegram the new link is sent to them.
 - **Migration:** `azad migrate root@NEW_IP` installs the new server and restores the database there. Then change DNS; users' subscription links stay the same because the domain is the same.
-- **Update:** `azad update` takes an automatic backup and rolls back by itself if the new version does not come up.
+- **Update:** `azad update` takes an automatic backup and rolls back by itself if the new version does not come up. It refuses a "latest release" older than the installed one; to go back on purpose use `azad update --version vX.Y.Z`.
+
+## Signed releases (since 2.9.0)
+`checksums.txt` comes from the same GitHub account as the files, so whoever takes the account can change both. With signing, servers and nodes install only what was signed with a key that lives **on your own computer**. Nothing changes until you run `keygen`.
+
+**Once** (in the repository folder; Linux, macOS with OpenSSL 3, or WSL / Git Bash on Windows):
+```bash
+scripts/sign-release.sh keygen
+git add internal/release/release.pub install.sh
+git commit -m "release signing key" && git push
+```
+Keep a second copy of `~/azad-release.key` and its passphrase somewhere safe (a USB stick). Never put it in the repository, GitHub, Telegram or the server. If it is lost, installed servers cannot take updates until they are reinstalled.
+
+**Each release:** push the tag as usual, wait for the workflow (the release stays a pre-release), then:
+```bash
+scripts/sign-release.sh sign v2.9.0
+```
+The script checks that the tag on GitHub is the commit you tagged, signs, and uploads with `gh` if it is logged in; otherwise it writes `checksums.txt.sig` and tells you where to upload it.
+
+**What signing does not cover:** a first install with `curl … install.sh`, because the script itself comes from GitHub. And a signature says the key owner approved the file, not that the code in it was reviewed.
 
 ## Domain behind the Cloudflare proxy (orange cloud)
 - **Works for:** **WS** and **gRPC** inbounds with **TLS** security (and the panel itself). **Does not work for:** Reality, raw TCP and any non-HTTP port.
@@ -275,6 +337,26 @@ If Azad is already installed and you run the installer again, your password and 
 the user and the service are created automatically (the same path as the manual create in the panel). "My services" shows remaining traffic/days and **renew**. Notices for running out of traffic/time are automatic.
 After installing, go to the panel → Settings: bot token, admin IDs, card details, and create plans under Plans. (Get your numeric ID by sending `/id` to the bot.)
 
+## Sellers and the receipts channel (since 2.10.0)
+**Make a seller:** Panel → Sellers → New seller. Enter a name, the percent share and their numeric Telegram ID (they send `/id` to the bot). Then "Copy customer link" and give it to them.
+
+**Customer link:** someone who enters the bot through it is recorded as that seller's customer, and the seller's name appears on the receipt. A person with an earlier service or approved order is not moved, and the first link stays. You can add or remove customers by hand under "Details".
+
+**Traffic wallet:** the money comes to your account. After you approve it, a percent of the sold plan's volume goes to the seller's wallet (10% of 50 GB = 5 GB). Nothing is added without approval.
+
+**The seller in the bot (the "seller panel" button):** sees only their own customers and, from the wallet:
+- makes a new account (30 days, on the default inbound) and gets its link;
+- tops up a customer's running service: only volume is added, the date does not change;
+- revives a finished service: the new volume only, for 30 days.
+
+A service you switched off that still has volume and time cannot be switched back on. You are told about every use of a wallet. Sellers have no panel login.
+
+**Reports and gifts:** the Sellers page shows this month's and total sales (count, GB, toman), the balance and the ledger. The "Wallet" button gives or takes traffic. You can set a monthly volume above which you get a message (calendar month).
+
+**Private receipts channel:** make a private channel, add the bot as admin, forward one post of that channel to the bot and press the confirm button. Receipts then arrive there with approve/reject buttons, which work for the main admin only. A public channel is refused, and if the channel cannot be reached the receipt comes to your own chat. Every member of the channel sees the buyer's details.
+
+**Limits:** a paid renewal sets the volume to the plan's, so what was left of a wallet top-up lapses. Deleting an account made from the wallet does not return the gigabytes (add them back with "Wallet"). A service you switched off that has also run out is switched on again by a seller's top-up. If you approve from the panel, the channel message keeps its buttons.
+
 ## Notifications and the Telegram mini app
 - **Customer notices** (only for services bought through the bot that have a Telegram ID): warnings 3 days and 1 day before the end (with a renew button), a warning at 80% of the traffic, and a message when an extra device was blocked (at most once an hour). Each notice is sent once and re-armed by a renewal or a usage reset.
 - **Admin notices:** Xray stopped, a failed restart, a backup failure (at most once an hour for each).
@@ -283,7 +365,7 @@ After installing, go to the panel → Settings: bot token, admin IDs, card detai
 - Each group can be turned off under Panel → Settings.
 - **Mini app:** served on the subscription port (`sub_port`) under the random path `tg_app_path`; the full address is in Panel → Settings and appears as the menu button in the bot. It needs: a bot token, `server_domain` and a certificate (HTTPS). Customer: services, QR, renew and buying a plan. Admin (ID in `bot_admin_ids`): overview, approving/rejecting orders, users, online users. Settings, WARP, backup and inbound editing are deliberately not in the mini app.
 - The user's identity is verified on every request from Telegram's `initData` (an HMAC signature with the bot token and, for an admin, Telegram's own Ed25519 signature); there is no session or cookie. An admin needs an up-to-date Telegram app. Telegram requires HTTPS for a mini app; if it does not open on port 2083, put it behind a proxy on 443 or use port 8443 (`sub_port`).
-- The payment receipt is still sent as a photo in the bot chat.
+- The payment receipt is sent as a photo to the bot chat or the private receipts channel.
 
 ## Team accounts and the SNI test
 - **Team (Panel → Team):** the owner (the username in Settings) has everything. Make an account for each other person and give only the right they need: **SNI test**, **view status** (dashboard, inbounds, online users; no UUID, subscription link or private key) and **manage clients** (includes view status; no inbounds or settings). **Purchases, receipts and plans are the owner's alone** and no right gives access to them; the receipt on Telegram also reaches only the owner.
@@ -320,12 +402,15 @@ After installing, go to the panel → Settings: bot token, admin IDs, card detai
   It is the same `install.sh` and the same binary as the panel; no separate script is needed. The command the panel gives pins the panel's own release with `--version vX.Y.Z`, so the node gets that version and not whatever GitHub calls latest. To update a node, run the same command again.
 - **Node health (since 2.5.0):** the Nodes page shows "healthy / warning / problem" for each node with the reasons: offline (45 seconds of silence), Xray core down, a reported error, disk over 90% (97% and more is "problem"), memory over 90%, load above twice the core count, and an agent version that differs from the panel's. The agent sends CPU, memory, disk, load, server uptime and the number of core restarts every 10 seconds. The numbers are for the owner; team members with the view right see only the level, in the inbound list.
 - **Updating a node from the panel (since 2.5.0):** an "Update" button on an outdated node that is online (and "Update outdated nodes" for all of them). The panel only sends its own version number. The agent downloads that official release from GitHub, checks the archive's SHA-256 against the release's `checksums.txt`, runs the new binary and checks that it really reports that version, then replaces itself (the previous binary stays beside it as `azad.old`) and the service restarts. If any check fails the binary is left alone and the reason is shown on the Nodes page. The agent never goes back to an older version.
-- **One manual step:** agents from before 2.5.0 cannot update themselves and their service sees `/usr` as read-only. Run the install command from the Nodes page once more on each old node (new token from "New token"); after that, updates work from the panel. The page says so next to the node. An update replaces the agent only, not Xray.
+- **One manual step:** agents from before 2.5.0 cannot update themselves and their service sees `/usr` as read-only. Run the install command from the Nodes page once more on each old node (new token from "New token"); after that, updates work from the panel. The page says so next to the node. This update replaces the agent only; Xray has its own button.
+- **Stop selling a node (since 2.9.0):** "Stop selling" on the Nodes page. Current customers stay connected and can renew; new purchases do not go to the node, and a plan that includes it is not sold until you bring it back or edit the plan. An order already placed is still delivered. The row shows the active users left and the last end date.
+- **Update Xray on a node (since 2.9.0):** when a node's Xray differs from this server's, an "Update Xray" button appears. The agent downloads that version from XTLS on GitHub, checks the digest and the version number, and puts the old core back if the new one does not start. Azad's release signature does not cover Xray. Needs agent 2.9.0 or later.
+- **Node-down alert (since 2.9.0):** when a node is unreachable or its core is down for 3 minutes, the admins get one Telegram message, and one more when it is back. (Admin alerts must be on.)
 - When creating an inbound, choose the **server** (this server or one of the nodes). An inbound cannot be moved to another server later. On a node: Reality or no security (it has no TLS certificate). Open the inbound's port in that server's firewall.
 - A user on a node is applied about a second after it is added, deleted, expires or runs out of traffic (without restarting the node's Xray). Each node's traffic is counted exactly once. The subscription link carries the node's address and a "flag + node name" remark.
 - **The panel must have SSL** (`azad ssl`): the token and the Reality keys travel this way. The node agent refuses to run without `https://`, unless you pass `--node-insecure` on a network you trust.
 - **Online and device limit on nodes (since 2.7.0):** a node's customers appear on the Online page and in the dashboard's live numbers, with the node's name, the addresses the node saw and their speed. The node enforces the device limit itself, because only that core can see which addresses are connected: the panel sends each customer's limit in the state, the agent runs the same limiter as the panel and reports the devices it holds and the ones it refused. While no Online page is open the node sends no addresses and costs nothing extra; while one is open it reports every 3 seconds. The "extra device blocked" Telegram message reaches node customers too. The limit is per email, so a customer with an account on two servers has a separate limit on each. Agents from before 2.7.0 do not understand this and must be updated (the "Update" button on the Nodes page).
-- **Not there yet:** ad blocking and WARP on a node, updating a node's Xray from the panel, a Telegram alert when a node goes down, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
+- **Not there yet:** ad blocking and WARP on a node, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
 
 ## Security
 A random panel path, PBKDF2 passwords, server-side sessions + a Strict cookie, CSRF protection, a login rate limit, checksum verification of the panel and Xray in the installer,
@@ -368,7 +453,8 @@ All of it is under **Settings → Security**, and none of it is forced on you. T
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **Runs in CI (workflow `test`):** the `store` and `web` tests with the real SQLite (`modernc.org/sqlite`). In this version's build environment the same tests were run and passed with a replacement driver over the system libsqlite3 and a real Xray; the project's own driver could not be downloaded there.
 - **The 2.6.0 security package (run):** TOTP against the RFC 6238 vectors, login with and without a code, replay refusal, recovery codes, the guess limit, the allowlist on the raw TCP connection and on HTTP, bind, the separate subscription domain and certificate, the Iran block with a real Xray (`.ir` and Iranian IP traffic is blocked, `example.com` is not) and its arrival at a node agent. Each test was checked by breaking the code on purpose and seeing it fail.
-- **Not run on any real server or Telegram:** the security package (real browser, real AWS and Cloudflare, issuing a real certificate for the subscription domain), a node on a real second server, a test link from the phone of a real user in Iran (and whether the operator is guessed correctly), a real browser, the mini app inside Telegram, `setChatMenuButton`, fetching `client_id` from Cloudflare's API, the device limit with several real IPs, and the install scripts (`shellcheck` is clean).
+- **Sellers (2.10.0, run):** the whole path with the real binary, a real Xray and a simulated Telegram, on an updated 2.9.0 database.
+- **Not run on any real server or Telegram:** sellers and the receipts channel (a real channel and a real forward), the security package (real browser, real AWS and Cloudflare, issuing a real certificate for the subscription domain), a node on a real second server, a test link from the phone of a real user in Iran (and whether the operator is guessed correctly), a real browser, the mini app inside Telegram, `setChatMenuButton`, fetching `client_id` from Cloudflare's API, the device limit with several real IPs, and the install scripts on a real server (`shellcheck` is clean).
   Before real sales, test the whole flow once on a trial VPS (install → create an inbound/user → buy with the bot and the mini app → backup/restore).
 
 ## Current limits

@@ -227,10 +227,43 @@ cmd_doctor() {
   ylw "Send this whole output when asking for help (it contains no passwords)."
 }
 
-cmd_update() {
+# The new release is downloaded and checked by the azad that is already installed, and the installer that runs
+# is the one inside that release. Nothing is taken from the repository's branch, which has no signature.
+cmd_update() {  # update [--version vX.Y.Z] [--xray-version TAG]
   need_root
-  # shellcheck disable=SC2068
-  AZAD_REPO="$(repo)" bash <(curl -fsSL "https://raw.githubusercontent.com/$(repo)/main/install.sh") --update $@
+  local r tag="" asked="" arch tmp cur asset base
+  local -a rest=()
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --version) asked=${2:-}; shift; [ $# -eq 0 ] || shift;;
+      *) rest+=("$1"); shift;;
+    esac
+  done
+  r=$(repo)
+  case "$(uname -m)" in x86_64|amd64) arch=amd64;; aarch64|arm64) arch=arm64;; *) die "unsupported CPU architecture";; esac
+  tag=$asked
+  [ -n "$tag" ] || tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$r/releases/latest" | sed 's#.*/tag/##')
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "not a release tag: $tag"
+  cur=$("$BIN" version 2>/dev/null || true)
+  # "latest" must never take a server back; going back needs --version.
+  if [ -z "$asked" ] && [[ "$cur" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ "${tag#v}" != "$cur" ] &&
+     [ "$(printf '%s\n%s\n' "${tag#v}" "$cur" | sort -V | head -n 1)" = "${tag#v}" ]; then
+    die "the latest release ($tag) is older than the installed $cur; to go back use: azad update --version $tag"
+  fi
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$tmp'" EXIT
+  asset="azad_linux_$arch.tar.gz"; base="https://github.com/$r/releases/download/$tag"
+  curl -fsSL --retry 3 -o "$tmp/$asset" "$base/$asset" || die "could not download $tag"
+  curl -fsSL --retry 3 -o "$tmp/checksums.txt" "$base/checksums.txt" || die "could not download the checksums"
+  curl -fsSL --retry 3 -o "$tmp/checksums.txt.sig" "$base/checksums.txt.sig" || rm -f "$tmp/checksums.txt.sig"
+  if [ "${AZAD_SKIP_SIGNATURE:-}" != 1 ]; then
+    "$BIN" verify-release -tag "$tag" -sums "$tmp/checksums.txt" -sig "$tmp/checksums.txt.sig" || die "nothing was changed"
+  fi
+  ( cd "$tmp" && grep " $asset\$" checksums.txt | sha256sum -c - >/dev/null ) || die "checksum mismatch; nothing was changed"
+  tar -xzf "$tmp/$asset" -C "$tmp" install.sh 2>/dev/null || die "release $tag has no installer inside (older than 2.9.0); nothing was changed"
+  AZAD_REPO="$r" bash "$tmp/install.sh" --update --version "$tag" ${rest[@]+"${rest[@]}"}
+  exit $?   # the installer has just replaced this very script: read nothing more from it
 }
 
 cmd_uninstall() {
@@ -373,7 +406,7 @@ act_uninstall() { cmd_uninstall; }
 
 menu() {
   # ${#s} must count characters, not bytes
-  if locale -a 2>/dev/null | grep -qix 'c.utf-\?8'; then export LC_ALL=C.UTF-8; fi
+  if grep -qix 'c.utf-\?8' <<<"$(locale -a 2>/dev/null || true)"; then export LC_ALL=C.UTF-8; fi
   m_section "SERVICE / PANEL"
   m_item "Service status"           act_status
   m_item "Restart service"          act_restart

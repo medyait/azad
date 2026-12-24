@@ -109,6 +109,12 @@ func TestSensitiveChangesNeedThePasswordAgain(t *testing.T) {
 		{"POST", "/secret/api/settings", map[string]string{"bot_card_info": "another card"}},
 		{"POST", "/secret/api/settings", map[string]string{"bot_token": "1:other"}},
 		{"POST", "/secret/api/settings", map[string]string{"backup_pass": "0123456789ab"}},
+		{"POST", "/secret/api/sellers", map[string]any{"name": "x", "percent": 100}},
+		{"PUT", "/secret/api/sellers/1", map[string]any{"percent": 100}},
+		{"POST", "/secret/api/sellers/1/wallet", map[string]any{"gb": 500}},
+		{"POST", "/secret/api/sellers/1/customers", map[string]any{"tgUserId": 5}},
+		{"DELETE", "/secret/api/sellers/1/customers/5", nil},
+		{"DELETE", "/secret/api/receipt-channel", nil},
 	}
 	for _, x := range calls {
 		c, b, _ := e.do(x.method, x.path, x.body)

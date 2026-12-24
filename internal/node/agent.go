@@ -36,6 +36,7 @@ type Agent struct {
 	Wait        time.Duration // how long one sync request may be held open by the panel; default 25s
 	HC          *http.Client  // optional
 
+	XrayBase   string // Xray release download address up to the version folder's parent; default: GitHub
 	ExePath    string // the running binary, replaced by an update; default: this process's executable
 	UpdateBase string // release download address up to the version folder's parent; default: GitHub of the installed repo
 
@@ -485,6 +486,9 @@ func (a *Agent) reportOnce(ctx context.Context) {
 	if rr.Update != nil {
 		a.takeOrder(*rr.Update)
 	}
+	if rr.XrayUpdate != nil {
+		a.takeXrayOrder(*rr.XrayUpdate)
+	}
 }
 
 // keepBlocked puts back the blocks a failed report did not deliver, so the customer is still told.
@@ -515,6 +519,7 @@ func (a *Agent) health() *Health {
 	} else {
 		h.Caps = Caps{Update: true}
 	}
+	h.Caps.Xray = CanReplace(a.Bin) == nil
 	return h
 }
 

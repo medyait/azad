@@ -24,6 +24,7 @@ import (
 	"azad/internal/auth"
 	"azad/internal/brand"
 	"azad/internal/live"
+	"azad/internal/node"
 	"azad/internal/service"
 	"azad/internal/store"
 	"azad/internal/tgapp"
@@ -35,6 +36,7 @@ import (
 var tgTestPub, tgTestKey, _ = ed25519.GenerateKey(nil)
 
 func TestMain(m *testing.M) {
+	node.ReleaseKeys = func() []string { return nil }
 	auth.Iterations = 1000 // the real cost would make every login in the suite take a second
 	tgapp.TelegramKey = tgTestPub
 	os.Exit(m.Run())

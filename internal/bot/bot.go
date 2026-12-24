@@ -37,6 +37,8 @@ type Bot struct {
 	menuTried   time.Time // last attempt, so a failing call is not repeated every poll
 
 	recent map[int64][]time.Time // updates per user in the last minute; only the polling loop touches it
+	names  map[int64]naming      // sellers asked for a customer name
+	tapped map[[2]int64]bool
 }
 
 // New creates the bot. AZAD_TG_API overrides https://api.telegram.org (mirror/reverse proxy, or tests).
@@ -45,7 +47,7 @@ func New(st *store.Store, svc *service.Service) *Bot {
 	if api == "" {
 		api = "https://api.telegram.org"
 	}
-	b := &Bot{st: st, svc: svc, hc: &http.Client{Timeout: 50 * time.Second}, api: api}
+	b := &Bot{st: st, svc: svc, hc: &http.Client{Timeout: 50 * time.Second}, api: api, names: map[int64]naming{}, tapped: map[[2]int64]bool{}}
 	if svc.PromptPayment == nil { // an order from any front end reaches the buyer through this bot
 		svc.PromptPayment = b.PromptPayment
 	}
@@ -70,8 +72,17 @@ type message struct {
 		Type string `json:"type"`
 	} `json:"chat"`
 	Text     string            `json:"text"`
+	Caption  string            `json:"caption"`
 	Photo    []json.RawMessage `json:"photo"`
 	Document *json.RawMessage  `json:"document"`
+	Forward  *forwardOrigin    `json:"forward_origin"`
+}
+type forwardOrigin struct {
+	Type string `json:"type"`
+	Chat struct {
+		ID    int64  `json:"id"`
+		Title string `json:"title"`
+	} `json:"chat"`
 }
 type callback struct {
 	ID      string   `json:"id"`
@@ -368,6 +379,13 @@ func (b *Bot) menu(chat int64) {
 	if u := b.svc.AppURL(); u != "" {
 		markup = kbApp(u, "📱 مینی‌اپ", rows...)
 	}
+	if _, ok := b.seller(chat); ok { // in a private chat the chat id is the person's id
+		rows = append(rows, one("👤 پنل فروشنده", "sel"))
+		markup = kb(rows...)
+		if u := b.svc.AppURL(); u != "" {
+			markup = kbApp(u, "📱 مینی‌اپ", rows...)
+		}
+	}
 	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n<i>"+brand.Company+" · "+brand.Website+"</i>\n\nیکی از گزینه‌ها را انتخاب کنید:", markup)
 }
 
@@ -384,8 +402,12 @@ func (b *Bot) onMessage(m *message) {
 		b.adminSupportClose(m)
 		return
 	}
+	if b.sellerName(m) || b.offerChannel(m) {
+		return
+	}
 	switch {
 	case strings.HasPrefix(m.Text, "/start"), strings.HasPrefix(m.Text, "/menu"):
+		b.startParam(m)
 		b.menu(m.Chat.ID)
 	case strings.HasPrefix(m.Text, "/end"):
 		id, err := b.st.OpenSupportForUser(m.From.ID)
@@ -473,6 +495,9 @@ func (b *Bot) adminSupportClose(m *message) {
 // listPlans offers the plans on sale; for a renewal, only those that fit the service being renewed.
 func (b *Bot) listPlans(chat int64, prefix string, renew *store.Client) {
 	plans, err := b.st.Plans(true)
+	if err == nil && renew == nil {
+		plans = b.svc.ForSale(plans)
+	}
 	if err == nil && renew != nil {
 		if plans = b.svc.PlansFor(plans, *renew); len(plans) == 0 {
 			b.send(chat, "برای تمدید این سرویس فعلاً پلنی با همین تعداد لوکیشن نداریم؛ با پشتیبانی تماس بگیرید.", kb(one("🆘 پشتیبانی", "sup")))
@@ -558,21 +583,34 @@ func (b *Bot) onReceipt(m *message) {
 	if o.ClientID != 0 {
 		caption += "\n(تمدید)"
 	}
+	if v, err := b.st.Seller(b.st.OrderSeller(o.ID)); err == nil {
+		caption += "\nفروشنده: " + v.Name
+	}
 	markup := kb([]btn{{"✅ تأیید", "ap:" + strconv.FormatInt(o.ID, 10)}, {"❌ رد", "rj:" + strconv.FormatInt(o.ID, 10)}})
 	admins := b.svc.OrderApprovers() // owners only: purchases are never a team right
+	// With a receipts channel the receipt goes there; if that fails it reaches the managers as before, so none
+	// gets lost. The buttons check who tapped them wherever they are.
+	if ch := b.receiptChat(); ch != 0 {
+		if b.stillPrivate(ch) && b.sendReceipt(ch, m, caption, markup) {
+			return
+		}
+		log.Printf("order %d: the receipts channel did not take the receipt; sending it to the managers", o.ID)
+	}
 	if len(admins) == 0 {
 		log.Printf("order %d needs approval but bot_admin_ids is empty", o.ID)
 	}
 	for _, a := range admins {
-		err := b.call("copyMessage", map[string]any{"chat_id": a, "from_chat_id": m.Chat.ID, "message_id": m.MessageID,
-			"caption": caption, "reply_markup": markup}, nil)
-		if err != nil {
-			// copyMessage can fail on restricted media; retry with the Telegram file_id.
-			if !b.forwardReceiptFallback(a, m, caption, markup) {
-				b.send(a, html.EscapeString(caption)+"\n⚠️ ارسال فایل رسید ناموفق بود.", markup)
-			}
+		if !b.sendReceipt(a, m, caption, markup) {
+			b.send(a, html.EscapeString(caption)+"\n⚠️ ارسال فایل رسید ناموفق بود.", markup)
 		}
 	}
+}
+
+// sendReceipt copies the receipt to a chat; copyMessage can fail on restricted media, then the file id is used.
+func (b *Bot) sendReceipt(to int64, m *message, caption string, markup any) bool {
+	err := b.call("copyMessage", map[string]any{"chat_id": to, "from_chat_id": m.Chat.ID, "message_id": m.MessageID,
+		"caption": caption, "reply_markup": markup}, nil)
+	return err == nil || b.forwardReceiptFallback(to, m, html.EscapeString(caption), markup)
 }
 
 func (b *Bot) forwardReceiptFallback(admin int64, m *message, caption string, markup any) bool {
@@ -654,11 +692,27 @@ func (b *Bot) onCallback(cb *callback) {
 		return
 	}
 	chat := cb.Message.Chat.ID
-	b.bindAdmin(chat, &cb.From)
+	b.bindAdmin(cb.From.ID, &cb.From) // never into the channel the button may sit in
 	ack := func(text string) {
 		_ = b.call("answerCallbackQuery", map[string]any{"callback_query_id": cb.ID, "text": text}, nil)
 	}
 	data := cb.Data
+	if cb.Message.Chat.Type == "channel" && !strings.HasPrefix(data, "ap:") && !strings.HasPrefix(data, "rj:") {
+		ack("") // a channel only carries the approve and reject buttons
+		return
+	}
+	if strings.HasPrefix(data, "sel") {
+		if data == "sel" || data == "seln" {
+			delete(b.names, cb.From.ID)
+		}
+		b.onSellerCallback(cb, ack)
+		return
+	}
+	delete(b.names, cb.From.ID) // another button means the seller moved on
+	if data == "rcoff" || strings.HasPrefix(data, "rcset:") {
+		b.onChannelCallback(cb, ack)
+		return
+	}
 	arg := func() int64 {
 		i := strings.LastIndex(data, ":")
 		n, _ := strconv.ParseInt(data[i+1:], 10, 64)
@@ -756,7 +810,10 @@ func (b *Bot) onCallback(cb *callback) {
 		default:
 			b.svc.Record(actor, action, fmt.Sprintf("#%d %s %d", id, o.PlanName, o.Amount))
 			ack(verb + " شد")
-			b.send(chat, fmt.Sprintf("سفارش #%d %s شد ✔️ (توسط %d)", id, verb, cb.From.ID), nil)
+			note := fmt.Sprintf("سفارش #%d %s شد ✔️ (توسط %d)", id, verb, cb.From.ID)
+			if !b.markReviewed(cb.Message, note) {
+				b.send(chat, note, nil)
+			}
 		}
 	}
 }
