@@ -262,7 +262,8 @@ func TestSalesFlow(t *testing.T) {
 	tg.push(cbq(555, "my"))
 	wait(t, "my services", func() bool {
 		return tg.find("sendMessage", func(c call) bool {
-			return strings.Contains(text(c), "لینک اشتراک") && strings.Contains(text(c), "فعال") && chatOf(c) == 555
+			b, _ := json.Marshal(c.JSON["reply_markup"])
+			return strings.Contains(text(c), "لینک اشتراک") && strings.Contains(string(b), "🟢 فعال") && chatOf(c) == 555
 		}) != nil
 	})
 	before := tg.count("sendPhoto", nil)

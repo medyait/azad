@@ -3,7 +3,6 @@ package web
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"regexp"
@@ -15,7 +14,6 @@ import (
 	"azad/internal/live"
 	"azad/internal/node"
 	"azad/internal/store"
-	"azad/internal/xray"
 )
 
 // A node counts as online while its agent has been in touch recently. The agent holds a sync request open
@@ -410,45 +408,13 @@ func (s *Server) nodeServer() *node.Server {
 	return s.nodes
 }
 
-// flagOf turns a two-letter country code into its flag emoji ("" for anything else).
-func flagOf(cc string) string {
-	if len(cc) != 2 {
-		return ""
-	}
-	var b strings.Builder
-	for _, c := range strings.ToUpper(cc) {
-		if c < 'A' || c > 'Z' {
-			return ""
-		}
-		b.WriteRune(0x1F1E6 + (c - 'A'))
-	}
-	return b.String()
-}
-
-// linkFor builds a client's direct link. An inbound on a node is reached at the node's address, and its name
-// starts with the country flag and the node's name so a customer can tell the servers apart in their app.
+// linkFor builds a client's direct link as the subscription hands it out.
 func (s *Server) linkFor(r *http.Request, inb store.Inbound, c store.Client) string {
-	host, remark := s.hostFor(r), inb.Remark+"-"+c.Email
-	if inb.NodeID != 0 {
-		if n, err := s.St.Node(inb.NodeID); err == nil {
-			host = n.Host
-			remark = strings.TrimSpace(fmt.Sprintf("%s %s", flagOf(n.Country), n.Name)) + "-" + remark
-		}
-	}
-	return xray.Link(inb, c, host, remark)
+	return s.Svc.LinkFor(inb, c, s.hostFor(r))
 }
 
-// served is false for an inbound that nobody can reach right now: disabled, or on a node that is switched off.
-func (s *Server) served(inb store.Inbound) bool {
-	if !inb.Enable {
-		return false
-	}
-	if inb.NodeID == 0 {
-		return true
-	}
-	n, err := s.St.Node(inb.NodeID)
-	return err == nil && n.Enable
-}
+// served is false for an inbound that nobody can reach right now.
+func (s *Server) served(inb store.Inbound) bool { return s.Svc.Served(inb) }
 
 // updateNodeAgent asks a node's agent to install this panel's release. The panel only names the version; the
 // agent downloads that release from its own repository and checks it before it replaces itself.

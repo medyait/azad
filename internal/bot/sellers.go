@@ -99,10 +99,10 @@ func (b *Bot) sellerCustomers(chat int64, v store.Seller, page int) {
 	}
 	var nav []btn
 	if page > 0 {
-		nav = append(nav, btn{"‹ قبلی", "selc:" + strconv.Itoa(page-1)})
+		nav = append(nav, btn{Text: "‹ قبلی", Data: "selc:" + strconv.Itoa(page-1)})
 	}
 	if (page+1)*sellerPage < len(cs) {
-		nav = append(nav, btn{"بعدی ›", "selc:" + strconv.Itoa(page+1)})
+		nav = append(nav, btn{Text: "بعدی ›", Data: "selc:" + strconv.Itoa(page+1)})
 	}
 	if len(nav) > 0 {
 		rows = append(rows, nav)
@@ -145,7 +145,7 @@ func volumes(balance int64, prefix string) [][]btn {
 		if n >= all {
 			break
 		}
-		row = append(row, btn{strconv.Itoa(n) + " گیگ", prefix + strconv.Itoa(n)})
+		row = append(row, btn{Text: strconv.Itoa(n) + " گیگ", Data: prefix + strconv.Itoa(n)})
 		if len(row) == 3 {
 			rows, row = append(rows, row), nil
 		}

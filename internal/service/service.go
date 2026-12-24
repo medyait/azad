@@ -120,6 +120,9 @@ func (s *Service) CreateOrder(tgID int64, username string, planID, renewClientID
 		if err != nil || c.TgUserID != tgID {
 			return zero, p, errors.New("service not found") // users may only renew their own services
 		}
+		if c.Trial {
+			return zero, p, ErrTrialRenew
+		}
 		if planSize(p) < c.GroupSize {
 			return zero, p, ErrPlanTooSmall
 		}

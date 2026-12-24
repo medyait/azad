@@ -32,7 +32,7 @@ func (f *fakeStore) Clients(where string, args ...any) ([]store.Client, error) {
 	}
 	var out []store.Client
 	for _, c := range f.clients {
-		if c.Enable && c.TgUserID != 0 {
+		if c.Enable && c.TgUserID != 0 && !(c.Trial && strings.Contains(where, "trial=0")) {
 			out = append(out, c)
 		}
 	}
@@ -294,4 +294,14 @@ func TestSharedQuotaWarnsOnceFromTheLeadRow(t *testing.T) {
 		t.Fatalf("want one expiry and one quota message in total, got %d/%d: %v", day, quota, *out)
 	}
 	// each row alone is at 30%: only the group total (90%) can have raised the quota warning
+}
+
+// A test account lasts a day: a "less than 24 hours left, renew" message the moment it is made helps nobody.
+func TestTestAccountsGetNoReminders(t *testing.T) {
+	n, f, out := setup()
+	f.clients = []store.Client{{ID: 1, Enable: true, TgUserID: 500, Trial: true, Expiry: t0.Add(10 * time.Hour).Unix(), TotalBytes: 100, Up: 90}}
+	n.Scan(t0)
+	if len(*out) != 0 {
+		t.Fatalf("got %v", *out)
+	}
 }

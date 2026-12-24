@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.10.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.11.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -88,10 +88,15 @@ guess that needs a real measurement first.
 - Seller links, a traffic wallet fed by a percent of approved sales, seller pages in the bot, gifts, a monthly sales alert, a private receipts channel.
 - Still open: nothing has run against real Telegram; a seller can open a second account, use their own link and so buy at a discount equal to their percent; wallet accounts use one inbound only; a paid renewal drops what was left of a top-up; no money settlement (commission is traffic only).
 
-## Planned for 2.11
+## Done in 2.11: bot menu and test account
+
+- New bot menu, price list, service card with single configs, installation guides editable in the panel, a free test account (off by default), `azad ssl` with `ec-384`.
+- Still open: nothing has run against real Telegram or a real browser; `ec-384` has not been issued by the real Let's Encrypt from this code; several Telegram accounts can use up the daily test quota; the test quota is enforced by the 15-second job, so a fast line can pass 500 MB; `acme.sh` is fetched unpinned, which is how the `ec-256` break arrived without a release here.
+
+## Planned for 2.12
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
-2. **Education menu** in the bot.
+2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).
 3. **Broadcast** (owner only): all, active, expired or never bought; test send to self; password again. The bot does not yet remember people who only pressed Start, so that has to be stored first.
 
 ## Next for nodes (in this order)

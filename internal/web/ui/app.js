@@ -222,15 +222,17 @@ const nodeTone=n=>!n?'bad':n.health==='ok'?'ok':n.health==='warn'?'warnt':n.heal
 const nodeLabel=(ns,id)=>{const n=(ns||[]).find(x=>x.id===id);return n?nodeName(n):'#'+id};
 function ClientModal({c,inbs,defInb,nodes=[],onClose,onSaved}){
   const isNew=!c.id;
-  const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(c.totalBytes?+(c.totalBytes/GB).toFixed(2):0),
-        [days,setDays]=useState(30),[date,setDate]=useState(c.expiry?fmtExp(c.expiry):''),
+  // what the two fields show: an untouched field must save the exact stored value, not its rounded display
+  const gb0=c.totalBytes?+(c.totalBytes/GB).toFixed(2):0,date0=c.expiry?fmtExp(c.expiry):'';
+  const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(gb0),
+        [days,setDays]=useState(30),[date,setDate]=useState(date0),
         [ipl,setIpl]=useState(isNew?'':String(c.ipLimit||0)),[def,setDef]=useState('0');
   useEffect(()=>{if(isNew&&ME.owner)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
   const save=async()=>{
-    const totalBytes=Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
+    const totalBytes=!isNew&&String(gb)===String(gb0)?c.totalBytes:Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
     try{
       if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true,...(ipl!==''?{ipLimit}:{})});
-      else await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
+      else await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date===date0?c.expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
       toast(t('saved'),'ok');onSaved();
     }catch{}
   };
@@ -411,7 +413,7 @@ function Inbounds(){
     <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button>`}${ME.owner&&html`<button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button>`}</td></tr>
     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan=${nodes.length>0?9:8} class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
       <td>${can('clients')?html`<${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/>`:html`<span class=${'tag'+(c.enable?' ok':'')}>${c.enable?'●':'○'}</span>`}</td>
-      <td>${c.email}${c.shared&&c.groupSize>1&&html` <span class="tag" title=${t('sharedTip')}>${t('shared')} ×${c.groupSize}</span>`}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
+      <td>${c.email}${c.trial&&html` <span class="tag">${t('trialTag')}</span>`}${c.shared&&c.groupSize>1&&html` <span class="tag" title=${t('sharedTip')}>${t('shared')} ×${c.groupSize}</span>`}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
       <td>${fmtExp(c.expiry)}</td><td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn" title=${t('resetUse')} onClick=${()=>resetCl(c)}>↺</button><button class="btn" title=${t('rotLink')} onClick=${()=>rotateSub(c)}>🔗</button><button class="btn" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button>`}</td></tr>`)}</tbody></table>`:html`<span class="sub">${t('noClients')}</span>`}</td></tr>`}`})}
   </tbody></table></div></div>
   ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div>${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}</div>`}
@@ -624,8 +626,10 @@ function BackupCard(){
     <label>${t('bkPass')}</label><input type="password" class="ltr" id="bk-pass" value=${p} autocomplete="new-password" onInput=${e=>setP(e.target.value)}/>
     <button class="btn" id="bk-go" style="margin-top:8px" disabled=${busy} onClick=${go}>⬇ ${t('backupDl')}</button></div>`;
 }
+Object.assign(D.fa,{sTrial:'اکانت تست رایگان',trialOn:'دکمهٔ «اکانت تست» در ربات',trialMB:'حجم (مگابایت)',trialHours:'مدت (ساعت)',trialDaily:'حداکثر در ۲۴ ساعت',trialHint:'هر حساب تلگرام فقط یک بار، روی اینباند پیش‌فرض و برای یک دستگاه. کسی که قبلاً خرید کرده تست نمی‌گیرد. تستِ تمام‌شده بعد از ۳ روز خودکار پاک می‌شود. اگر حجم یا تاریخش را عوض کنی، سرویس معمولی می‌شود.',sTut:'آموزش نصب (در ربات)',tutHint:'خالی = متن پیش‌فرض. متن ساده، بدون HTML.',tutAndroid:'اندروید',tutIos:'آیفون',tutWindows:'ویندوز',tutOther:'برنامه‌های دیگر',tutOwn:'متن خودت',tutEdit:'ویرایش متن پیش‌فرض',tutReset:'برگشت به پیش‌فرض',trialTag:'تست'});
+Object.assign(D.en,{sTrial:'Free test account',trialOn:'Show the “test account” button in the bot',trialMB:'Traffic (MB)',trialHours:'Duration (hours)',trialDaily:'At most per 24 hours',trialHint:'Once per Telegram account, on the default inbound, for one device. Existing customers cannot take one. An ended test account is removed after 3 days. Changing its volume or end date makes it an ordinary service.',sTut:'Installation guides (in the bot)',tutHint:'Empty = built-in text. Plain text, no HTML.',tutAndroid:'Android',tutIos:'iPhone',tutWindows:'Windows',tutOther:'Other apps',tutOwn:'your text',tutEdit:'Edit the built-in text',tutReset:'Back to built-in',trialTag:'test'});
 // ---------- Settings ----------
-const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','tg_app_admin','backup_pass','bot_token_clear','backup_pass_clear','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns'];
+const SKEYS=['username','web_port','sub_port','sub_path','web_base','server_domain','sub_domain','sub_cert_file','sub_key_file','block_ir','cert_file','key_file','bot_enabled','bot_token','bot_admin_ids','default_inbound_id','backup_to_bot','bot_card_info','support_text','default_ip_limit','notify_expiry','notify_quota','notify_blocked','notify_admin','notify_changes','notify_audit','tg_app_enabled','tg_app_admin','backup_pass','bot_token_clear','backup_pass_clear','trusted_proxies','routing_on','routing_ir','routing_ads','routing_malware','routing_direct','routing_proxy','routing_block','routing_geoip','routing_geosite','routing_dns','trial_enabled','trial_mb','trial_hours','trial_daily','tut_android','tut_ios','tut_windows','tut_other'];
 function BotTest({r}){
   const why={notStarted:'tNotStarted',blocked:'tBlocked',deactivated:'tDead',token:'tBadTok',network:'tNet'};
   const top=r.tokenCode==='noToken'?t('tNoTok'):r.tokenCode?t(why[r.tokenCode]||'tOther')+(why[r.tokenCode]?'':' '+(r.tokenError||'')):null;
@@ -712,6 +716,15 @@ function SettingsPage(){
     <div class="row" style="margin-bottom:8px"><button class="btn" disabled=${busy||dirtyBot} onClick=${testBot}>${t('adminTest')}</button>${dirtyBot&&html`<span class="sub">${t('adminTestSave')}</span>`}</div>
     ${tr&&html`<${BotTest} r=${tr}/>`}
     ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
+  <div class="card" style="margin-top:12px" id="trial-card"><div class="k" style="margin-bottom:6px">${t('sTrial')}</div>
+    <div class="row" style="margin:8px 0"><${Switch} on=${s.trial_enabled==='1'} onClick=${()=>set('trial_enabled',s.trial_enabled==='1'?'0':'1')}/>${t('trialOn')}</div>
+    ${s.trial_enabled==='1'&&html`<div class="fgrid">${F('trial_mb',t('trialMB'),{type:'number',ltr:1})}${F('trial_hours',t('trialHours'),{type:'number',ltr:1})}${F('trial_daily',t('trialDaily'),{type:'number',ltr:1})}</div>`}
+    <div class="sub" style="margin-top:8px">${t('trialHint')}</div></div>
+  <div class="card" style="margin-top:12px" id="tutorial-card"><div class="k" style="margin-bottom:6px">${t('sTut')}</div>
+    <div class="sub" style="margin-bottom:8px">${t('tutHint')}</div>
+    ${[['android','tutAndroid'],['ios','tutIos'],['windows','tutWindows'],['other','tutOther']].map(([k,l])=>html`<details key=${k} style="margin:6px 0"><summary>${t(l)}${s['tut_'+k]?html` <span class="tag">${t('tutOwn')}</span>`:null}</summary>
+      <textarea dir="auto" rows="8" maxlength="3500" id=${'tut-'+k} value=${s['tut_'+k]||''} placeholder=${s['tut_'+k+'_default']||''} onInput=${e=>set('tut_'+k,e.target.value)}></textarea>
+      <div class="row" style="margin-top:4px"><button class="btn" onClick=${()=>set('tut_'+k,s['tut_'+k+'_default']||'')}>${t('tutEdit')}</button>${s['tut_'+k]?html`<button class="btn" onClick=${()=>set('tut_'+k,'')}>${t('tutReset')}</button>`:null}</div></details>`)}</div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sNotify')}</div>
     ${[['notify_expiry','nExpiry'],['notify_quota','nQuota'],['notify_blocked','nBlocked'],['notify_admin','nAdmin'],['notify_changes','nChanges']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}
     <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_audit==='1'} onClick=${()=>set('notify_audit',s.notify_audit==='1'?'0':'1')}/>${t('nAudit')}</div></div>

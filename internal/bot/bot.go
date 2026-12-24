@@ -21,10 +21,8 @@ import (
 	"strings"
 	"time"
 
-	"azad/internal/brand"
 	"azad/internal/service"
 	"azad/internal/store"
-	"azad/internal/xray"
 )
 
 type Bot struct {
@@ -137,12 +135,13 @@ func (b *Bot) call(method string, payload any, out any) error {
 }
 
 type btn struct {
-	Text string `json:"text"`
-	Data string `json:"callback_data"`
+	Text  string `json:"text"`
+	Data  string `json:"callback_data"`
+	Style string `json:"style,omitempty"` // "success", "primary" or "danger"; older Telegram apps ignore it
 }
 
 func kb(rows ...[]btn) map[string]any { return map[string]any{"inline_keyboard": rows} }
-func one(text, data string) []btn     { return []btn{{text, data}} }
+func one(text, data string) []btn     { return []btn{{Text: text, Data: data}} }
 
 // kbApp is kb with a first row that opens the mini app inside Telegram.
 func kbApp(appURL, label string, rows ...[]btn) map[string]any {
@@ -373,22 +372,6 @@ func (b *Bot) isAdmin(id int64) bool {
 
 // ---------- user side ----------
 
-func (b *Bot) menu(chat int64) {
-	rows := [][]btn{one("🛒 خرید سرویس", "buy"), one("📦 سرویس‌های من", "my"), one("🆘 پشتیبانی", "sup")}
-	markup := kb(rows...)
-	if u := b.svc.AppURL(); u != "" {
-		markup = kbApp(u, "📱 مینی‌اپ", rows...)
-	}
-	if _, ok := b.seller(chat); ok { // in a private chat the chat id is the person's id
-		rows = append(rows, one("👤 پنل فروشنده", "sel"))
-		markup = kb(rows...)
-		if u := b.svc.AppURL(); u != "" {
-			markup = kbApp(u, "📱 مینی‌اپ", rows...)
-		}
-	}
-	b.send(chat, "به <b>"+brand.Name+"</b> خوش آمدید 👋\n"+brand.SloganFA+"\n"+brand.SloganCKB+"\n"+brand.SloganEN+"\n<i>"+brand.Company+" · "+brand.Website+"</i>\n\nیکی از گزینه‌ها را انتخاب کنید:", markup)
-}
-
 func (b *Bot) onMessage(m *message) {
 	if m.Chat.Type != "private" || m.From == nil {
 		return
@@ -534,7 +517,9 @@ func commas(n int64) string {
 
 func (b *Bot) createOrder(chat int64, from user, planID, clientID int64) {
 	if _, _, err := b.svc.CreateOrder(from.ID, from.Username, planID, clientID); err != nil {
-		if errors.Is(err, service.ErrPlanGone) {
+		if errors.Is(err, service.ErrTrialRenew) {
+			b.send(chat, "اکانت تست تمدید نمی‌شود؛ یک سرویس بخرید.", kb(one("🚀 خرید سرویس", "buy")))
+		} else if errors.Is(err, service.ErrPlanGone) {
 			b.send(chat, "این پلن دیگر موجود نیست.", nil)
 		} else if errors.Is(err, service.ErrTooManyOrders) {
 			b.send(chat, "در زمان کوتاه سفارش‌های زیادی ثبت کرده‌اید؛ چند دقیقه بعد دوباره تلاش کنید.", nil)
@@ -571,7 +556,7 @@ func (b *Bot) SendRenew(chat int64, text string, clientID int64) {
 func (b *Bot) onReceipt(m *message) {
 	o, err := b.st.LatestPendingOrder(m.From.ID)
 	if err != nil {
-		b.send(m.Chat.ID, "سفارش بازی برای شما وجود ندارد. ابتدا از منو یک پلن انتخاب کنید.", kb(one("🛒 خرید سرویس", "buy")))
+		b.send(m.Chat.ID, "سفارش بازی برای شما وجود ندارد. ابتدا از منو یک پلن انتخاب کنید.", kb(one("🚀 خرید سرویس", "buy")))
 		return
 	}
 	if err := b.st.SetReceipt(o.ID, m.MessageID); err != nil {
@@ -586,7 +571,7 @@ func (b *Bot) onReceipt(m *message) {
 	if v, err := b.st.Seller(b.st.OrderSeller(o.ID)); err == nil {
 		caption += "\nفروشنده: " + v.Name
 	}
-	markup := kb([]btn{{"✅ تأیید", "ap:" + strconv.FormatInt(o.ID, 10)}, {"❌ رد", "rj:" + strconv.FormatInt(o.ID, 10)}})
+	markup := kb([]btn{{Text: "✅ تأیید", Data: "ap:" + strconv.FormatInt(o.ID, 10)}, {Text: "❌ رد", Data: "rj:" + strconv.FormatInt(o.ID, 10)}})
 	admins := b.svc.OrderApprovers() // owners only: purchases are never a team right
 	// With a receipts channel the receipt goes there; if that fails it reaches the managers as before, so none
 	// gets lost. The buttons check who tapped them wherever they are.
@@ -644,47 +629,6 @@ func (b *Bot) forwardReceiptFallback(admin int64, m *message, caption string, ma
 	return true
 }
 
-func (b *Bot) myServices(chat int64, tg int64) {
-	cs, err := b.st.Clients("tg_user_id=?", tg)
-	if err != nil || len(cs) == 0 {
-		b.send(chat, "هنوز سرویسی ندارید.", kb(one("🛒 خرید سرویس", "buy"), one("⬅️ بازگشت", "menu")))
-		return
-	}
-	now := time.Now().Unix()
-	for _, c := range cs {
-		if c.Shared && !c.Lead {
-			continue // the other locations of this customer share this service's link and quota
-		}
-		used := float64(c.Used()) / (1 << 30)
-		vol := "نامحدود"
-		if c.TotalBytes > 0 {
-			vol = fmt.Sprintf("%.2f / %.0f GB", used, float64(c.TotalBytes)/(1<<30))
-			if c.GroupSize > 1 {
-				vol += fmt.Sprintf(" (مشترک بین %d لوکیشن)", c.GroupSize)
-			}
-		} else {
-			vol = fmt.Sprintf("%.2f GB مصرف‌شده (نامحدود)", used)
-		}
-		exp := "نامحدود"
-		if c.Expiry > 0 {
-			d := (c.Expiry - now) / 86400
-			exp = time.Unix(c.Expiry, 0).Format("2006-01-02")
-			if d >= 0 {
-				exp += fmt.Sprintf(" (%d روز مانده)", d)
-			} else {
-				exp += " (منقضی)"
-			}
-		}
-		state := "🟢 فعال"
-		if !xray.Eligible(c, now) {
-			state = "🔴 غیرفعال/تمام‌شده"
-		}
-		b.send(chat, fmt.Sprintf("%s\nحجم: %s\nانقضا: %s\n\nلینک اشتراک:\n<code>%s</code>",
-			state, vol, exp, html.EscapeString(b.svc.SubURL(c.SubID))),
-			kb([]btn{{"📷 QR کد", "qr:" + strconv.FormatInt(c.ID, 10)}, {"🔄 تمدید", "renew:" + strconv.FormatInt(c.ID, 10)}}))
-	}
-}
-
 // ---------- callbacks ----------
 
 func (b *Bot) onCallback(cb *callback) {
@@ -725,6 +669,39 @@ func (b *Bot) onCallback(cb *callback) {
 	case data == "buy":
 		ack("")
 		b.listPlans(chat, "plan:", nil)
+	case data == "noop": // the cells of a service card only show a value
+		ack("")
+	case data == "price":
+		ack("")
+		b.tariffs(chat)
+	case data == "help":
+		ack("")
+		b.help(chat)
+	case strings.HasPrefix(data, "tut:"):
+		ack("")
+		b.tutorial(chat, strings.TrimPrefix(data, "tut:"))
+	case data == "renews":
+		if chat != cb.From.ID { // lists and links of a person are shown only in their own chat
+			ack("")
+			return
+		}
+		ack("")
+		b.renewList(chat, cb.From.ID)
+	case data == "trial":
+		if chat != cb.From.ID {
+			ack("")
+			return
+		}
+		ack("")
+		b.trial(chat, cb.From)
+	case strings.HasPrefix(data, "cfg:"):
+		c, err := b.st.Client(arg())
+		if err != nil || c.TgUserID != cb.From.ID || chat != cb.From.ID {
+			ack("سرویس پیدا نشد")
+			return
+		}
+		ack("")
+		b.configs(chat, c)
 	case data == "my":
 		ack("")
 		b.myServices(chat, cb.From.ID)
@@ -761,6 +738,11 @@ func (b *Bot) onCallback(cb *callback) {
 		c, err := b.st.Client(cid)
 		if err != nil || c.TgUserID != cb.From.ID { // users may only renew their own services
 			ack("سرویس پیدا نشد")
+			return
+		}
+		if c.Trial {
+			ack("")
+			b.send(chat, "اکانت تست تمدید نمی‌شود؛ یک سرویس بخرید.", kb(one("🚀 خرید سرویس", "buy")))
 			return
 		}
 		ack("")

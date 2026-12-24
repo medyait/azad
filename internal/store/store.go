@@ -63,6 +63,10 @@ type Client struct {
 	GroupUsed int64 `json:"groupUsed"` // up+down of every row of the group (0 when not shared)
 	GroupSize int   `json:"groupSize"` // rows in the group (1 when not shared)
 	Lead      bool  `json:"lead"`      // the first row of its group (always true when not shared); customer-level notices come from it
+
+	// Trial marks a free test account. It is not a purchase: it cannot be renewed, sends no reminders, does not make
+	// its holder an existing customer and is removed a few days after it ends.
+	Trial bool `json:"trial"`
 }
 
 // Used is the traffic that counts against this client's limit: its own, or the whole group's when the quota is shared.
@@ -196,6 +200,15 @@ func Open(path string) (*Store, error) {
 	if err := ensureColumn(db, "clients", "ip_limit", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate ip_limit: %w", err)
+	}
+	if err := ensureColumn(db, "clients", "trial", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// who has had a test account; the row outlives the account, so nobody gets a second one
+	if _, err := db.Exec("CREATE TABLE IF NOT EXISTS trials(tg_user_id INTEGER PRIMARY KEY, client_id INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)"); err != nil {
+		db.Close()
+		return nil, err
 	}
 	for _, c := range [][2]string{{"link_id", "INTEGER NOT NULL DEFAULT 0"}, {"asn", "INTEGER NOT NULL DEFAULT 0"}, {"foreign_ip", "INTEGER NOT NULL DEFAULT 0"}} {
 		if err := ensureColumn(db, "sni_reports", c[0], c[1]); err != nil {
@@ -463,12 +476,12 @@ func (s *Store) DeleteInbound(id int64) error {
 const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared," +
 	"CASE WHEN shared=1 THEN COALESCE((SELECT SUM(g.up+g.down) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id),0) ELSE 0 END," +
 	"CASE WHEN shared=1 THEN (SELECT COUNT(*) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) ELSE 1 END," +
-	"CASE WHEN shared=1 AND id>(SELECT MIN(g.id) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) THEN 0 ELSE 1 END"
+	"CASE WHEN shared=1 AND id>(SELECT MIN(g.id) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) THEN 0 ELSE 1 END,trial"
 
 func scanClient(sc scanner) (Client, error) {
 	var c Client
 	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
-		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit, &c.Shared, &c.GroupUsed, &c.GroupSize, &c.Lead)
+		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit, &c.Shared, &c.GroupUsed, &c.GroupSize, &c.Lead, &c.Trial)
 	return c, err
 }
 
@@ -521,9 +534,9 @@ func (s *Store) EmailTaken(email string, self int64) (bool, error) {
 }
 
 func (s *Store) InsertClient(c *Client) error {
-	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
-		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit, c.Shared)
+	res, err := s.DB.Exec(`INSERT INTO clients(inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared,trial)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.InboundID, c.Email, c.UUID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable,
+		c.SubID, c.TgUserID, c.Note, c.CreatedAt, c.IPLimit, c.Shared, c.Trial)
 	if err != nil {
 		return err
 	}

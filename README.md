@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.10.0`** · تاریخ انتشار: 2026-12-23 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.11.0`** · تاریخ انتشار: 2026-12-24 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -88,9 +88,17 @@ scripts/sign-release.sh sign v2.9.0
 `go test ./...` با Xray واقعی (`XRAY_TEST_BIN=/path/to/xray`) این‌ها را اجرا می‌کند: ورود و CSRF و rate-limit، ساخت اینباند Reality، کاربر، QR، اشتراک و صفحهٔ مرورگر، سفارش/تأیید/تمدید/رد، بکاپ و ریستور، **جریان کامل بات فروش با تلگرام شبیه‌سازی‌شده**، و ردیاب زنده با ترافیک واقعی (آنلاین، IP، سرعت)، دسترسی مدیرها، تست SNI و لینک‌های تست (جریان کامل از کاربر تا مدیر با HTTP واقعی)، و یک پنل با یک نود که Xray واقعی خودش را دارد. جدول رنج‌های IP ایران و تبدیل تاریخ شمسی هم تست واحد دارند. رابط کاربری با jsdom تست می‌شود (نه مرورگر واقعی). این‌ها در GitHub Actions (workflow به نام `test`) هم اجرا می‌شوند.
 
 ## جریان فروش (بات)
-`/start` → خرید → انتخاب پلن → شماره کارت/توضیح پرداخت (تنظیمات پنل) → کاربر عکس رسید می‌فرستد → ادمین در تلگرام «تأیید/رد» می‌زند →
-کاربر و ساخت سرویس خودکار (همان مسیر کد ساخت دستی در پنل). «سرویس‌های من» شامل حجم/روز باقی‌مانده و **تمدید**. اعلان پایان حجم/زمان خودکار.
-بعد از نصب در پنل → تنظیمات: توکن بات، ID ادمین‌ها، اطلاعات کارت، و در بخش پلن‌ها پلن بسازید. (ID عددی خود را با ارسال `/id` به بات بگیرید.)
+**منوی `/start`:** خرید سرویس جدید · سرویس‌های من · تمدید سرویس · اکانت تست (وقتی روشن باشد) · آموزش استفاده · تعرفهٔ سرویس‌ها · تماس با پشتیبانی.
+
+**خرید:** انتخاب پلن → شماره کارت/توضیح پرداخت (تنظیمات پنل) → کاربر عکس رسید می‌فرستد → ادمین در تلگرام «تأیید/رد» می‌زند → سرویس خودکار ساخته می‌شود (همان مسیر ساخت دستی در پنل). اعلان پایان حجم/زمان خودکار است.
+
+**کارت سرویس:** زمان مانده، حجم مانده، وضعیت، تاریخ پایان و لینک اشتراک، با دکمه‌های QR، دریافت کانفیگ‌ها (تک‌تک، برای برنامه‌هایی که لینک اشتراک نمی‌گیرند)، تمدید و آموزش نصب. لینک اشتراک راه اصلی است، چون تغییر سرور خودکار به مشتری می‌رسد؛ کانفیگ کپی‌شده عوض نمی‌شود. کانفیگ‌ها فقط در چت خصوصی و فقط به صاحب سرویس داده می‌شوند.
+
+**آموزش نصب:** اندروید (v2rayNG)، iOS، ویندوز (v2rayN) و سایر. متن هر کدام را در پنل → تنظیمات → ربات عوض می‌کنی؛ جعبهٔ خالی یعنی متن پیش‌فرض.
+
+**اکانت تست (پیش‌فرض خاموش):** پنل → تنظیمات → ربات → «اکانت تست رایگان». پیش‌فرض: ۵۰۰ مگ، ۲۴ ساعت، حداکثر ۱۰ تا در ۲۴ ساعت برای کل ربات. هر اکانت تلگرام یک بار، و فقط کسی که قبلاً سرویس یا سفارش تأییدشده نداشته. شماره تلفن گرفته نمی‌شود. اکانت تست تمدید نمی‌شود، کاربر را مشتری حساب نمی‌کند (لینک فروشنده بعدش هم کار می‌کند) و سه روز بعد از پایان پاک می‌شود. کسی که چند اکانت تلگرام دارد می‌تواند چند بار تست بگیرد و سهمیهٔ روز را تمام کند.
+
+بعد از نصب در پنل → تنظیمات: توکن بات، ID ادمین‌ها، اطلاعات کارت، و در بخش پلن‌ها پلن بساز. (ID عددی خودت را با فرستادن `/id` به بات بگیر.)
 
 ## فروشنده‌ها و کانال رسید (از ۲٫۱۰٫۰)
 **ساخت فروشنده:** پنل → فروشنده‌ها → فروشندهٔ جدید. اسم، درصد سهم و آیدی عددی تلگرام او را بده (خودش `/id` را به بات می‌فرستد). بعد «کپی لینک مشتری» را بزن و لینک را به او بده.
@@ -208,6 +216,7 @@ scripts/sign-release.sh sign v2.9.0
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **در CI اجرا می‌شود (workflow `test`):** تست‌های `store` و `web` با SQLite واقعی (`modernc.org/sqlite`). در محیط ساخت این نسخه همین تست‌ها با یک درایور جایگزین روی libsqlite3 سیستم و Xray واقعی اجرا و پاس شدند؛ درایور اصلی پروژه در آن محیط قابل دانلود نبود.
 - **بستهٔ امنیت ۲٫۶٫۰ (اجرا شد):** TOTP با بردارهای RFC 6238، ورود با و بدون کد، ضدتکرار، کد بازیابی، محدودیت حدس، لیست مجاز روی اتصال خام TCP و روی HTTP، bind، دامنهٔ اشتراک و گواهی جدا، بلاک ایران با Xray واقعی (ترافیک `.ir` و IP ایرانی بلاک می‌شود، `example.com` نه) و رسیدن آن به عامل نود. هر تست را با خراب‌کردن عمدی کد امتحان کردم که واقعاً می‌شکند.
+- **منوی جدید و اکانت تست (۲٫۱۱٫۰، اجرا شد):** کل مسیر با باینری واقعی، Xray واقعی و تلگرام شبیه‌سازی‌شده، روی دیتابیس ۲٫۱۰٫۰ آپدیت‌شده؛ بکاپ و بازیابی. اسکریپت SSL با یک `acme.sh` جعلی تست شده، نه با Let's Encrypt واقعی.
 - **فروشنده‌ها (۲٫۱۰٫۰، اجرا شد):** کل مسیر با باینری واقعی، Xray واقعی و تلگرام شبیه‌سازی‌شده، روی دیتابیس ۲٫۹٫۰ آپدیت‌شده.
 - **روی هیچ سرور یا تلگرام واقعی اجرا نشده:** فروشنده‌ها و کانال رسید (کانال واقعی و فوروارد واقعی)، بستهٔ امنیت (مرورگر واقعی، AWS و Cloudflare واقعی، گرفتن گواهی واقعی برای دامنهٔ اشتراک)، نود روی سرور دوم واقعی، لینک تست از گوشی یک کاربر واقعی در ایران (و اینکه اپراتور درست حدس زده شود)، مرورگر واقعی، مینی‌اپ داخل تلگرام، `setChatMenuButton`، دریافت `client_id` از API کلودفلر، محدودیت دستگاه با چند IP واقعی و اسکریپت‌های نصب روی سرور واقعی (`shellcheck` تمیز است).
   قبل از فروش واقعی، یک بار روی یک VPS آزمایشی کل جریان را (نصب → ساخت inbound/کاربر → خرید با بات و مینی‌اپ → بکاپ/ریستور) تست کنید.
@@ -256,7 +265,7 @@ scripts/sign-release.sh sign v2.9.0
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.10.0`** · released 2026-12-23 · [Changelog](CHANGELOG.md)
+**Current version: `v2.11.0`** · released 2026-12-24 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -333,8 +342,16 @@ The script checks that the tag on GitHub is the commit you tagged, signs, and up
 `go test ./...` with a real Xray (`XRAY_TEST_BIN=/path/to/xray`) covers: login, CSRF and rate limit, creating a Reality inbound, a user, a QR, the subscription and its browser page, order/approve/renew/reject, backup and restore, **the whole sales bot flow with a simulated Telegram**, the live tracker with real traffic (online, IP, speed), team access rights, the SNI test and test links (the whole path from visitor to owner over real HTTP), and a panel with one node that runs its own real Xray. The table of Iranian IP ranges and the Persian-calendar conversion have unit tests too. The UI is tested with jsdom (not a real browser). These also run in GitHub Actions (the workflow named `test`).
 
 ## Sales flow (bot)
-`/start` → buy → choose a plan → card number / payment note (panel settings) → the user sends a photo of the receipt → an admin presses "approve/reject" on Telegram →
-the user and the service are created automatically (the same path as the manual create in the panel). "My services" shows remaining traffic/days and **renew**. Notices for running out of traffic/time are automatic.
+**The `/start` menu:** buy a new service · my services · renew · free test account (when switched on) · how to use · prices · contact support.
+
+**Buying:** choose a plan → card number / payment note (panel settings) → the user sends a photo of the receipt → an admin presses "approve/reject" on Telegram → the service is created automatically (the same path as the manual create in the panel). Notices for running out of traffic/time are automatic.
+
+**Service card:** time left, traffic left, state, end date and the subscription link, with buttons for the QR, the single configs (for apps that cannot take a subscription link), renewal and the installation guide. The subscription link is the main way, because server changes reach the customer through it; a copied config never changes. Configs are given in a private chat only, and only to the owner of the service.
+
+**Installation guides:** Android (v2rayNG), iOS, Windows (v2rayN) and other. Edit each text under Panel → Settings → Bot; an empty box means the built-in text.
+
+**Test account (off by default):** Panel → Settings → Bot → "Free test account". Defaults: 500 MB, 24 hours, at most 10 in 24 hours for the whole bot. Once per Telegram account, and only for someone with no earlier service or approved order. No phone number is collected. A test account cannot be renewed, does not make the person a customer (a seller link still works afterwards) and is deleted three days after it ends. Someone with several Telegram accounts can test several times and use up the day's quota.
+
 After installing, go to the panel → Settings: bot token, admin IDs, card details, and create plans under Plans. (Get your numeric ID by sending `/id` to the bot.)
 
 ## Sellers and the receipts channel (since 2.10.0)
@@ -453,6 +470,7 @@ All of it is under **Settings → Security**, and none of it is forced on you. T
   `XRAY_TEST_BIN=/path/to/xray go test ./internal/xray -v`
 - **Runs in CI (workflow `test`):** the `store` and `web` tests with the real SQLite (`modernc.org/sqlite`). In this version's build environment the same tests were run and passed with a replacement driver over the system libsqlite3 and a real Xray; the project's own driver could not be downloaded there.
 - **The 2.6.0 security package (run):** TOTP against the RFC 6238 vectors, login with and without a code, replay refusal, recovery codes, the guess limit, the allowlist on the raw TCP connection and on HTTP, bind, the separate subscription domain and certificate, the Iran block with a real Xray (`.ir` and Iranian IP traffic is blocked, `example.com` is not) and its arrival at a node agent. Each test was checked by breaking the code on purpose and seeing it fail.
+- **New menu and test account (2.11.0, run):** the whole path with the real binary, a real Xray and a simulated Telegram, on an updated 2.10.0 database; backup and restore. The SSL script was tested with a stand-in `acme.sh`, not against the real Let's Encrypt.
 - **Sellers (2.10.0, run):** the whole path with the real binary, a real Xray and a simulated Telegram, on an updated 2.9.0 database.
 - **Not run on any real server or Telegram:** sellers and the receipts channel (a real channel and a real forward), the security package (real browser, real AWS and Cloudflare, issuing a real certificate for the subscription domain), a node on a real second server, a test link from the phone of a real user in Iran (and whether the operator is guessed correctly), a real browser, the mini app inside Telegram, `setChatMenuButton`, fetching `client_id` from Cloudflare's API, the device limit with several real IPs, and the install scripts on a real server (`shellcheck` is clean).
   Before real sales, test the whole flow once on a trial VPS (install → create an inbound/user → buy with the bot and the mini app → backup/restore).

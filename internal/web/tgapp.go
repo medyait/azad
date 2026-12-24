@@ -179,6 +179,7 @@ type tgService struct {
 	Expiry     int64  `json:"expiry"`
 	IPLimit    int    `json:"ipLimit"`
 	SubURL     string `json:"subUrl"`
+	Trial      bool   `json:"trial"`
 }
 
 func (s *Server) tgMy(w http.ResponseWriter, r *http.Request) {
@@ -194,7 +195,7 @@ func (s *Server) tgMy(w http.ResponseWriter, r *http.Request) {
 			continue // one service per customer: the other locations are in the same subscription
 		}
 		out = append(out, tgService{ID: c.ID, Active: xray.Eligible(c, now), TotalBytes: c.TotalBytes, Used: c.Used(),
-			Expiry: c.Expiry, IPLimit: c.IPLimit, SubURL: s.Svc.SubURL(c.SubID)})
+			Expiry: c.Expiry, IPLimit: c.IPLimit, SubURL: s.Svc.SubURL(c.SubID), Trial: c.Trial})
 	}
 	writeJSON(w, 200, out)
 }
@@ -239,7 +240,7 @@ func (s *Server) tgOrder(w http.ResponseWriter, r *http.Request) {
 			fail(w, 429, err)
 			return
 		}
-		if errors.Is(err, service.ErrPlanTooSmall) {
+		if errors.Is(err, service.ErrPlanTooSmall) || errors.Is(err, service.ErrTrialRenew) {
 			fail(w, 400, err)
 			return
 		}

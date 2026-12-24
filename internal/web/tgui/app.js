@@ -99,7 +99,7 @@ function Service({s,onRenew}){
     <div class="row sp"><span>${t('exp')}</span><span>${left===null?t('never'):left>=0?html`<span class="ltr">${new Date(s.expiry*1000).toISOString().slice(0,10)}</span> · ${left} ${t('daysLeft')}`:t('expired')}</span></div>
     <label>${t('link')}</label>
     <div class="row"><input readonly class="ltr" value=${s.subUrl} onFocus=${e=>e.target.select()} style="flex:1"/><button onClick=${()=>copy(s.subUrl)}>${t('copy')}</button></div>
-    <div class="row" style="margin-top:10px"><button onClick=${showQR}>${t('qr')}</button><button class="pri" onClick=${()=>onRenew(s.id)}>${t('renew')}</button></div>
+    <div class="row" style="margin-top:10px"><button onClick=${showQR}>${t('qr')}</button>${!s.trial&&html`<button class="pri" onClick=${()=>onRenew(s.id)}>${t('renew')}</button>`}</div>
     ${qr&&html`<img class="qr" src=${qr} alt="QR"/>`}
   </div>`;
 }

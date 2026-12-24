@@ -138,15 +138,16 @@ cmd_ssl() {  # ssl --domain D [--sub] [--email E] [--cf-token T | env CF_TOKEN] 
   local issue_args=(--standalone --httpport 80)
   [ "$LISTEN_V6" -eq 0 ] || issue_args+=(--listen-v6)
   if [ -n "$cftoken" ]; then export CF_Token="$cftoken"; issue_args=(--dns dns_cf); fi
-  "$acme" --issue -d "$domain" "${issue_args[@]}" --keylength ec-256 --log "$acmelog" || {
-    # exit code 2 = "not due for renewal yet" — fine if the cert already exists
-    if [ ! -s "$HOME/.acme.sh/${domain}_ecc/fullchain.cer" ]; then
-      red "---- last lines of $acmelog ----"; tail -n 25 "$acmelog" >&2 || true
-      ylw "Common causes: (1) port 80 blocked by the cloud firewall / Security Group / provider panel, or by iptables on the server (run: azad doctor);"
-      ylw "(2) DNS A record not pointing here yet, or a wrong AAAA record; (3) Let's Encrypt rate limit after several failed tries (wait ~1 hour)."
-      die "certificate issue failed"
-    fi
-  }
+  local rc=0
+  "$acme" --issue -d "$domain" "${issue_args[@]}" --keylength ec-384 --log "$acmelog" || rc=$?
+  # 2 = acme.sh kept the certificate it already has (not due yet). After any other failure its folder can hold
+  # a new key beside the old certificate, so nothing is installed and the server keeps the pair it is using.
+  if [ "$rc" -ne 0 ] && { [ "$rc" -ne 2 ] || [ ! -s "$HOME/.acme.sh/${domain}_ecc/fullchain.cer" ]; }; then
+    red "---- last lines of $acmelog ----"; tail -n 25 "$acmelog" >&2 || true
+    ylw "Common causes: (1) port 80 blocked by the cloud firewall / Security Group / provider panel, or by iptables on the server (run: azad doctor);"
+    ylw "(2) DNS A record not pointing here yet, or a wrong AAAA record; (3) Let's Encrypt rate limit after several failed tries (wait ~1 hour)."
+    die "certificate issue failed"
+  fi
   mkdir -p "$CERT_DIR"; chmod 700 "$CERT_DIR"
   # --sub keeps a second pair for the subscription domain, so the panel's domain never shows up on what customers meet.
   local crt="$CERT_DIR/fullchain.pem" key="$CERT_DIR/privkey.pem"

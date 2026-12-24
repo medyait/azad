@@ -4,6 +4,19 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-24
+
+### Added
+- **New bot menu:** buy (green button), my services, renew, prices, installation guides, support.
+- **Service card** with time left, traffic left and state, the QR, the single configs and a link to the guides.
+- **Installation guides** for Android, iOS, Windows and other devices, editable in the panel.
+- **Free test account** (off by default): 500 MB and 24 hours, once per Telegram account, at most 10 a day; all three limits can be changed. It cannot be renewed, sends no reminders, does not make the person a customer and is deleted three days after it ends.
+
+### Fixed
+- `azad ssl` failed on a new certificate: current `acme.sh` no longer issues `ec-256` keys without `--force`. It now asks for `ec-384`.
+- `azad ssl` installs nothing when issuing fails, so a failed renewal cannot put a new key beside an old certificate.
+- Saving the edit form of a user moved its expiry to the end of that day and rounded its traffic limit, even when neither field was touched.
+
 ## [2.10.0] - 2026-12-23
 
 ### Added

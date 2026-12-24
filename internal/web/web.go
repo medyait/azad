@@ -23,6 +23,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"azad/internal/auth"
 	"azad/internal/brand"
@@ -693,6 +694,7 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		c.IPLimit = s.St.SettingInt("default_ip_limit", 0)
 	}
 	c.ID, c.Up, c.Down, c.Shared = 0, 0, 0, false // a shared quota only comes from a plan with locations
+	c.Trial = false                               // test accounts are only made by the bot
 	if err := s.Svc.CreateClient(&c); err != nil {
 		if errors.Is(err, service.ErrEmailTaken) || strings.Contains(err.Error(), "UNIQUE") {
 			fail(w, 409, errors.New("email already exists"))
@@ -737,6 +739,12 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	}
 	if old.TotalBytes != cur.TotalBytes {
 		s.St.ClearNotice(cur.ID, "q80") // a new quota gets its own 80% warning
+	}
+	if cur.Trial && (old.TotalBytes != cur.TotalBytes || old.Expiry != cur.Expiry) {
+		if err := s.St.EndTrialMark(cur.ID); err != nil { // the owner made it a real service
+			fail(w, 500, err)
+			return
+		}
 	}
 	if cur.Shared {
 		// the limit, expiry and on/off belong to the customer: every location follows
@@ -1070,7 +1078,8 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key_file", "block_ir", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "backup_pass", "support_text", "adblock", "default_ip_limit",
 	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin", "trusted_proxies",
-	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns"}
+	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns",
+	"trial_enabled", "trial_mb", "trial_hours", "trial_daily", "tut_android", "tut_ios", "tut_windows", "tut_other"}
 
 // secretSettings are never sent back to the page; it only learns whether they are set ("<key>_set"). An empty value
 // in a save means "keep"; clearing one is asked for with "<key>_clear".
@@ -1078,7 +1087,10 @@ var secretSettings = []string{"bot_token", "backup_pass"}
 
 // sudoSettings decide who controls the panel, so changing one needs a fresh confirmation (see sudo).
 var sudoSettings = map[string]bool{"bot_token": true, "bot_admin_ids": true, "backup_pass": true, "backup_to_bot": true, "trusted_proxies": true, "tg_app_admin": true,
-	"bot_card_info": true} // the card number customers pay to
+	"bot_card_info": true, // the card number customers pay to
+	// who gets free traffic, and the install guides every customer is told to follow (with download addresses)
+	"trial_enabled": true, "trial_mb": true, "trial_hours": true, "trial_daily": true,
+	"tut_android": true, "tut_ios": true, "tut_windows": true, "tut_other": true}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
 
@@ -1103,6 +1115,11 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 		out[k] = ""
 	}
 	out["appUrl"] = s.Svc.AppURL() // read-only, shown so it can be checked
+	trial := s.Svc.TrialRules()    // show what is in force, also when never saved
+	out["trial_mb"], out["trial_hours"], out["trial_daily"] = strconv.Itoa(trial.MB), strconv.Itoa(trial.Hours), strconv.Itoa(trial.Daily)
+	for _, tt := range service.Tutorials {
+		out["tut_"+tt.Key+"_default"] = tt.Text
+	}
 	writeJSON(w, 200, out)
 }
 
@@ -1184,7 +1201,24 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			v = nv
-		case "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin":
+		case "trial_mb", "trial_hours", "trial_daily":
+			lo, hi := 1, service.TrialMaxDaily
+			switch k {
+			case "trial_mb":
+				lo, hi = service.TrialMinMB, service.TrialMaxMB
+			case "trial_hours":
+				lo, hi = service.TrialMinHours, service.TrialMaxHours
+			}
+			if n, err := strconv.Atoi(v); err != nil || n < lo || n > hi {
+				fail(w, 400, fmt.Errorf("%s must be a number from %d to %d", k, lo, hi))
+				return
+			}
+		case "tut_android", "tut_ios", "tut_windows", "tut_other":
+			if utf8.RuneCountInString(v) > service.MaxTutorial {
+				fail(w, 400, fmt.Errorf("an install guide can be at most %d characters", service.MaxTutorial))
+				return
+			}
+		case "trial_enabled", "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin":
 			if v != "1" {
 				v = "0"
 			}

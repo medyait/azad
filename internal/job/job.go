@@ -40,6 +40,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 		case <-tick.C:
 			tr.Flush(st) // traffic is sampled every few seconds by the tracker and written here in batches
 			enforce(st, svc)
+			svc.PurgeTrials(time.Now())
 			nt.Scan(time.Now())
 			watchNodes(st, nt, started, time.Now())
 			xm.TrimLog()
@@ -192,7 +193,11 @@ func enforce(st *store.Store, svc *service.Service) {
 			continue
 		}
 		if c.TgUserID != 0 && svc.Notify != nil && (!c.Shared || c.Lead) {
-			svc.Notify(c.TgUserID, "⚠️ حجم یا زمان سرویس شما به پایان رسید. برای ادامه از منوی «سرویس‌های من» تمدید کنید.")
+			msg := "⚠️ حجم یا زمان سرویس شما به پایان رسید. برای ادامه از منوی «سرویس‌های من» تمدید کنید."
+			if c.Trial {
+				msg = "🧪 اکانت تست شما تمام شد. اگر راضی بودید، از منو «خرید سرویس جدید» را بزنید: /menu"
+			}
+			svc.Notify(c.TgUserID, msg)
 		}
 	}
 }

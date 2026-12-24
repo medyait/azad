@@ -107,7 +107,7 @@ choose_mode() {
   [ -z "$old_panel" ] || { def=2; ylw "     (this server is already a node of $old_panel)"; }
   while :; do
     ask '\033[36m' "Choose 1 or 2 [$def]: "
-    ans=$(printf '%s' "${REPLY:-$def}" | tr 'A-Z' 'a-z')
+    ans=$(printf '%s' "${REPLY:-$def}" | tr '[:upper:]' '[:lower:]')
     case "$ans" in 1|panel) return 0;; 2|node) break;; *) ylw "Type 1 for a panel or 2 for a node.";; esac
   done
   echo
@@ -404,7 +404,7 @@ if [ "$UPDATE" -eq 0 ]; then
       if [ -z "$BOT_TOKEN" ]; then ask '\033[33m' "Telegram Bot Token (optional): "; BOT_TOKEN=$REPLY; fi
       if [ -z "$ADMIN_IDS" ]; then ask '\033[33m' "Telegram admin numeric ID(s), comma-separated (optional): "; ADMIN_IDS=$REPLY; fi
     else
-      [ -n "$USERNAME" ] || USERNAME=admin
+      [ -n "$USERNAME" ] || USERNAME="admin"
       [ -n "$PASSWORD" ] || { PASSWORD=$(rand_str 18); GEN_PASS=1; }
     fi
     [[ "$SUB_PATH" == /* ]] || SUB_PATH="/$SUB_PATH"

@@ -69,7 +69,7 @@ func gb(b int64) string { return strconv.FormatFloat(float64(b)/(1<<30), 'f', 2,
 func (n *Notifier) Scan(now time.Time) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	cs, err := n.St.Clients("enable=1 AND tg_user_id<>0")
+	cs, err := n.St.Clients("enable=1 AND tg_user_id<>0 AND trial=0")
 	if err != nil {
 		return
 	}

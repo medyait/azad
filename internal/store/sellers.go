@@ -179,13 +179,13 @@ func (s *Store) SellerCustomers(sellerID int64) ([]SellerCustomer, error) {
 // HasHistory reports whether a Telegram user already had a service or a delivered order here.
 func (s *Store) HasHistory(tg int64) (bool, error) {
 	var n int
-	err := s.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM clients WHERE tg_user_id=?)+(SELECT COUNT(*) FROM orders WHERE tg_user_id=? AND status IN('delivered','review','processing'))`, tg, tg).Scan(&n)
+	err := s.DB.QueryRow(`SELECT (SELECT COUNT(*) FROM clients WHERE tg_user_id=? AND trial=0)+(SELECT COUNT(*) FROM orders WHERE tg_user_id=? AND status IN('delivered','review','processing'))`, tg, tg).Scan(&n)
 	return n > 0, err
 }
 
 // sellerOwns is the one rule for what a seller may see: accounts made from the own wallet, and the services of
 // the customers bound to the seller.
-const sellerOwns = "(seller_id=? OR (tg_user_id<>0 AND tg_user_id IN (SELECT tg_user_id FROM seller_customers WHERE seller_id=?)))"
+const sellerOwns = "trial=0 AND (seller_id=? OR (tg_user_id<>0 AND tg_user_id IN (SELECT tg_user_id FROM seller_customers WHERE seller_id=?)))"
 
 // SellerClients lists the services a seller may see, one row per customer service (the lead row of a group).
 func (s *Store) SellerClients(sellerID int64) ([]Client, error) {
