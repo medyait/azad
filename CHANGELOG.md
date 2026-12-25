@@ -4,6 +4,17 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-25
+
+### Added
+- More Google names in the suggested SNI list: `dl.google.com`, `drive.google.com`, `www.gstatic.com`, `fonts.gstatic.com`, `fonts.googleapis.com` and `www.googletagmanager.com`, next to `www.google.com` and `apps.google.com`.
+
+### Changed
+- "Find a good target" lists every site that works, fastest first, in a box that scrolls. It showed the eight fastest only, so a slower site such as Google was never offered.
+
+### Removed
+- Iranian sites are no longer offered anywhere: the "Add Iranian sites" buttons of the SNI test and of test links are gone. One typed by hand is still tagged, warned about and never contacted by the server in a team test.
+
 ## [2.14.0] - 2026-12-25
 
 ### Added

@@ -317,12 +317,13 @@ var Candidates = []string{
 	"www.lenovo.com", "www.dell.com", "www.hp.com", "www.ibm.com", "www.adobe.com", "www.mozilla.org",
 	"addons.mozilla.org", "www.speedtest.net", "www.bing.com", "www.yahoo.com", "www.ebay.com", "www.tesla.com",
 	"github.com", "www.cloudflare.com", "www.qualcomm.com", "www.spotify.com", "www.zoom.us", "www.salesforce.com",
-	"www.google.com", "apps.google.com",
+	"www.google.com", "apps.google.com", "dl.google.com", "drive.google.com", "www.gstatic.com",
+	"fonts.gstatic.com", "fonts.googleapis.com", "www.googletagmanager.com",
 }
 
-// IranSites are well-known Iranian sites for testing what opens inside Iran. They are not Reality candidates for a
-// server outside Iran: the name would point at an address the real site never uses, and a test from inside Iran
-// succeeds because it reaches the real site, not this server. So they are never part of Candidates.
+// IranSites are well-known Iranian names. They are never suggested anywhere: the list only lets the panel
+// recognise one a person typed, to tag it, to warn about it and to keep this server from contacting it on a team
+// member's behalf. A server outside Iran cannot use such a name for Reality.
 var IranSites = []string{
 	"tapsi.ir", "snapp.ir", "digikala.com", "divar.ir", "torob.com", "www.aparat.com", "www.filimo.com", "www.alibaba.ir",
 }

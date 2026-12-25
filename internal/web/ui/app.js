@@ -412,8 +412,8 @@ function InboundModal({i,onClose,onSaved}){
       <div class="sub" style="margin-top:4px">${t('scanHint')}</div>${nodeId>0&&html`<div class="sub warn">${t('nodeScanNote')}</div>`}
       ${res&&html`<${ScanCard} r=${res}/>`}
       ${found&&html`<div class="res"><div class="hd"><span>${t('found')} · ${found.list.length}/${found.scanned}</span><button class="btn ghost" onClick=${()=>setFound(null)}>✕</button></div>
-        ${found.list.length?html`<table class="tbl"><tbody>${found.list.map(r=>html`<tr key=${r.host+r.port}><td class="ltr">${r.host}</td><td class="ltr">${r.latencyMs} ms</td>
-          <td><span class="tag ok">TLS 1.3 · h2</span></td><td><button class="btn" onClick=${()=>pick(r)}>${t('useIt')}</button></td></tr>`)}</tbody></table>`:html`<div class="pad sub">${t('noneFound')}</div>`}</div>`}
+        ${found.list.length?html`<div class="found-list"><table class="tbl"><tbody>${found.list.map(r=>html`<tr key=${r.host+r.port}><td class="ltr">${r.host}</td><td class="ltr">${r.latencyMs} ms</td>
+          <td><span class="tag ok">TLS 1.3 · h2</span></td><td><button class="btn" onClick=${()=>pick(r)}>${t('useIt')}</button></td></tr>`)}</tbody></table></div>`:html`<div class="pad sub">${t('noneFound')}</div>`}</div>`}
       <label>${t('sni')}</label><input class="ltr" value=${f.realitySni||''} onInput=${e=>{setSniMan(true);set('realitySni',e.target.value)}}/>`}
     ${tlsSec&&html`<div class=${'sub '+(h.domain?'':'warn')} style="margin-top:10px">${h.domain?t('domainIs')+h.domain:t('noDomain')}</div>`}
     <div style="margin-top:14px"><button class="btn ghost" onClick=${()=>setAdv(!adv)}>${adv?'▾':'▸'} ${t('advanced')}</button></div>
@@ -930,8 +930,7 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  myPass:'رمز من',oldPass:'رمز فعلی',newPass:'رمز جدید (حداقل ۸ حرف)',passChanged:'رمز عوض شد',
  sniIntro:'سرور روی AWS ـه و شبکه‌ی ایران رو نمیبینه. پس تست از مرورگر خودت و از همین شبکه‌ای که داخل ایران وصلی انجام میشه. سرور فقط چک میکنه که سایت TLS 1.3 و h2 داره یا نه.',
  sniCaveat:'سایتی که توی مرورگر تو باز شد یعنی روی شبکه‌ی تو بلاک نیست. ثابت نمیکنه Reality از این سرور با اون سایت وصل میشه. تست آخر همیشه وصل‌شدن واقعی با یک کلاینته.',
- sniNet:'شبکه یا اپراتور تو',sniNetPh:'مثلاً همراه اول، ایرانسل، مخابرات',sniList:'سایت‌ها (هر خط یکی، حداکثر ۴۰)',sniLoad:'گذاشتن لیست پیشنهادی',sniIranLoad:'افزودن سایت‌های ایرانی',irTag:'ایرانی',
-  sniIranNote:'سایت‌های ایرانی از داخل ایران تقریباً همیشه باز میشن، چون مستقیم به سرور خودشون می‌رسن. این نشون نمیده Reality روی سرور خارج از ایران با اون اسم کار می‌کنه.',
+ sniNet:'شبکه یا اپراتور تو',sniNetPh:'مثلاً همراه اول، ایرانسل، مخابرات',sniList:'سایت‌ها (هر خط یکی، حداکثر ۴۰)',sniLoad:'گذاشتن لیست پیشنهادی',irTag:'ایرانی',
   sniIranUse:'هشدار: این سایت ایرانیه. اگه سرور این اینباند خارج از ایرانه، اسم سایت با IP سرور نمی‌خونه و فیلترینگ راحت می‌فهمه.',
   rIran:'سایت ایرانی: برای سرور خارج از ایران مناسب نیست، اسم با IP سرور نمی‌خونه',
   ccLabel:'کشور (پرچم)',ccNone:'بدون پرچم',ccFromNode:'همون کشور نود',ccHint:'فقط پرچم کنار اسم سرور تو اپ مشتریه.',ccTop:'پرکاربرد',ccAll:'همه‌ی کشورها',
@@ -977,8 +976,7 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  myPass:'My password',oldPass:'Current password',newPass:'New password (8+ characters)',passChanged:'Password changed',
  sniIntro:'The server is on AWS and cannot see the network inside Iran. So the test runs in your own browser, from the network you are connected to in Iran. The server only checks that the site has TLS 1.3 and h2.',
  sniCaveat:'A site that opens in your browser is not blocked on your network. It does not prove that Reality from this server works with that site. The last test is always a real connection from a client app.',
- sniNet:'Your network or operator',sniNetPh:'e.g. MCI, Irancell, TCI',sniList:'Sites (one per line, max 40)',sniLoad:'Load the suggested list',sniIranLoad:'Add Iranian sites',irTag:'Iranian',
-  sniIranNote:'Iranian sites nearly always open from inside Iran, because the visitor reaches the site itself. That does not show Reality would work with that name on a server outside Iran.',
+ sniNet:'Your network or operator',sniNetPh:'e.g. MCI, Irancell, TCI',sniList:'Sites (one per line, max 40)',sniLoad:'Load the suggested list',irTag:'Iranian',
   sniIranUse:'Warning: this is an Iranian site. If this inbound runs outside Iran, the name does not match the server address and a censor can see that.',
   rIran:'Iranian site: not suited to a server outside Iran, the name does not match the server address',
   ccLabel:'Country (flag)',ccNone:'No flag',ccFromNode:'Same as the node',ccHint:'Only the flag next to the server name in the customer’s app.',ccTop:'Common',ccAll:'All countries',
@@ -1127,9 +1125,7 @@ function SniLinks(){
       <div><label>${t('sniLinkDays')}</label><select id="snilink-days" value=${days} onChange=${e=>setDays(e.target.value)}>${['1','3','7','14','30'].map(d=>html`<option key=${d} value=${d}>${d} ${t('sniLinkDaysN')}</option>`)}</select></div>
     </div>
     <label>${t('sniLinkSites')}</label><textarea id="snilink-sites" class="ltr" rows="3" value=${sites} placeholder=${t('sniLinkSitesPh')} onInput=${e=>setSites(e.target.value)}></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn pri" id="snilink-make" disabled=${busy} onClick=${make}>${t('sniLinkMake')}</button>
-      <button class="btn" id="snilink-iran" onClick=${()=>{const own=sites.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean),ir=L.iranSites||[];
-        const base=(own.length?own:L.candidates||[]).filter(x=>!ir.includes(x));setSites([...base.slice(0,(L.max||40)-ir.length),...ir].join('\n'))}}>${t('sniIranLoad')}</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="snilink-make" disabled=${busy} onClick=${make}>${t('sniLinkMake')}</button></div>
     <div class="sub" style="margin-top:8px">${t('sniLinkProxy')}</div>
     ${links.length?html`<div style="margin-top:10px;display:grid;gap:8px">${links.map(l=>html`<div class="card" key=${l.id} style="padding:10px;display:grid;gap:6px">
       <div class="row" style="justify-content:space-between"><b><bdi>${l.label}</bdi></b>${stTag(l)}</div>
@@ -1185,9 +1181,7 @@ function SniPage(){
     <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${run} onClick=${start}>${t('sniRun')}</button>
       ${run&&html`<button class="btn bad" onClick=${()=>{stop.current=true}}>${t('sniStop')}</button>`}
       <button class="btn" disabled=${run} onClick=${()=>setTxt(S.candidates.slice(0,SNI_MAX).join('\n'))}>${t('sniLoad')}</button>
-      <button class="btn" id="sni-iran" disabled=${run} onClick=${()=>setTxt([...new Set([...sites(),...(S.iranSites||[])])].slice(0,SNI_MAX).join('\n'))}>${t('sniIranLoad')}</button>
       ${prog[1]>0&&html`<span class="sub">${prog[0]} / ${prog[1]} ${t('sniProg')}</span>`}</div>
-    <div class="sub" style="margin-top:6px">${t('sniIranNote')}</div>
     ${prog[1]>0&&html`<div class="bar"><i style=${'width:'+(prog[1]?prog[0]/prog[1]*100:0)+'%'}></i></div>`}</div>
   <div class="card" style="margin-top:12px"><b>${t('sniMine')}</b>
     ${S.mine&&S.mine.length?html`<div style="margin-top:8px"><${SniTable} rows=${S.mine} owner=${false} reals=${[]} iran=${S.iranSites}/></div>`:html`<div class="sub" style="padding:10px 0">${t('sniNoRes')}</div>`}</div>

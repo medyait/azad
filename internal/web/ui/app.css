@@ -65,6 +65,7 @@ textarea:focus{outline:2px solid var(--pri);outline-offset:-1px}
 .preset.opt.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 12%,var(--card2))}
 .fgrid{display:grid;gap:0 12px;grid-template-columns:1fr 1fr}@media(max-width:560px){.fgrid{grid-template-columns:1fr}}
 .res{border:1px solid var(--bd);border-radius:10px;margin-top:10px;overflow:hidden}
+.found-list{max-height:320px;overflow:auto}
 .res .hd{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--card2);font-weight:600}
 .res dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;padding:10px 12px}
 .res dt{color:var(--mut)}.res dd{margin:0;word-break:break-all}.res .pad,.pad{padding:8px 12px}

@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.14.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.15.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -116,7 +116,14 @@ guess that needs a real measurement first.
   the panel to collect addresses from every node all the time and hand the decision back. Not tested with real
   phones; the Hiddify steps come from its own documentation and were not tried in the app.
 
-## Planned for 2.15
+## Done in 2.15: Google in the suggested sites
+
+- More Google names, every working target listed, no Iranian site suggested.
+- Still open: none of the new names was probed from the AWS server or from inside Iran. Reality forwards unknown
+  connections to the target, so a large shared front end (Google, a CDN) can be reached through the server by
+  anyone; Xray has a fallback speed limit (`limitFallbackUpload`/`Download`) that the panel does not set.
+
+## Planned for 2.16
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

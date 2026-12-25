@@ -24,11 +24,14 @@ func TestSuggestionsHoldNoIranianSiteAndNoDuplicate(t *testing.T) {
 			t.Fatalf("%s is offered as a Reality target", c)
 		}
 	}
-	if !slices.Contains(Candidates, "www.google.com") {
-		t.Fatal("google is missing")
+	for _, g := range []string{"www.google.com", "apps.google.com", "dl.google.com", "www.gstatic.com", "fonts.googleapis.com"} {
+		if !slices.Contains(Candidates, g) {
+			t.Fatalf("%s is missing", g)
+		}
 	}
-	if len(Candidates)+len(IranSites) > 40 {
-		t.Fatalf("both lists no longer fit one test: %d", len(Candidates)+len(IranSites))
+	// a test takes 40 sites (web.maxSNIDomains): the suggested list alone must fit, with room for one of your own
+	if len(Candidates) >= 40 {
+		t.Fatalf("the suggested list no longer fits one test: %d", len(Candidates))
 	}
 }
 

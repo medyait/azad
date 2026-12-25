@@ -110,6 +110,11 @@ func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
 
 var scanBusy sync.Mutex
 
+// findTargets probes the suggested sites from this server. A variable so a test needs no network.
+var findTargets = func(ctx context.Context) []scan.Result {
+	return (&scan.Scanner{Timeout: 4 * time.Second}).Many(ctx, scan.Candidates, "")
+}
+
 func (s *Server) realityScan(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Targets []string `json:"targets"`
@@ -145,8 +150,9 @@ func (s *Server) realityScan(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 40*time.Second)
 	defer cancel()
 	if in.Find {
-		rs := (&scan.Scanner{Timeout: 4 * time.Second}).Many(ctx, scan.Candidates, "")
-		writeJSON(w, 200, map[string]any{"results": scan.Rank(rs, 8), "scanned": len(rs)})
+		rs := findTargets(ctx)
+		// every usable one, fastest first: a short "best of" hid sites the owner was looking for
+		writeJSON(w, 200, map[string]any{"results": scan.Rank(rs, 0), "scanned": len(rs)})
 		return
 	}
 	sni := ""

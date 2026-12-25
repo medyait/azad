@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.14.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.15.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -135,7 +135,7 @@ scripts/sign-release.sh sign v2.9.0
 - هر تغییر مدیرها و هر ورود در **لاگ فعالیت** ثبت می‌شود. حساب‌های قدیمی که دسترسی «تأیید خریدها» داشتند، با اولین اجرای نسخهٔ جدید آن را از دست می‌دهند.
 - مینی‌اپ فقط برای مدیر اصلی است. رمز مدیر اصلی که عوض شود، همه از جمله مدیرها خارج می‌شوند.
 - **تست SNI (پنل ← تست SNI):** سرور روی AWS است و شبکهٔ ایران را نمی‌بیند؛ پس هر مدیری که داخل ایران است سایت‌ها را از مرورگر خودش تست می‌کند (هر سایت ۳ بار، زمان تا اولین پاسخ). سرور فقط TLS 1.3 و h2 را بررسی می‌کند. مدیر اصلی نتیجه‌ها را کنار هم می‌بیند و بهترین را با یک دکمه در اینباند Reality می‌گذارد. بازشدن سایت در مرورگر یعنی روی آن شبکه بلاک نیست؛ ثابت نمی‌کند Reality از این سرور با آن سایت وصل می‌شود. تست آخر همیشه وصل‌شدن واقعی با یک کلاینت است.
-- **گوگل و سایت‌های ایرانی (از ۲٫۱۳٫۰):** `www.google.com` و `apps.google.com` در لیست پیشنهادی هستند. سایت‌های ایرانی (تپسی، اسنپ، دیجی‌کالا و چند تای دیگر) دکمهٔ جدا دارند و **هدف Reality برای سرور خارج از ایران نیستند**: از داخل ایران تقریباً همیشه باز می‌شوند چون به سرور خودشان می‌رسند، و اسم‌شان با IP سرور تو نمی‌خواند. در جدول نتیجه برچسب «ایرانی» دارند، در گزارش تلگرام آخر می‌آیند و سرور در تست تیم به آن‌ها وصل نمی‌شود. اسکن دستی در فرم اینباند وصل می‌شود و هشدار می‌دهد.
+- **سایت‌های پیشنهادی (از ۲٫۱۵٫۰):** چند نام گوگل (`www.google.com`، `dl.google.com`، `www.gstatic.com` و چند تای دیگر) در لیست هست و «پیدا کردن مقصد» همهٔ سایت‌های سالم را نشان می‌دهد. سایت ایرانی هیچ‌جا پیشنهاد نمی‌شود؛ اگر دستی بنویسی هشدار می‌گیری. دو نکته دربارهٔ گوگل: IP سرور AWS تو با اسم گوگل نمی‌خواند و فیلترینگ می‌تواند این را ببیند؛ و Reality هر اتصال ناشناس را به مقصد می‌فرستد، پس با مقصد گوگل هر کسی که IP سرور را پیدا کند می‌تواند از آن به سایت‌های دیگر گوگل هم وصل شود و ترافیک تو را مصرف کند.
 - برای اجرای تست، CSP پنل `connect-src https:` را هم دارد (اسکریپت‌ها هنوز فقط `'self'`).
 - **لینک تست برای کاربر داخل ایران (پنل ← تست SNI ← «لینک تست»):** یک اسم و مدت اعتبار می‌دهی و لینک می‌سازی. «کپی پیام برای ارسال» یک پیام آماده با لینک می‌دهد. کسی که داخل ایران است لینک را باز می‌کند و فقط دکمهٔ «شروع تست» را می‌زند؛ حساب و رمز نمی‌خواهد. نتیجه با **تاریخ و ساعت و اپراتور** در جدول «آخرین تست‌ها» می‌آید و یک پیام تلگرام هم برای مدیر اصلی می‌رود (تاریخ شمسی، وقت تهران، سه سایت برتر). هیچ‌چیز خودکار روی اینباند اعمال نمی‌شود؛ انتخاب و اعمال با خودت است.
 - **اپراتور از روی IP حدس زده می‌شود** (جدول رنج‌های IP ایران داخل خود برنامه است و آدرس کسی به سرویس دیگری نمی‌رود). تستر می‌تواند حدس را از یک فهرست اصلاح کند. حدس فقط حدس است: اپراتور مجازی یا اینترنت خانگی مشترک ممکن است فرق کند. اگر پنل پشت Cloudflare یا پروکسی است، آدرس آن را در تنظیمات «پروکسی‌های مورد اعتماد» بنویس؛ وگرنه IP همه یکی دیده می‌شود.
@@ -282,7 +282,7 @@ scripts/sign-release.sh sign v2.9.0
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.14.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
+**Current version: `v2.15.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -406,7 +406,7 @@ A service you switched off that still has volume and time cannot be switched bac
 - Every team change and every login goes to the **activity log**. Old accounts that had the "approve purchases" right lose it the first time the new version starts.
 - The mini app is for the owner only. When the owner's password changes, everyone including team members is logged out.
 - **SNI test (Panel → SNI test):** the server is on AWS and cannot see the network inside Iran, so a team member who is in Iran tests the sites from their own browser (each site 3 times, the time to the first response). The server only checks TLS 1.3 and h2. The owner sees the results side by side and puts the best one into the Reality inbound with one button. A site that opens in the browser means it is not blocked on that network; it does not prove that Reality from this server works with that site. The last test is always a real connection with a client.
-- **Google and Iranian sites (since 2.13.0):** `www.google.com` and `apps.google.com` are in the suggested list. Iranian sites (Tapsi, Snapp, Digikala and a few more) have their own button and are **not Reality targets for a server outside Iran**: from inside Iran they nearly always open, because the visitor reaches their own servers, and their names do not match your server address. They are tagged "Iranian" in the results, come last in the Telegram report, and the server does not connect to them during a team test. A manual scan in the inbound form does connect, and warns.
+- **Suggested sites (since 2.15.0):** several Google names (`www.google.com`, `dl.google.com`, `www.gstatic.com` and more) are in the list, and "Find a good target" shows every site that works. No Iranian site is suggested anywhere; one you type yourself gets a warning. Two things about Google: your AWS server address does not match a Google name, which a censor can see; and Reality passes every unknown connection on to the target, so with a Google target anyone who finds your server address can reach other Google sites through it and use your traffic.
 - For the test to run, the panel's CSP also has `connect-src https:` (scripts are still `'self'` only).
 - **Test link for someone in Iran (Panel → SNI test → "Test link"):** give a name and a lifetime and make a link. "Copy message to send" gives a ready message with the link. A person in Iran opens the link and only presses "Start test"; no account or password is needed. The result arrives with the **date, time and operator** in the "Latest tests" table, and a Telegram message goes to the owner (Persian date, Tehran time, the best three sites). Nothing is applied to an inbound automatically; choosing and applying is up to you.
 - **The operator is guessed from the IP** (the table of Iranian IP ranges is inside the program, and nobody's address is sent to another service). The tester can correct the guess from a list. It is only a guess: a virtual operator or a shared home connection may differ. If the panel is behind Cloudflare or a proxy, write its address under "trusted proxies" in Settings; otherwise every visitor looks like the same IP.
