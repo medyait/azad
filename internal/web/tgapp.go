@@ -194,7 +194,7 @@ func (s *Server) tgMy(w http.ResponseWriter, r *http.Request) {
 		if c.Shared && !c.Lead {
 			continue // one service per customer: the other locations are in the same subscription
 		}
-		out = append(out, tgService{ID: c.ID, Active: xray.Eligible(c, now), TotalBytes: c.TotalBytes, Used: c.Used(),
+		out = append(out, tgService{ID: c.ID, Active: xray.Eligible(c, now) && c.InboundID != 0, TotalBytes: c.TotalBytes, Used: c.Used(),
 			Expiry: c.Expiry, IPLimit: c.IPLimit, SubURL: s.Svc.SubURL(c.SubID), Trial: c.Trial})
 	}
 	writeJSON(w, 200, out)

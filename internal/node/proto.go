@@ -9,11 +9,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"sort"
+	"strconv"
+	"strings"
 
 	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/store"
+	warpconfig "azad/internal/warp"
 	"azad/internal/xray"
 )
 
@@ -40,6 +44,43 @@ type State struct {
 	// BlockIR is the panel's "refuse connections to Iran" switch. It is left out when off, so a panel that
 	// never turns it on sends exactly the state it always did.
 	BlockIR bool `json:"blockIr,omitempty"`
+	// Warp is set when some of this node's inbounds should leave through Cloudflare WARP.
+	Warp *Warp `json:"warp,omitempty"`
+}
+
+// Warp is a node's own WARP account (two servers cannot share one: WireGuard would follow whichever spoke last)
+// and the inbounds that go through it. The node uses it only after real traffic got through.
+type Warp struct {
+	Profile  string  `json:"profile"`
+	Inbounds []int64 `json:"inbounds"`
+}
+
+// WarpDir is where the panel keeps the account it made for a node, next to its database.
+func WarpDir(st *store.Store, node int64) string {
+	return filepath.Join(filepath.Dir(st.Path), "warp", "node-"+strconv.FormatInt(node, 10))
+}
+
+// warpFor is what the panel tells a node about WARP, or nil.
+func warpFor(st *store.Store, node int64, mine map[int64]bool) *Warp {
+	if st.Setting("warp_xray_enabled") != "1" {
+		return nil
+	}
+	var ids []int64
+	for _, raw := range strings.Split(st.Setting("warp_inbound_ids"), ",") {
+		if id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); err == nil && mine[id] {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	sort.Slice(ids, func(a, b int) bool { return ids[a] < ids[b] })
+	dir := WarpDir(st, node)
+	p, err := warpconfig.LoadWithAccount(filepath.Join(dir, "wgcf-profile.conf"), filepath.Join(dir, "wgcf-account.toml"))
+	if err != nil {
+		return nil // no account yet; the panel shows that next to the node
+	}
+	return &Warp{Profile: p.Wire(), Inbounds: ids}
 }
 
 // Hash identifies a State; the agent sends the hash it has and the panel answers only when it differs.
@@ -69,6 +110,7 @@ func Build(st *store.Store, n store.Node, now int64) (State, error) {
 	if len(mine) == 0 {
 		return out, nil
 	}
+	out.Warp = warpFor(st, n.ID, mine)
 	cs, err := st.Clients("")
 	if err != nil {
 		return out, err
@@ -94,6 +136,7 @@ type Caps struct {
 	Update    bool   `json:"update"`              // can replace its own binary
 	UpdateWhy string `json:"updateWhy,omitempty"` // when it cannot: the reason, from the agent's own check
 	Xray      bool   `json:"xray,omitempty"`      // can replace its Xray binary (2.9.0 and later)
+	Warp      bool   `json:"warp,omitempty"`      // can run WARP (2.12.0 and later)
 }
 
 // Health is the machine and agent side of a report: what the panel shows as the node's health.
@@ -102,6 +145,7 @@ type Health struct {
 	CoreRestarts int      `json:"coreRestarts"` // times the agent had to restart a dead or out-of-sync core since it started
 	Started      int64    `json:"started"`      // when this agent process started, unix seconds
 	Caps         Caps     `json:"caps"`
+	Warp         string   `json:"warp,omitempty"` // "", "testing", "on" or why it did not work
 }
 
 // UpdateOrder is the owner's request to install a version. ID names the request.

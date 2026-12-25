@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.11.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.12.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -93,7 +93,15 @@ guess that needs a real measurement first.
 - New bot menu, price list, service card with single configs, installation guides editable in the panel, a free test account (off by default), `azad ssl` with `ec-384`.
 - Still open: nothing has run against real Telegram or a real browser; `ec-384` has not been issued by the real Let's Encrypt from this code; several Telegram accounts can use up the daily test quota; the test quota is enforced by the 15-second job, so a fast line can pass 500 MB; `acme.sh` is fetched unpinned, which is how the `ec-256` break arrived without a release here.
 
-## Planned for 2.12
+## Done in 2.12: users on locations, WARP on nodes
+
+- The owner chooses each user's locations; deleting an inbound or node keeps the users; a WARP account per node,
+  tested by the node itself; `install.sh --remove-node`.
+- Still open: WARP has not run against real Cloudflare from this code (the port fallback was tested against a dead
+  endpoint only); no real second server; a location moved away loses at most the last few seconds of its node's
+  traffic; node WARP keys are not in the backup.
+
+## Planned for 2.13
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

@@ -36,6 +36,83 @@ type WarpReport struct {
 	Via         string   `json:"via,omitempty"` // the IPv4 address actually used for the endpoint
 	Log         string   `json:"log,omitempty"`
 	Ms          int64    `json:"ms"`
+	Port        int      `json:"port,omitempty"`       // the UDP port that answered
+	NoReserved  bool     `json:"noReserved,omitempty"` // it only answered without the reserved bytes
+	Tried       []string `json:"tried,omitempty"`      // what was tried, when nothing answered
+}
+
+// WarpPorts are the UDP ports Cloudflare documents for WARP's WireGuard endpoint. A provider or a firewall on the
+// way may drop one and let another through.
+var WarpPorts = []string{"2408", "500", "1701", "4500"}
+
+// warpAttempt is how long one port gets: the handshake is sent at once and repeated after five seconds.
+var warpAttempt = 7 * time.Second
+
+type warpCandidate struct {
+	port     string
+	reserved bool
+}
+
+// warpCandidates lists what to try, best first: what worked last time, the profile as it is, the same without the
+// reserved bytes, then the other documented ports.
+func (m *Manager) warpCandidates(port string) []warpCandidate {
+	var out []warpCandidate
+	seen := map[warpCandidate]bool{}
+	add := func(c warpCandidate) {
+		if c.port != "" && !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	if m.St != nil {
+		if p := m.St.Setting("warp_port"); validPort(p) {
+			add(warpCandidate{p, m.St.Setting("warp_no_reserved") != "1"})
+		}
+	}
+	add(warpCandidate{port, true})
+	add(warpCandidate{port, false})
+	for _, p := range WarpPorts {
+		add(warpCandidate{p, true})
+	}
+	return out
+}
+
+func validPort(p string) bool {
+	n, err := strconv.Atoi(p)
+	return err == nil && n > 0 && n < 65536
+}
+
+// tuneWarp applies the port (and the reserved choice) that last worked on this server.
+func (m *Manager) tuneWarp(p warpconfig.Profile) warpconfig.Profile {
+	if m.St == nil {
+		return p
+	}
+	if port := m.St.Setting("warp_port"); validPort(port) {
+		if host, _, err := net.SplitHostPort(p.Endpoint); err == nil {
+			p.Endpoint = net.JoinHostPort(host, port)
+		}
+	}
+	if m.St.Setting("warp_no_reserved") == "1" {
+		p.Reserved = nil
+	}
+	return p
+}
+
+// KeepWarpChoice stores what a successful test found, so the running core uses it. It reports whether it changed.
+func (m *Manager) KeepWarpChoice(rep WarpReport) bool {
+	if m.St == nil || !rep.OK || rep.Port == 0 {
+		return false
+	}
+	port, nores := strconv.Itoa(rep.Port), ""
+	if rep.NoReserved {
+		nores = "1"
+	}
+	if m.St.Setting("warp_port") == port && m.St.Setting("warp_no_reserved") == nores {
+		return false
+	}
+	_ = m.St.SetSetting("warp_port", port)
+	_ = m.St.SetSetting("warp_no_reserved", nores)
+	return true
 }
 
 // traceTargets: Cloudflare's trace page names the egress IP and tells whether the request came through
@@ -63,12 +140,66 @@ func (m *Manager) TestWarp(ctx context.Context, p warpconfig.Profile) WarpReport
 	if pinned.Endpoint != p.Endpoint {
 		rep.Via = pinned.Endpoint
 	}
-	rep = m.probe(ctx, pinned.XrayOutbound("warp"), traceTargets, rep)
+	rep = m.tryWarp(ctx, pinned, traceTargets, rep)
 	if rep.OK && rep.Warp != "on" && rep.Warp != "plus" {
 		rep.OK, rep.Step = false, "tunnel"
 		rep.Error = fmt.Sprintf("traffic got out, but Cloudflare says it did not use WARP (warp=%s)", rep.Warp)
 	}
 	return rep
+}
+
+// tryWarp probes one candidate after another until one carries traffic. When none does, the report of the
+// profile's own setting is returned, with the list of what else was tried.
+func (m *Manager) tryWarp(ctx context.Context, p warpconfig.Profile, targets []string, rep WarpReport) WarpReport {
+	host, port, err := net.SplitHostPort(p.Endpoint)
+	if err != nil {
+		return m.probe(ctx, p.XrayOutbound("warp"), targets, rep)
+	}
+	var first *WarpReport
+	var tried []string
+	t0 := time.Now()
+	for _, c := range m.warpCandidates(port) {
+		if first != nil && ctx.Err() != nil {
+			break
+		}
+		if !c.reserved && len(p.Reserved) == 0 {
+			continue // there are none to leave out
+		}
+		q := p
+		q.Endpoint = net.JoinHostPort(host, c.port)
+		label := "udp/" + c.port
+		if !c.reserved {
+			q.Reserved = nil
+			label += " without reserved"
+		}
+		one, cancel := context.WithTimeout(ctx, warpAttempt)
+		r := m.probe(one, q.XrayOutbound("warp"), targets[:1], rep)
+		cancel()
+		if r.OK {
+			if full := m.probe(ctx, q.XrayOutbound("warp"), targets, rep); full.OK {
+				r = full
+			}
+			r.Port, _ = strconv.Atoi(c.port)
+			r.NoReserved = !c.reserved
+			r.Ms = time.Since(t0).Milliseconds()
+			if c.port != port {
+				r.Via = q.Endpoint
+			}
+			return r
+		}
+		if r.Step != "tunnel" {
+			return r // the core itself does not start: another port would not change that
+		}
+		tried = append(tried, label)
+		if first == nil {
+			first = &r
+		}
+	}
+	if first == nil {
+		return m.probe(ctx, p.XrayOutbound("warp"), targets, rep)
+	}
+	first.Tried, first.Ms = tried, time.Since(t0).Milliseconds()
+	return *first
 }
 
 func freePort() (int, error) {
@@ -268,4 +399,4 @@ func (m *Manager) pinWarp(p warpconfig.Profile) warpconfig.Profile {
 }
 
 // PinWarp is pinWarp for other packages (the system tunnel config).
-func (m *Manager) PinWarp(p warpconfig.Profile) warpconfig.Profile { return m.pinWarp(p) }
+func (m *Manager) PinWarp(p warpconfig.Profile) warpconfig.Profile { return m.tuneWarp(m.pinWarp(p)) }

@@ -292,20 +292,26 @@ func (m *Manager) buildBase() ([]byte, error) {
 	}
 	inbs, clients = LocalOnly(inbs, clients)
 	cert, key := m.St.PublicCert() // TLS inbounds use the certificate customers meet, not the panel's own
+	routes := map[int64]bool{}
 	if m.St.Setting("warp_xray_enabled") == "1" {
+		for _, raw := range strings.Split(m.St.Setting("warp_inbound_ids"), ",") {
+			if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
+				routes[id] = true
+			}
+		}
+	}
+	here := false // WARP is only set up when an inbound of this server goes through it
+	for _, i := range inbs {
+		here = here || i.Enable && routes[i.ID]
+	}
+	if here {
 		dataDir := m.Dir // the same data directory the panel keeps the WARP files in
 		profilePath := filepath.Join(dataDir, "warp", "wgcf-profile.conf")
 		profile, err := warpconfig.LoadWithAccount(profilePath, filepath.Join(dataDir, "warp", "wgcf-account.toml"))
 		if err != nil {
 			return nil, fmt.Errorf("WARP is enabled but its profile cannot be loaded: %w", err)
 		}
-		routes := map[int64]bool{}
-		for _, raw := range strings.Split(m.St.Setting("warp_inbound_ids"), ",") {
-			if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
-				routes[id] = true
-			}
-		}
-		profile = m.pinWarp(profile)
+		profile = m.tuneWarp(m.pinWarp(profile))
 		return BuildWithWarpRoutes(inbs, clients, cert, key, time.Now().Unix(), &profile, routes)
 	}
 	return Build(inbs, clients, cert, key, time.Now().Unix())

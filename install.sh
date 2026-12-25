@@ -8,6 +8,7 @@
 #   bash install.sh --restore /tmp/azad-backup.db.gz        # new server from a backup
 #   bash install.sh --update                                    # upgrade in place (auto-backup + rollback)
 #   bash install.sh --node-panel https://panel.example.com:2053/path --node-token TOKEN   # a node, not a panel
+#   bash install.sh --remove-node                              # take the node off this server again
 set -Eeuo pipefail
 
 REPO="${AZAD_REPO:-medyait/azad}"
@@ -19,7 +20,7 @@ RELEASE_KEYS=""
 
 VERSION=latest XRAY_VERSION=latest DOMAIN="" SUB_DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
 BOT_TOKEN="" ADMIN_IDS="" RESTORE="" UPDATE=0 NO_SSL=0 CF_TOKEN="${CF_TOKEN:-}"
-NODE_PANEL="" NODE_TOKEN="" NODE_INSECURE=0
+NODE_PANEL="" NODE_TOKEN="" NODE_INSECURE=0 REMOVE_NODE=0
 
 red()  { printf '\033[31m%s\033[0m\n' "$*" >&2; }
 cyn()  { printf '\033[36m%s\033[0m\n' "$*"; }
@@ -53,6 +54,7 @@ Options:
   --node-panel URL     install this server as a NODE of an existing panel (no panel, bot or database here);
   --node-token T       URL and token come from the panel's Nodes page. Run the same command again to update.
   --node-insecure      allow an http:// panel URL (only on a network you trust)
+  --remove-node        stop and delete the node on this server (service, files, token). Refused on a panel server.
 
   Run with no options at a keyboard and the installer asks whether this server is the panel or a node.
 U
@@ -68,6 +70,7 @@ while [ $# -gt 0 ]; do
     --admin-ids) ADMIN_IDS=$2; shift 2;;  --restore) RESTORE=$2; shift 2;;
     --cf-token) CF_TOKEN=$2; shift 2;;    --no-ssl) NO_SSL=1; shift;;           --update) UPDATE=1; shift;;
     --node-panel) NODE_PANEL=$2; shift 2;; --node-token) NODE_TOKEN=$2; shift 2;; --node-insecure) NODE_INSECURE=1; shift;;
+    --remove-node) REMOVE_NODE=1; shift;;
     -h|--help) usage; exit 0;;
     *) die "unknown option: $1 (try --help)";;
   esac
@@ -75,6 +78,26 @@ done
 
 [ "$(id -u)" -eq 0 ] || die "run as root (sudo -i)"
 command -v systemctl >/dev/null || die "systemd is required"
+
+# >>> remove-node
+# A panel server keeps its database in $DATA_DIR and shares $INSTALL_DIR with nothing else, so it is refused: the
+# node's files and the panel's would be the same files.
+remove_node() {
+  local nd=${NODE_DIR:-/etc/azad-node} unit=${NODE_UNIT:-/etc/systemd/system/azad-node.service}
+  [ ! -f "$DATA_DIR/azad.db" ] || die "this server runs a panel; --remove-node is only for node servers"
+  [ -d "$nd" ] || [ -f "$unit" ] || die "there is no Azad node on this server; nothing was removed"
+  systemctl disable --now azad-node >/dev/null 2>&1 || true
+  rm -f "$unit"
+  systemctl daemon-reload || true
+  rm -rf "$INSTALL_DIR" "$INSTALL_DIR.bak" "$nd"
+  grn "✔ the node is removed from this server. Delete it on the panel's Nodes page too, and close its inbound ports."
+}
+if [ "$REMOVE_NODE" -eq 1 ]; then
+  [ -z "$NODE_PANEL$NODE_TOKEN" ] && [ "$UPDATE" -eq 0 ] || die "--remove-node cannot be combined with install options"
+  remove_node
+  exit 0
+fi
+# <<< remove-node
 [ -z "$RESTORE" ] || [ -f "$RESTORE" ] || die "backup file not found: $RESTORE"
 [ -z "$PORT" ] || { [[ "$PORT" =~ ^[0-9]+$ ]] && [ "$PORT" -ge 1 ] && [ "$PORT" -le 65535 ]; } || die "invalid --port"
 [ -z "$SUB_PORT" ] || { [[ "$SUB_PORT" =~ ^[0-9]+$ ]] && [ "$SUB_PORT" -ge 1 ] && [ "$SUB_PORT" -le 65535 ]; } || die "invalid --sub-port"

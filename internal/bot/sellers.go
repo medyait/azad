@@ -264,6 +264,8 @@ func sellerError(err error) string {
 		return "این سرویس از مشتری‌های شما نیست."
 	case errors.Is(err, service.ErrUnlimited):
 		return "این سرویس محدودیت حجم ندارد."
+	case errors.Is(err, service.ErrNoLocation):
+		return "این سرویس فعلاً روی هیچ سروری نیست؛ به مدیر خبر بدهید."
 	case errors.Is(err, service.ErrSwitchedOff):
 		return "مدیر این سرویس را غیرفعال کرده است."
 	case errors.Is(err, service.ErrChanged):

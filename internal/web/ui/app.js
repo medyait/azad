@@ -7,11 +7,11 @@ const D={
  fa:{madeBy:'طراحی: سعید',ndHealth:'سلامت',ndRes:'منابع',ndVer:'نسخه',ndDisk:'دیسک',ndLoad:'لود',hOk:'سالم',hWarn:'هشدار',hBad:'مشکل',r_offline:'قطع است',r_core:'هستهٔ Xray بالا نیست',r_error:'خطا گزارش شده',r_disk:'دیسک پر است',r_mem:'رم پر است',r_load:'بار سیستم زیاد است',r_version:'نسخه با پنل فرق دارد',ndAgentUp:'آپ‌تایم عامل',ndRestarts:'ری‌استارت هسته',ndUpdate:'آپدیت',ndUpdateAll:'آپدیت نودهای قدیمی ({n})',ndOutdated:'قدیمی',ndUpPending:'در صف آپدیت…',ndUpDownloading:'در حال دانلود…',ndUpInstalling:'در حال نصب…',ndUpRestarting:'در حال ری‌استارت…',ndUpDone:'آپدیت شد',ndUpFailed:'آپدیت ناموفق:',ndUpAsked:'درخواست آپدیت فرستاده شد',ndUpConfirm:'نود {name} به نسخهٔ {v} آپدیت شود؟ عامل از ریلیز رسمی دانلود می‌کند، چک‌سام را می‌سنجد و سرویس نود چند ثانیه ری‌استارت می‌شود؛ کاربرهای همان نود لحظه‌ای قطع و وصل می‌شوند.',ndUpAllConfirm:'{n} نود به نسخهٔ {v} آپدیت شوند؟ هر نود چند ثانیه ری‌استارت می‌شود.',ndWhy_dev:'این پنل شمارهٔ نسخه ندارد (ساخت محلی)، پس نسخه‌ای برای نصب نیست.',ndWhy_offline:'نود آنلاین نیست.',ndWhy_same:'نود همین نسخه را دارد.',ndWhy_newer:'نسخهٔ نود از پنل جدیدتر است؛ اول پنل را آپدیت کن.',ndWhy_oldAgent:'عامل این نود قدیمی است (قبل از 2.5.0) و خودش را آپدیت نمی‌کند. دستور نصب همین صفحه را یک بار روی آن سرور اجرا کن.',ndWhy_readonly:'سرویس نود اجازهٔ نوشتن روی باینری را ندارد. دستور نصب همین صفحه را یک بار روی آن سرور اجرا کن.',ndWhy_busy:'آپدیت در جریان است.',loginBad:'نام کاربری یا رمز عبور اشتباه است',loginMany:'تلاش ناموفق زیاد بود؛ چند دقیقه بعد دوباره تلاش کنید',shared:'مشترک',sharedTip:'حجم و انقضا بین همهٔ لوکیشن‌های این مشتری مشترک است؛ ویرایش یکی روی همه اعمال می‌شود.',pLocs:'لوکیشن‌ها (هر خرید روی همه‌ی آن‌ها کلاینت می‌سازد)',pLocsHint:'اگر هیچ‌کدام انتخاب نشود، خرید روی اینباند پیش‌فرض یک کلاینت می‌سازد.',pLocsMany:'مشتری روی {n} لوکیشن کلاینت می‌گیرد، با یک لینک اشتراک و یک حجم مشترک. تمدید فقط همین لوکیشن‌ها را تمدید می‌کند.',pLocsOne:'مشتری فقط روی همین یک لوکیشن کلاینت می‌گیرد.',pLocsCol:'لوکیشن',pLocsDefault:'پیش‌فرض',thisServer:'همین سرور',offTag:'خاموش',sRoute:'مسیریابی در اشتراک',routeOn:'ارسال پروفایل مسیریابی همراه اشتراک',routeIr:'سایت‌ها و IPهای ایران مستقیم (بدون پراکسی)',routeAds:'بلاک تبلیغات',routeMal:'بلاک بدافزار، فیشینگ و استخراج‌گر ارز',routeDirect:'دامنه‌های اضافهٔ مستقیم',routeProxy:'دامنه‌های اضافهٔ همیشه از پراکسی',routeBlock:'دامنه‌های اضافهٔ بلاک',routeListHint:'هر خط یک دامنه (مثل shaparak.ir) یا geosite:نام. حداکثر ۱۰۰ مورد در هر لیست.',routeGeoIP:'آدرس geoip.dat',routeGeoSite:'آدرس geosite.dat',routeDns:'DNS داخلی برای نام‌های مستقیم',routeApps:'فقط Happ و INCY این پروفایل را از اشتراک می‌خوانند (طبق مستندات خودشان؛ روی برنامهٔ واقعی امتحان نشده). Hiddify، v2rayNG، Streisand و بقیه آن را نادیده می‌گیرند و مسیریابی را باید کاربر در خود برنامه تنظیم کند. فایل‌های geo را خود برنامه دانلود می‌کند، پس آدرسشان باید از داخل ایران باز شود.',dash:'داشبورد',inb:'اینباندها',plan:'پلن‌ها',ord:'سفارش‌ها',warp:'WARP',set:'تنظیمات',logout:'خروج',login:'ورود',user:'نام کاربری',pass:'رمز عبور',
   net:'ارتباط با سرور برقرار نشد',cancel:'انصراف',ok:'تأیید',xray:'Xray',running:'در حال اجرا',stopped:'متوقف',inbounds:'اینباندها',clients:'کاربران',
   active:'فعال',review:'سفارش در انتظار بررسی',up:'آپلود',down:'دانلود',restart:'ری‌استارت Xray',restartQ:'Xray ری‌استارت شود؟ اتصال کاربران چند ثانیه قطع میشود.',
-  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delInbQ:'این اینباند و همه‌ی کاربرانش حذف شود؟',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',saved:'ذخیره شد',enabled:'فعال'},
+  restarted:'Xray ری‌استارت شد',cpu:'CPU',ram:'RAM',disk:'فضای دیسک',load:'بار سیستم',cores:'هسته',free:'آزاد',speed:'سرعت شبکه',online:'کاربر آنلاین',uptime:'آپتایم سرور',xrayMem:'رم Xray',traffic:'ترافیک کل کاربران',theme:'تم',lang:'English',ads:'بلاک تبلیغات',adsHint:'دامنه‌های تبلیغاتی و ردیاب در سرور مسدود میشن و حجم کاربر مصرف نمیشه.',adOn:'بلاک تبلیغات روشن شد',adOff:'بلاک تبلیغات خاموش شد',sent:'ارسال / دریافت',usage:'مصرف کل',totInb:'تعداد اینباند',addInb:'افزودن اینباند',addCl:'افزودن کاربر',search:'جستجو',remark:'نام',port:'پورت',clientsC:'کاربران',expiry:'انقضا',edit:'ویرایش',del:'حذف',delClQ:'این کاربر حذف شود؟',save:'ذخیره',email:'ایمیل / نام',gb:'حجم (GB، ۰ = نامحدود)',days:'روز (۰ = بدون انقضا)',expDate:'تاریخ انقضا (خالی = نامحدود)',inbound:'اینباند',link:'لینک اتصال',sub:'لینک ساب‌اسکریپشن',copy:'کپی',copied:'کپی شد',noClients:'کاربری وجود ندارد',saved:'ذخیره شد',enabled:'فعال'},
  en:{madeBy:'Designed by Saeed',ndHealth:'Health',ndRes:'Resources',ndVer:'Version',ndDisk:'Disk',ndLoad:'Load',hOk:'Healthy',hWarn:'Warning',hBad:'Problem',r_offline:'offline',r_core:'Xray core is down',r_error:'an error was reported',r_disk:'disk is nearly full',r_mem:'memory is nearly full',r_load:'high system load',r_version:'version differs from the panel',ndAgentUp:'Agent uptime',ndRestarts:'Core restarts',ndUpdate:'Update',ndUpdateAll:'Update outdated nodes ({n})',ndOutdated:'outdated',ndUpPending:'Update queued…',ndUpDownloading:'Downloading…',ndUpInstalling:'Installing…',ndUpRestarting:'Restarting…',ndUpDone:'Updated',ndUpFailed:'Update failed:',ndUpAsked:'Update requested',ndUpConfirm:'Update node {name} to version {v}? The agent downloads the official release, checks its checksum, and the node service restarts for a few seconds; users on that node are cut off for a moment.',ndUpAllConfirm:'Update {n} nodes to version {v}? Each node restarts for a few seconds.',ndWhy_dev:'This panel has no release number (local build), so there is no version to install.',ndWhy_offline:'The node is not online.',ndWhy_same:'The node already runs this version.',ndWhy_newer:'The node is newer than the panel; update the panel first.',ndWhy_oldAgent:'This node\'s agent is from before 2.5.0 and cannot update itself. Run the install command from this page once on that server.',ndWhy_readonly:'The node\'s service may not write its own binary. Run the install command from this page once on that server.',ndWhy_busy:'An update is in progress.',loginBad:'Wrong username or password',loginMany:'Too many failed attempts; try again in a few minutes',shared:'shared',sharedTip:'One quota and expiry for all of this customer\'s locations; editing one applies to all.',pLocs:'Locations (a purchase makes a client on each)',pLocsHint:'With none ticked, a purchase makes one client on the default inbound.',pLocsMany:'The customer gets a client on {n} locations, one subscription link and one shared quota. A renewal covers only the locations they already have.',pLocsOne:'The customer gets a client on this one location only.',pLocsCol:'Locations',pLocsDefault:'default',thisServer:'this server',offTag:'off',sRoute:'Routing in the subscription',routeOn:'Send a routing profile with the subscription',routeIr:'Iranian sites and IPs go direct (no proxy)',routeAds:'Block advertising',routeMal:'Block malware, phishing and crypto-miners',routeDirect:'Extra domains: direct',routeProxy:'Extra domains: always through the proxy',routeBlock:'Extra domains: blocked',routeListHint:'One domain per line (like shaparak.ir) or geosite:name. At most 100 per list.',routeGeoIP:'geoip.dat address',routeGeoSite:'geosite.dat address',routeDns:'Domestic DNS for direct names',routeApps:'Only Happ and INCY read this profile from the subscription (per their own documentation; not tried in a real app). Hiddify, v2rayNG, Streisand and the rest ignore it, and the user has to set routing in the app. The app downloads the geo files itself, so those addresses must open from inside Iran.',dash:'Dashboard',inb:'Inbounds',plan:'Plans',ord:'Orders',warp:'WARP',set:'Settings',logout:'Log out',login:'Log in',user:'Username',pass:'Password',
   net:'Could not reach the server',cancel:'Cancel',ok:'OK',xray:'Xray',running:'Running',stopped:'Stopped',inbounds:'Inbounds',clients:'Clients',
   active:'active',review:'Orders awaiting review',up:'Upload',down:'Download',restart:'Restart Xray',restartQ:'Restart Xray? Clients disconnect for a few seconds.',
-  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delInbQ:'Delete this inbound and all of its clients?',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',saved:'Saved',enabled:'Enabled'}};
+  restarted:'Xray restarted',cpu:'CPU',ram:'RAM',disk:'Storage',load:'Load average',cores:'cores',free:'free',speed:'Network speed',online:'Users online',uptime:'Server uptime',xrayMem:'Xray memory',traffic:'Total user traffic',theme:'Theme',lang:'فارسی',ads:'Ad blocker',adsHint:'Ad and tracker domains are blocked on the server, so they never use client traffic.',adOn:'Ad blocker enabled',adOff:'Ad blocker disabled',sent:'Sent / Received',usage:'Total usage',totInb:'Total inbounds',addInb:'Add inbound',addCl:'Add client',search:'Search',remark:'Remark',port:'Port',clientsC:'Clients',expiry:'Expiry',edit:'Edit',del:'Delete',delClQ:'Delete this client?',save:'Save',email:'Email / name',gb:'Quota (GB, 0 = unlimited)',days:'Days (0 = no expiry)',expDate:'Expiry date (empty = never)',inbound:'Inbound',link:'Connection link',sub:'Subscription link',copy:'Copy',copied:'Copied',noClients:'No clients',saved:'Saved',enabled:'Enabled'}};
 Object.assign(D.fa,{adb:'بلاک تبلیغات',manage:'مدیریت',newInb:'اینباند جدید',editInb:'ویرایش اینباند',pickPreset:'نوع اتصال رو انتخاب کن. بقیه‌ی چیزها خودکار پر میشه.',recommended:'پیشنهادی',
  p_reality:'Reality',p_realityd:'سریع و بدون نیاز به دامنه یا گواهی SSL. برای بیشتر کاربرها همین بهترینه.',
  p_ws:'WebSocket + TLS',p_wsd:'پشت CDN (مثل Cloudflare) هم کار میکنه. دامنه و گواهی SSL لازم داره.',
@@ -68,7 +68,7 @@ Object.assign(D.fa,{rotLink:'لینک اشتراک جدید',rotQ:'یک لینک
  botOn:'ربات روشن',sNotify:'اعلان‌های تلگرام',nExpiry:'هشدار نزدیک شدن انقضا (۳ روز و ۱ روز مانده)',nQuota:'هشدار مصرف ۸۰٪ حجم',nBlocked:'اطلاع به کاربر وقتی دستگاه اضافه بلاک شد',nAdmin:'اعلان خطا به ادمین‌ها (خاموش شدن Xray، شکست بک‌آپ)',sApp:'مینی‌اپ تلگرام',appOn:'مینی‌اپ روشن',appUrl:'آدرس مینی‌اپ (به‌صورت خودکار روی دکمه‌ی منوی ربات گذاشته میشه)',appNeeds:'مینی‌اپ فقط با HTTPS کار می‌کنه. دامنه‌ی سرور و گواهی SSL رو تنظیم کن.',botToken:'توکن ربات',botAdmins:'ادمین‌ها: آیدی عددی یا @username (با کاما)',adminHint:'آیدی عددی رو با فرستادن /id به ربات می‌گیری. اگه @username بذاری، همین که اون اکانت یک پیام به ربات بده، آیدی عددی‌اش خودکار جایگزین میشه. هر ادمین باید یک بار در ربات Start بزنه، وگرنه تلگرام اجازه‌ی پیام دادن به ربات نمیده.',adminTest:'تست اتصال ادمین‌ها',adminTestSave:'اول تنظیمات رو ذخیره کن',tNoTok:'توکن ربات خالیه.',tBadTok:'تلگرام توکن رو رد کرد؛ توکن رو دوباره از BotFather بگیر.',tNet:'سرور به تلگرام وصل نمیشه.',tBot:'ربات',tNoAdm:'هیچ آیدی ادمینی ثبت نشده.',tOk:'پیام ارسال شد ✓',tNotStarted:'تلگرام می‌گه «chat not found»: این اکانت هنوز در ربات Start نزده یا آیدی اشتباهه. ربات رو باز کن، Start بزن و دوباره تست کن.',tBlocked:'این اکانت ربات رو بلاک کرده.',tDead:'این اکانت در تلگرام حذف شده.',tPending:'منتظر اولین پیام: از همین اکانت یک پیام به ربات بفرست تا آیدی عددی ذخیره بشه.',tOther:'خطا:',nChanges:'به مشتری خبر بده وقتی حجم، انقضا، فعال/غیرفعال، محدودیت دستگاه یا ریست مصرف سرویسش رو عوض می‌کنم',nAudit:'برای ادمین‌ها هم گزارش هر تغییر رو بفرست',wDead:'WARP روشنه ولی Xray بالا نیست:',wTest:'تست WARP',wOnAnyway:'با این حال روشن کن',wRepOk:'WARP از این سرور کار می‌کنه ✓',wRepBad:'WARP از این سرور کار نمی‌کنه',wIp:'IP خروجی',wLoc:'کشور',wStat:'وضعیت',wDns:'DNS از تونل',wMs:'مدت تست (ms)',wEp:'endpoint',wSt_endpoint:'سرور آدرس endpoint کلودفلر رو پیدا نمی‌کنه (DNS سرور).',wSt_config:'Xray کانفیگ WARP رو قبول نکرد.',wSt_start:'هسته‌ی تست بالا نیومد.',wSt_tunnel:'هیچ داده‌ای از تونل WARP برنگشت. اگه تو لاگ «network is unreachable» با آدرس IPv6 دیدی، سرور IPv6 نداره. معمولاً یکی از این‌هاست: UDP به پورت 2408 کلودفلر از این سرور بسته‌ست (فایروال سرور، Security Group یا Network ACL تو AWS)، کلودفلر این حساب یا IP سرور رو قبول نمی‌کنه، یا بایت‌های reserved حساب درست نیست. ساخت دوباره‌ی حساب فقط وقتی کمک می‌کنه که مشکل خود حساب باشه، نه شبکه. تا این تست موفق نشده WARP روشن نکن، وگرنه اینترنت کاربرهای مسیر WARP قطع میشه.',wRepWhy:'دلیل',trusted:'پراکسی‌های مورد اعتماد (IP یا CIDR، با کاما)',trustedHint:'فقط وقتی پنل رو پشت Cloudflare یا یک reverse proxy گذاشتی پر کن؛ مثلاً لیست https://www.cloudflare.com/ips رو اینجا بذار. وقتی درخواست از یکی از این آدرس‌ها بیاد، IP واقعی بازدیدکننده از هدر خونده میشه و محدودیت تلاش ناموفق لاگین برای هر نفر جدا حساب میشه. خالی بذاری، IP اتصال مستقیم استفاده میشه. اگه پنل مستقیم باز میشه، خالی بذار.',defInbound:'ID اینباند پیش‌فرض فروش',backupBot:'بکاپ روزانه برای ادمین‌ها',cardInfo:'اطلاعات پرداخت (شماره کارت و ...)',support:'متن پشتیبانی',
  restartNeed:'برای اعمال این تغییرها پنل باید ری‌استارت بشه. الان انجام بشه؟',restarting:'پنل داره ری‌استارت میشه…',backupDl:'دانلود بکاپ دیتابیس',restartHint:'پورت، مسیر و گواهی بعد از ری‌استارت پنل اعمال میشن.',noChange:'تغییری نبود',
  wAcct:'حساب',wReady:'آماده',wNone:'ساخته نشده',wXray:'خروجی Xray',wSys:'WireGuard سیستم',wOn:'روشن',wOff:'خاموش',wUp:'متصل',wDown:'قطع',
- wExp:'آزمایشی: wgcf کلید client_id رو ذخیره نمی‌کنه، برای همین پنل اون رو از API کلادفلر می‌گیره. این مسیر هنوز روی سرور واقعی امتحان نشده. اگه لازم نداری روشنش نکن.',
+ wExp:'WARP فقط بعد از موفق شدن تست روشن میشه. هر سرور (اصلی و هر نود) اکانت خودش رو داره. روی بعضی سرورها ممکنه کلادفلر جواب نده.',
  wMk:'ساخت حساب WARP',wFix:'تعمیر حساب',wFixQ:'کلید client_id از کلادفلر گرفته بشه و حساب فعلی تعمیر بشه؟',wFixed:'حساب WARP تعمیر شد',wBroken:'یک پروفایل WARP روی سرور هست ولی ناقصه و قابل استفاده نیست.',wDel:'حذف حساب',wDelQ:'حساب WARP از سرور پاک بشه؟ اگه WARP روشن باشه خاموش میشه و Xray ری‌استارت میشه.',wDeleted:'حساب WARP حذف شد',wMkQ:'یک حساب WARP تازه روی سرور ساخته بشه؟',wMade:'حساب WARP ساخته شد',wRoutes:'اینباندهایی که از WARP رد میشن',wSaveRoutes:'ذخیره‌ی مسیرها',wSaved:'مسیرها ذخیره شد',
  wSysRoutes:'مسیرهای سیستمی (هر خط یک CIDR، مثل 1.1.1.1/32)',wSysNote:'مسیر پیش‌فرض سرور عوض نمیشه تا SSH و پنل قطع نشن؛ فقط CIDRهای همین لیست از تونل رد میشن.',wSysUp:'اتصال تونل و اعمال مسیرها',wSysDown:'قطع تونل',wNeedWg:'اول بسته‌ی wireguard-tools رو نصب کن.',
  wOnQ:'ترافیک اینباندهای انتخاب‌شده از WARP رد بشه؟ Xray ری‌استارت میشه.',wOffQ:'WARP در Xray خاموش بشه؟ Xray ری‌استارت میشه.',wDone:'انجام شد',wXrayOn:'روشن کردن WARP در Xray',wXrayOff:'خاموش کردن WARP در Xray',wSysQ:'تونل سیستمی تغییر کنه؟',wRefresh:'تازه‌سازی'});
@@ -84,7 +84,7 @@ Object.assign(D.en,{rotLink:'New subscription link',rotQ:'Create a new subscript
  botOn:'Bot enabled',sNotify:'Telegram notifications',nExpiry:'Warn before a service expires (3 days and 1 day left)',nQuota:'Warn at 80% of the traffic quota',nBlocked:'Tell a customer when an extra device is blocked',nAdmin:'Alert admins about problems (Xray down, backup failed)',sApp:'Telegram mini app',appOn:'Mini app enabled',appUrl:'Mini app address (set on the bot menu button automatically)',appNeeds:'The mini app only works over HTTPS. Set the server domain and an SSL certificate.',botToken:'Bot token',botAdmins:'Admins: numeric ID or @username (comma separated)',adminHint:'Get a numeric ID by sending /id to the bot. A @username is replaced by its numeric ID the first time that account messages the bot. Every admin must press Start in the bot once, otherwise Telegram does not let the bot write to them.',adminTest:'Test admin connection',adminTestSave:'Save the settings first',tNoTok:'The bot token is empty.',tBadTok:'Telegram rejected the token; get it again from BotFather.',tNet:'This server cannot reach Telegram.',tBot:'Bot',tNoAdm:'No admin IDs are set.',tOk:'message sent ✓',tNotStarted:'Telegram says "chat not found": this account has not pressed Start in the bot yet, or the ID is wrong. Open the bot, press Start and test again.',tBlocked:'This account blocked the bot.',tDead:'This account was deleted on Telegram.',tPending:'Waiting for the first message: send any message to the bot from this account and its numeric ID is saved.',tOther:'Error:',nChanges:'Tell the customer when I change their service (volume, expiry, on/off, device limit, usage reset)',nAudit:'Also send every change to the admins as a log',wDead:'WARP is on but Xray is not running:',wTest:'Test WARP',wOnAnyway:'Turn on anyway',wRepOk:'WARP works from this server ✓',wRepBad:'WARP does not work from this server',wIp:'Exit IP',wLoc:'Country',wStat:'Status',wDns:'DNS through the tunnel',wMs:'Test time (ms)',wEp:'Endpoint',wSt_endpoint:'This server cannot resolve the Cloudflare endpoint (server DNS).',wSt_config:'Xray rejected the WARP configuration.',wSt_start:'The test core did not start.',wSt_tunnel:'Nothing came back through the WARP tunnel. If the log says \"network is unreachable\" for an IPv6 address, the server has no IPv6. Usually one of: UDP to Cloudflare port 2408 is blocked from this server (server firewall, AWS Security Group or Network ACL), Cloudflare rejects this account or the server IP, or the reserved bytes of the account are wrong. Creating the account again only helps if the account is the problem, not the network. Do not turn WARP on until this test passes, or users routed through WARP lose their internet.',wRepWhy:'Reason',trusted:'Trusted proxies (IP or CIDR, comma separated)',trustedHint:'Fill this only when the panel sits behind Cloudflare or a reverse proxy, for example with the list from https://www.cloudflare.com/ips. For a request coming from one of these addresses the visitor\'s real IP is read from the headers, so failed logins are counted per person. Empty means the direct connection address is used. Leave it empty if the panel is opened directly.',defInbound:'Default sales inbound ID',backupBot:'Daily backup to admins',cardInfo:'Payment details (card number etc.)',support:'Support text',
  restartNeed:'The panel must restart to apply these changes. Restart now?',restarting:'The panel is restarting…',backupDl:'Download database backup',restartHint:'Port, path and certificate changes apply after the panel restarts.',noChange:'Nothing changed',
  wAcct:'Account',wReady:'Ready',wNone:'Not created',wXray:'Xray outbound',wSys:'System WireGuard',wOn:'On',wOff:'Off',wUp:'Connected',wDown:'Down',
- wExp:'Experimental: wgcf does not store the client_id, so the panel fetches it from the Cloudflare API. This path has not been tried on a real server yet. Leave it off if you do not need it.',
+ wExp:'WARP is only switched on after a test passes. Each server (the panel and every node) has its own account. On some servers Cloudflare may not answer.',
  wMk:'Create WARP account',wFix:'Repair account',wFixQ:'Fetch the client_id from Cloudflare and repair the current account?',wFixed:'WARP account repaired',wBroken:'A WARP profile exists on the server but it is incomplete and cannot be used.',wDel:'Delete account',wDelQ:'Delete the WARP account from the server? If WARP is on it will be switched off and Xray restarts.',wDeleted:'WARP account deleted',wMkQ:'Create a new WARP account on this server?',wMade:'WARP account created',wRoutes:'Inbounds routed through WARP',wSaveRoutes:'Save routes',wSaved:'Routes saved',
  wSysRoutes:'System routes (one CIDR per line, e.g. 1.1.1.1/32)',wSysNote:'The server default route is not changed so SSH and the panel stay reachable; only the CIDRs in this list go through the tunnel.',wSysUp:'Connect tunnel and apply routes',wSysDown:'Disconnect tunnel',wNeedWg:'Install the wireguard-tools package first.',
  wOnQ:'Route the selected inbounds through WARP? Xray restarts.',wOffQ:'Turn WARP off in Xray? Xray restarts.',wDone:'Done',wXrayOn:'Turn on WARP in Xray',wXrayOff:'Turn off WARP in Xray',wSysQ:'Change the system tunnel?',wRefresh:'Refresh'});
@@ -220,31 +220,47 @@ const nodeName=n=>(flag(n.country)+' '+n.name).trim();
 // the colour of a node's tag in a list: its health level when the server sent one, otherwise just online or not
 const nodeTone=n=>!n?'bad':n.health==='ok'?'ok':n.health==='warn'?'warnt':n.health==='bad'||n.health==='off'?'bad':n.online?'ok':'bad';
 const nodeLabel=(ns,id)=>{const n=(ns||[]).find(x=>x.id===id);return n?nodeName(n):'#'+id};
-function ClientModal({c,inbs,defInb,nodes=[],onClose,onSaved}){
+const inbName=(i,nodes)=>i.remark+' · '+i.port+(i.nodeId?' · '+nodeLabel(nodes,i.nodeId):'');
+// one box per inbound; `one` allows a single choice (test accounts)
+function PlaceBoxes({inbs,nodes,ids,set,one}){
+  const flip=id=>set(ids.includes(id)?ids.filter(x=>x!==id):one?[id]:[...ids,id]);
+  return html`<div class="places" style="display:grid;gap:6px;margin:4px 0;max-height:34vh;overflow:auto">${inbs.map(i=>html`<label class="row" key=${i.id} style="gap:8px;flex-wrap:nowrap;font-weight:400;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-inb=${i.id} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/><span>${inbName(i,nodes)}${!i.enable?' ('+t('offTag')+')':''}</span></label>`)}</div>`;
+}
+// all rows of the user that row c belongs to
+const rowsOf=(c,all)=>{const r=c.shared&&c.subId?all.filter(x=>x.shared&&x.subId===c.subId):[];return r.length?r:[c]};
+// one entry per user (the first row), for lists of people rather than of rows
+const userList=all=>{const seen=new Map();for(const c of all){const k=c.shared&&c.subId?'s'+c.subId:'i'+c.id;
+  if(!seen.has(k))seen.set(k,{...c,places:[]});if(c.inboundId)seen.get(k).places.push(c.inboundId)}return [...seen.values()]};
+const sameSet=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x));
+function ClientModal({c,inbs,defInb,nodes=[],all=[],onClose,onSaved}){
   const isNew=!c.id;
+  const had=isNew?[]:[...new Set(rowsOf(c,all).map(x=>x.inboundId).filter(Boolean))];
   // what the two fields show: an untouched field must save the exact stored value, not its rounded display
   const gb0=c.totalBytes?+(c.totalBytes/GB).toFixed(2):0,date0=c.expiry?fmtExp(c.expiry):'';
-  const [email,setEmail]=useState(c.email||''),[inb,setInb]=useState(c.inboundId||defInb),[gb,setGb]=useState(gb0),
+  const [email,setEmail]=useState(c.email||''),[ids,setIds]=useState(isNew?[c.inboundId||defInb].filter(Boolean):had),[gb,setGb]=useState(gb0),
         [days,setDays]=useState(30),[date,setDate]=useState(date0),
         [ipl,setIpl]=useState(isNew?'':String(c.ipLimit||0)),[def,setDef]=useState('0');
   useEffect(()=>{if(isNew&&ME.owner)api('settings','GET',null,true).then(s=>setDef(s.default_ip_limit||'0')).catch(()=>{})},[]);
   const save=async()=>{
     const totalBytes=!isNew&&String(gb)===String(gb0)?c.totalBytes:Math.round((+gb||0)*GB),ipLimit=Math.max(0,Math.floor(+ipl)||0);
     try{
-      if(isNew)await api('clients','POST',{inboundId:+inb,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true,...(ipl!==''?{ipLimit}:{})});
-      else await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date===date0?c.expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
+      if(isNew&&!ids.length){toast(t('locsPick'));return}
+      if(isNew)await api('clients','POST',{inboundId:ids[0],inboundIds:ids,email:email.trim(),totalBytes,expiry:(+days>0)?Math.floor(nowS()+days*86400):0,enable:true,...(ipl!==''?{ipLimit}:{})});
+      else{await api('clients/'+c.id,'PUT',{...c,totalBytes,ipLimit,expiry:date===date0?c.expiry:date?Math.floor(new Date(date+'T23:59:59Z')/1000):0});
+        if(!sameSet(ids,had))await api('clients/'+c.id+'/locations','POST',{inboundIds:ids})}
       toast(t('saved'),'ok');onSaved();
     }catch{}
   };
   return html`<${Modal} title=${isNew?t('addCl'):t('edit')+' · '+c.email} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" onClick=${save}>${t('save')}</button>`}>
-    ${isNew&&html`<label>${t('email')}</label><input value=${email} onInput=${e=>setEmail(e.target.value)}/><label>${t('inbound')}</label>
-      <select value=${inb} onChange=${e=>setInb(e.target.value)}>${inbs.map(i=>html`<option value=${i.id}>${i.remark} · ${i.port}${i.nodeId?' · '+nodeLabel(nodes,i.nodeId):''}</option>`)}</select>`}
+    ${isNew&&html`<label>${t('email')}</label><input value=${email} onInput=${e=>setEmail(e.target.value)}/>`}
+    <label>${t('locs')}</label><${PlaceBoxes} inbs=${inbs} nodes=${nodes} ids=${ids} set=${setIds} one=${!!c.trial}/>
+    <div class=${'sub'+(!ids.length?' warn':'')} style="margin-bottom:6px">${c.trial?t('locsTrial'):!ids.length&&!isNew?t('locsNone'):t('locsHint')}</div>
     <label>${t('gb')}</label><input type="number" min="0" step="any" value=${gb} onInput=${e=>setGb(e.target.value)}/>
     ${isNew?html`<label>${t('days')}</label><input type="number" min="0" value=${days} onInput=${e=>setDays(e.target.value)}/>`
            :html`<label>${t('expDate')}</label><input type="date" value=${date} onInput=${e=>setDate(e.target.value)}/>`}
     <label>${t('devLimit')}</label><input type="number" min="0" max="100" step="1" value=${ipl} placeholder=${isNew?t('devDefault')+': '+def:''} onInput=${e=>setIpl(e.target.value)}/>
     <div class="sub" style="margin-top:4px">${t('devLimitHint')}</div>
-    ${(inbs.find(i=>String(i.id)===String(inb))||{}).nodeId>0&&html`<div class="sub warn" style="margin-top:4px">${t('devNodeNote')}</div>`}<//>`;
+    ${inbs.some(i=>i.nodeId>0&&ids.includes(i.id))&&html`<div class="sub warn" style="margin-top:4px">${t('devNodeNote')}</div>`}<//>`;
 }
 
 function InfoModal({x,onClose}){
@@ -252,6 +268,45 @@ function InfoModal({x,onClose}){
   useEffect(()=>{let u='';blobUrl('clients/'+x.c.id+'/qr').then(v=>{u=v;setQr(v)}).catch(()=>{});return()=>u&&URL.revokeObjectURL(u)},[]);
   const Row=({k,v})=>html`<label>${k}</label><div class="row" style="flex-wrap:nowrap"><input readonly value=${v}/><button class="btn" onClick=${()=>copy(v)}>${t('copy')}</button></div>`;
   return html`<${Modal} title=${x.c.email} onClose=${onClose}>${qr&&html`<img class="qr" src=${qr} alt="QR"/>`}<${Row} k=${t('link')} v=${x.link}/><${Row} k=${t('sub')} v=${x.sub}/><//>`;
+}
+
+function UsersModal({inb,cl,nodes,onClose,onSaved}){
+  const list=userList(cl),was=list.filter(u=>u.places.includes(inb.id)).map(u=>u.id);
+  const [on,setOn]=useState(was),[q,setQ]=useState(''),[busy,setBusy]=useState(false);
+  const fixed=u=>u.trial&&u.places.length>0&&!u.places.includes(inb.id);
+  const shown=list.filter(u=>!q.trim()||(u.email+' '+u.note).toLowerCase().includes(q.trim().toLowerCase()));
+  const add=on.filter(x=>!was.includes(x)),rem=was.filter(x=>!on.includes(x));
+  const save=async()=>{if(rem.length&&!await confirmBox(t('pickRemQ').replace('{n}',rem.length)))return;setBusy(true);
+    try{await api('inbounds/'+inb.id+'/users','POST',{add,remove:rem});toast(t('saved'),'ok');onSaved()}catch{}setBusy(false)};
+  return html`<${Modal} title=${t('pickT')+' · '+inbName(inb,nodes)} onClose=${onClose} footer=${html`<span class="sub ltr">+${add.length} / −${rem.length}</span><button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" id="pick-save" disabled=${busy||!(add.length||rem.length)} onClick=${save}>${t('save')}</button>`}>
+    <div class="row" style="margin-bottom:8px"><input style="max-width:200px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/>
+      <button class="btn" id="pick-all" onClick=${()=>setOn([...new Set([...on,...shown.filter(u=>!fixed(u)).map(u=>u.id)])])}>${t('pickAll')}</button>
+      <button class="btn" id="pick-none" onClick=${()=>setOn(on.filter(x=>!shown.some(u=>u.id===x)))}>${t('pickNone')}</button></div>
+    <div id="pick-list" style="display:grid;gap:6px;max-height:48vh;overflow:auto">${shown.map(u=>html`<label class="row" key=${u.id} style="gap:8px;flex-wrap:nowrap;font-weight:400;margin:0;color:var(--tx)"><input type="checkbox" style="width:auto" data-user=${u.id} disabled=${fixed(u)} checked=${on.includes(u.id)} onChange=${()=>setOn(on.includes(u.id)?on.filter(x=>x!==u.id):[...on,u.id])}/>
+      <span>${u.email}${u.note&&html` <span class="sub">${u.note}</span>`}${!u.places.length&&html` <span class="tag warnt">${t('noPlaceTag')}</span>`}${u.trial&&html` <span class="tag">${t('trialTag')}</span>`}</span></label>`)}
+      ${!shown.length&&html`<div class="sub">—</div>`}</div>
+    <div class="sub" style="margin-top:8px">${t('pickHint')}</div><//>`;
+}
+
+// ---------- delete an inbound or a node without deleting anyone ----------
+const removeNodeCmd='bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --remove-node';
+function RemoveModal({title,path,gone,nodes,node,onClose,onDone}){
+  const [imp,setImp]=useState(null),[inbs,setInbs]=useState([]),[how,setHow]=useState('keep'),[to,setTo]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{Promise.all([api(path+'/impact'),api('inbounds')]).then(([a,b])=>{setImp(a);setInbs(b||[])}).catch(()=>onClose())},[]);
+  const targets=inbs.filter(i=>!gone(i));
+  const go=async()=>{const q=imp.users?'?users='+how+(how==='move'?'&to='+to:''):'';setBusy(true);
+    try{await api(path+q,'DELETE');toast(t('saved'),'ok');onDone()}catch{}setBusy(false)};
+  const radio=(v,label,off)=>html`<label class="row" style="gap:8px;flex-wrap:nowrap;font-weight:400;color:var(--tx)"><input type="radio" style="width:auto" name="rm-how" data-how=${v} disabled=${off} checked=${how===v} onChange=${()=>setHow(v)}/><span>${label}</span></label>`;
+  return html`<${Modal} title=${title} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn bad" id="rm-go" disabled=${busy||!imp||(imp.users>0&&how==='move'&&!to)} onClick=${go}>${t('del')}</button>`}>
+    ${!imp?html`<div class="sub">…</div>`:html`
+    ${node&&html`<div style="margin-bottom:8px">${t('rmNodeInb').replace('{n}',imp.inbounds||0)}</div>`}
+    ${imp.users?html`<div class="warn" style="margin-bottom:8px">${t('rmHas').replace('{n}',imp.users).replace('{a}',imp.alone)}</div>
+      ${radio('keep',t('rmKeep'))}${radio('move',t('rmMove'),!targets.length)}
+      ${how==='move'&&html`<select id="rm-to" value=${to} onChange=${e=>setTo(e.target.value)}><option value="">—</option>${targets.map(i=>html`<option value=${i.id}>${inbName(i,nodes)}</option>`)}</select>`}`
+      :html`<div>${t('rmNone')}</div>`}
+    ${imp.plans.length>0&&html`<div class="sub warn" style="margin-top:8px">${t('rmPlans').replace('{p}',imp.plans.join('، '))}</div>`}
+    ${node&&html`<label style="margin-top:12px">${t('rmUninstall')}</label><textarea class="ltr" rows="3" readonly value=${removeNodeCmd} onFocus=${e=>e.target.select()}></textarea>
+      <div class="row" style="margin-top:6px"><button class="btn" onClick=${()=>copy(removeNodeCmd)}>${t('copy')}</button></div>`}`}<//>`;
 }
 
 // ---------- Inbound create/edit: preset step, simple form, Reality target scan ----------
@@ -385,6 +440,7 @@ function AdPage(){
 }
 
 function Inbounds(){
+  const [rm,setRm]=useState(null),[pick,setPick]=useState(null),[delU,setDelU]=useState(null),[assign,setAssign]=useState('');
   const [inb,setInb]=useState(null),[cl,setCl]=useState([]),[open,setOpen]=useState({}),[q,setQ]=useState(''),[edit,setEdit]=useState(null),[info,setInfo]=useState(null),[ie,setIe]=useState(null),[nodes,setNodes]=useState([]);
   const load=()=>Promise.all([api('inbounds'),api('clients'),api('nodes/brief','GET',null,true).catch(()=>[])]).then(([a,b,n])=>{setInb(a||[]);setCl(b||[]);setNodes(n||[])}).catch(()=>{});
   useEffect(()=>{load()},[]);
@@ -392,14 +448,20 @@ function Inbounds(){
   const of=id=>cl.filter(c=>c.inboundId===id),tot=cl.reduce((a,c)=>({u:a.u+c.up,d:a.d+c.down}),{u:0,d:0}),ql=q.trim().toLowerCase();
   const rows=inb.filter(i=>!ql||(i.remark+' '+i.port).toLowerCase().includes(ql)||of(i.id).some(c=>c.email.toLowerCase().includes(ql)));
   const run=async f=>{try{await f();load()}catch{}};
-  const delInb=async i=>{if(await confirmBox(t('delInbQ')))run(()=>api('inbounds/'+i.id,'DELETE'))};
-  const delCl=async c=>{if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
+  const delCl=async c=>{if(c.shared&&c.groupSize>1){setDelU(c);return}if(await confirmBox(t('delClQ')))run(()=>api('clients/'+c.id,'DELETE'))};
+  const lost=cl.filter(c=>!c.inboundId&&(!ql||c.email.toLowerCase().includes(ql)));
   const resetCl=async c=>{if(await confirmBox(t('resetQ')))run(()=>api('clients/'+c.id+'/reset','POST'))};
   const rotateSub=async c=>{if(!await confirmBox(t('rotQ')))return;try{const r=await api('clients/'+c.id+'/rotate-sub','POST');toast(r.told?t('rotTold'):t('rotDone'),'ok');load();if(!r.told)show(r.client)}catch{}};
   const show=c=>run(async()=>{const x=await api('clients/'+c.id+'/links');setInfo({c,...x})});
   const savedInb=async(r,isNew)=>{setIe(null);await load();if(isNew&&r&&r.id){toast(t('created'),'ok');setEdit({inboundId:r.id})}else toast(t('saved'),'ok')};
   return html`<div class="grid" style="margin-bottom:12px">
     <${Stat} k=${t('sent')} v=${html`<span class="ltr">${'↑ '+fmtB(tot.u)+' / ↓ '+fmtB(tot.d)}</span>`}/><${Stat} k=${t('usage')} v=${fmtB(tot.u+tot.d)}/><${Stat} k=${t('totInb')} v=${inb.length}/></div>
+  ${lost.length>0&&html`<div class="card warn" id="no-place" style="margin-bottom:12px"><div class="row" style="margin-bottom:8px"><b>${t('noPlace')} (${lost.length})</b>
+    ${can('clients')&&inb.length>0&&html`<select style="max-width:240px" id="assign-to" value=${assign} onChange=${e=>setAssign(e.target.value)}><option value="">${t('assignTo')}</option>${inb.map(i=>html`<option value=${i.id}>${inbName(i,nodes)}</option>`)}</select>
+      <button class="btn pri" id="assign-all" disabled=${!assign} onClick=${()=>run(async()=>{await api('inbounds/'+assign+'/users','POST',{add:lost.map(c=>c.id),remove:[]});setAssign('');toast(t('saved'),'ok')})}>${t('assignAll')}</button>`}</div>
+    <div class="sub" style="margin-bottom:8px">${t('noPlaceD')}</div>
+    <div class="scroll" style="max-height:40vh"><table class="tbl in"><tbody>${lost.map(c=>html`<tr key=${c.id}><td>${c.email}${c.note&&html` <span class="sub">${c.note}</span>`}</td><td class="ltr">${fmtB(c.shared?c.groupUsed:c.up+c.down)} / ${lim(c.totalBytes)}</td><td>${fmtExp(c.expiry)}</td>
+      <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn lost-edit" onClick=${()=>setEdit(c)}>${t('edit')}</button><button class="btn" onClick=${()=>show(c)}>QR</button><button class="btn bad ghost" onClick=${()=>delCl(c)}>${t('del')}</button>`}</td></tr>`)}</tbody></table></div></div>`}
   <div class="card"><div class="row" style="margin-bottom:12px">${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}
     ${can('clients')&&html`<button class="btn" disabled=${!inb.length} onClick=${()=>setEdit({})}>+ ${t('addCl')}</button>`}
     <input style="max-width:220px" placeholder=${t('search')} value=${q} onInput=${e=>setQ(e.target.value)}/></div>
@@ -410,7 +472,7 @@ function Inbounds(){
     ${nodes.length>0&&html`<td>${i.nodeId?html`<span class=${'tag '+nodeTone(nodes.find(n=>n.id===i.nodeId))} title=${(nodes.find(n=>n.id===i.nodeId)||{}).health||''}>${nodeLabel(nodes,i.nodeId)}</span>`:html`<span class="sub">${t('thisServer')}</span>`}</td>`}
     <td><span class="tag">${i.protocol}</span> <span class="tag ok">${i.network}</span> <span class="tag">${i.security}</span></td>
     <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+c.up+c.down,0))}</td>
-    <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button>`}${ME.owner&&html`<button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost" onClick=${()=>delInb(i)}>${t('del')}</button>`}</td></tr>
+    <td class="row" style="flex-wrap:nowrap">${can('clients')&&html`<button class="btn" onClick=${()=>setEdit({inboundId:i.id})} title=${t('addClHere')}>+</button><button class="btn inb-users" onClick=${()=>setPick(i)}>${t('pickBtn')}</button>`}${ME.owner&&html`<button class="btn" onClick=${()=>setIe(i)}>${t('edit')}</button><button class="btn bad ghost inb-del" onClick=${()=>setRm(i)}>${t('del')}</button>`}</td></tr>
     ${on&&html`<tr key=${'b'+i.id}><td></td><td colspan=${nodes.length>0?9:8} class="sub-row">${cs.length?html`<table class="tbl in"><tbody>${cs.map(c=>html`<tr key=${c.id}>
       <td>${can('clients')?html`<${Switch} on=${c.enable} onClick=${()=>run(()=>api('clients/'+c.id,'PUT',{...c,enable:!c.enable}))}/>`:html`<span class=${'tag'+(c.enable?' ok':'')}>${c.enable?'●':'○'}</span>`}</td>
       <td>${c.email}${c.trial&&html` <span class="tag">${t('trialTag')}</span>`}${c.shared&&c.groupSize>1&&html` <span class="tag" title=${t('sharedTip')}>${t('shared')} ×${c.groupSize}</span>`}${!alive(c)&&c.enable&&html` <span class="tag bad">!</span>`}${c.ipLimit>0&&html` <span class="tag" title=${t('devLimit')}>${c.ipLimit}×</span>`}</td><td style="min-width:150px"><span class="ltr">${fmtB(used(c))} / ${lim(c.totalBytes)}</span><${Bar} c=${c}/></td>
@@ -418,7 +480,12 @@ function Inbounds(){
   </tbody></table></div></div>
   ${!inb.length&&html`<div class="card" style="text-align:center;margin-top:12px;padding:28px"><div style="font-size:16px;font-weight:600">${t('noInb')}</div><div class="sub" style="margin:6px 0 14px">${t('noInbD')}</div>${ME.owner&&html`<button class="btn pri" onClick=${()=>setIe({})}>+ ${t('addInb')}</button>`}</div>`}
   ${ie&&html`<${InboundModal} i=${ie} onClose=${()=>setIe(null)} onSaved=${savedInb}/>`}
-  ${edit&&html`<${ClientModal} c=${edit} inbs=${inb} nodes=${nodes} defInb=${inb[0]&&inb[0].id} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}
+  ${pick&&html`<${UsersModal} inb=${pick} cl=${cl} nodes=${nodes} onClose=${()=>setPick(null)} onSaved=${()=>{setPick(null);load()}}/>`}
+  ${rm&&html`<${RemoveModal} title=${t('del')+' · '+inbName(rm,nodes)} path=${'inbounds/'+rm.id} gone=${i=>i.id===rm.id} nodes=${nodes} onClose=${()=>setRm(null)} onDone=${()=>{setRm(null);load()}}/>`}
+  ${delU&&html`<${Modal} title=${t('del')+' · '+delU.email} onClose=${()=>setDelU(null)} footer=${html`<button class="btn" onClick=${()=>setDelU(null)}>${t('cancel')}</button>
+      <button class="btn" id="del-here" onClick=${()=>{const c=delU;setDelU(null);run(()=>api('clients/'+c.id,'DELETE'))}}>${t('delHere')}</button>
+      <button class="btn bad" id="del-all" onClick=${()=>{const c=delU;setDelU(null);run(()=>api('clients/'+c.id+'?all=1','DELETE'))}}>${t('delAll')}</button>`}><div>${t('delWhich').replace('{n}',delU.groupSize)}</div><//>`}
+  ${edit&&html`<${ClientModal} c=${edit} all=${cl} inbs=${inb} nodes=${nodes} defInb=${inb[0]&&inb[0].id} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}
   ${info&&html`<${InfoModal} x=${info} onClose=${()=>setInfo(null)}/>`}`;
 }
 
@@ -434,7 +501,7 @@ function OnlinePage(){
   if(!d)return html`<div class="sub">…</div>`;
   const ql=q.trim().toLowerCase();
   const rows=d.users.filter(u=>(!ql||(u.email+' '+u.note+' '+u.ips.map(i=>i.ip).join(' ')).toLowerCase().includes(ql))&&(!bl||u.blocked.length>0));
-  const open=async u=>{try{const [cs,ib]=await Promise.all([api('clients'),api('inbounds')]);const c=cs.find(x=>x.id===u.id);if(c){setInbs(ib);setEdit(c)}}catch{}};
+  const open=async u=>{try{const [cs,ib]=await Promise.all([api('clients'),api('inbounds')]);const c=cs.find(x=>x.id===u.id);if(c){setInbs(ib);setEdit({...c,all:cs})}}catch{}};
   return html`<div class="grid s2" style="margin-bottom:12px">
     <${Stat} k=${t('onlUsers')} v=${d.users.filter(u=>u.online).length}/>
     <${Stat} k=${t('onlAddrs')} v=${d.totalIPs}/>
@@ -455,7 +522,7 @@ function OnlinePage(){
     :html`<div style="text-align:center;padding:26px"><div style="font-size:16px;font-weight:600">${t('onlNone')}</div><div class="sub" style="margin-top:6px">${t('onlNoneD')}</div></div>`}
   </div>
   <div class="card sub" style="margin-top:12px;line-height:1.9">${t('onlNote')}</div>
-  ${edit&&html`<${ClientModal} c=${edit} inbs=${inbs} defInb=${edit.inboundId} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
+  ${edit&&html`<${ClientModal} c=${(({all,...c})=>c)(edit)} all=${edit.all} inbs=${inbs} defInb=${edit.inboundId} onClose=${()=>setEdit(null)} onSaved=${()=>{setEdit(null);load()}}/>`}`;
 }
 
 // ---------- Plans ----------
@@ -463,8 +530,9 @@ const fmtDT=ts=>{const d=new Date(ts*1000),l=lang==='fa'?'fa-IR':'en-GB';return 
 const money=n=>(+n||0).toLocaleString(lang==='fa'?'fa-IR':'en-US');
 function PlanModal({p,onClose,onSaved}){
   const [n,setN]=useState(p.name||''),[g,setG]=useState(p.id?p.totalGb:30),[d,setD]=useState(p.id?p.days:30),[pr,setPr]=useState(p.price||0);
-  const [locs,setLocs]=useState(p.inboundIds||[]),[inbs,setInbs]=useState([]),[nodes,setNodes]=useState([]);
-  useEffect(()=>{api('inbounds').then(x=>setInbs(x||[])).catch(()=>{});api('nodes/brief','GET',null,true).then(x=>setNodes(x||[])).catch(()=>{})},[]);
+  const [locs,setLocs]=useState(p.inboundIds||[]),[inbs,setInbs]=useState([]),[nodes,setNodes]=useState([]),[gone,setGone]=useState(false);
+  useEffect(()=>{api('inbounds').then(x=>{x=x||[];setInbs(x);const have=(p.inboundIds||[]).filter(id=>x.some(i=>i.id===id));
+      if(have.length!==(p.inboundIds||[]).length){setLocs(have);setGone(true)}}).catch(()=>{});api('nodes/brief','GET',null,true).then(x=>setNodes(x||[])).catch(()=>{})},[]);
   const flip=id=>setLocs(l=>l.includes(id)?l.filter(x=>x!==id):[...l,id]);
   const save=async()=>{
     if(!n.trim()){toast(t('nameReq'));return}
@@ -477,7 +545,8 @@ function PlanModal({p,onClose,onSaved}){
     <label>${t('pDays')}</label><input type="number" min="0" value=${d} onInput=${e=>setD(e.target.value)}/>
     <label>${t('pPrice')}</label><input type="number" min="0" value=${pr} onInput=${e=>setPr(e.target.value)}/>
     <label style="margin-top:10px">${t('pLocs')}</label>
-    <div id="plan-locs" style="display:grid;gap:6px;margin-top:4px">${inbs.map(i=>html`<label class="row" style="gap:8px;flex-wrap:nowrap;font-weight:400"><input type="checkbox" checked=${locs.includes(i.id)} disabled=${!i.enable} onChange=${()=>flip(i.id)}/>
+    ${gone&&html`<div class="sub warn" id="plan-gone">${t('planGone')}</div>`}
+    <div id="plan-locs" style="display:grid;gap:6px;margin-top:4px">${inbs.map(i=>html`<label class="row" style="gap:8px;flex-wrap:nowrap;font-weight:400"><input type="checkbox" checked=${locs.includes(i.id)} disabled=${!i.enable&&!locs.includes(i.id)} onChange=${()=>flip(i.id)}/>
       <span>${i.remark} · ${i.port}${i.nodeId?' · '+nodeLabel(nodes,i.nodeId):' · '+t('thisServer')}${!i.enable?' ('+t('offTag')+')':''}</span></label>`)}</div>
     <div class="sub" style="margin-top:6px">${locs.length>1?t('pLocsMany').replace('{n}',locs.length):locs.length?t('pLocsOne'):t('pLocsHint')}</div><//>`;
 }
@@ -740,25 +809,33 @@ function SettingsPage(){
 function WarpRep({r,onForce}){
   if(r.ok)return html`<div class="card" style="margin-bottom:12px;display:grid;gap:4px"><b>${t('wRepOk')}</b>
     <div class="sub ltr">${t('wIp')}: ${r.ip} · ${t('wLoc')}: ${r.loc||'-'} · warp=${r.warp} · ${r.colo||''}</div>
-    <div class="sub">${t('wDns')}: ${r.dns==='ok'?'✓':r.dns||'-'} · ${t('wMs')}: ${r.ms}</div></div>`;
+    <div class="sub">${t('wDns')}: ${r.dns==='ok'?'✓':r.dns||'-'} · ${t('wMs')}: ${r.ms}${r.port?html` · <bdi class="ltr">UDP ${r.port}</bdi>`:''}</div></div>`;
   return html`<div class="card warn" style="margin-bottom:12px;display:grid;gap:6px"><b>${t('wRepBad')}</b>
     <div>${t('wSt_'+r.step)||''}</div>
     ${r.error&&html`<div class="sub ltr">${t('wRepWhy')}: ${r.error}</div>`}
     ${r.endpoint&&html`<div class="sub ltr">${t('wEp')}: ${r.endpoint}${(r.endpointIps||[]).length?' → '+r.endpointIps.join(', '):''}${r.via?' · IPv4: '+r.via:''}</div>`}
+    ${(r.tried||[]).length>0&&html`<div class="sub ltr">${t('wTried')}: ${r.tried.join(', ')}</div>`}
     ${r.log&&html`<div class="sub ltr" style="word-break:break-word">${r.log}</div>`}
     ${onForce&&html`<div><button class="btn bad" onClick=${onForce}>${t('wOnAnyway')}</button></div>`}</div>`;
 }
 function WarpPage(){
   const [w,setW]=useState(null),[ids,setIds]=useState([]),[rt,setRt]=useState(''),[busy,setBusy]=useState(false),[rep,setRep]=useState(null);
-  const load=()=>api('warp').then(x=>{setW(x);setIds(Object.keys(x.routes||{}).filter(k=>x.routes[k]).map(Number));setRt((x.systemRoutes||'').split(',').filter(Boolean).join('\n'))}).catch(()=>{});
+  const load=()=>api('warp').then(x=>{setW(x);setIds(Object.keys(x.routes||{}).filter(k=>x.routes[k]).map(Number).filter(n=>(x.inbounds||[]).some(i=>i.id===n&&i.enable)));setRt((x.systemRoutes||'').split(',').filter(Boolean).join('\n'))}).catch(()=>{});
   useEffect(()=>{load()},[]);
   if(!w)return html`<div class="sub">…</div>`;
   const run=async(q,f,ok)=>{if(q&&!await confirmBox(q))return;setBusy(true);try{await f();toast(ok||t('wDone'),'ok');await load()}catch{}setBusy(false)};
   const St=({k,on,a,b})=>html`<span class="row" style="gap:6px"><span class="sub">${k}</span><span class=${'tag '+(on?'ok':'bad')}>${on?a:b}</span></span>`;
   const probe=async()=>{setBusy(true);try{setRep(await api('warp/test','POST',{}))}catch{}setBusy(false)};
-  const enable=async()=>{if(!await confirmBox(t('wOnQ')))return;setBusy(true);
-    try{const r=await api('warp/test','POST',{});setRep(r);if(r.ok){await api('warp/xray','POST',{enabled:true});toast(t('wDone'),'ok');await load()}}catch{}setBusy(false)};
-  const force=()=>run(t('wOnQ'),()=>api('warp/xray','POST',{enabled:true}));
+  const sel=(w.inbounds||[]).filter(i=>i.enable&&ids.includes(i.id)),here=sel.some(i=>!i.nodeId),onNode=sel.some(i=>i.nodeId);
+  const tell=r=>(r&&r.nodeErrors||[]).forEach(e=>toast(e));
+  const saveRoutes=async()=>tell(await api('warp/routes','POST',{ids}));
+  const switchOn=async()=>{tell(await api('warp/xray','POST',{enabled:true}))};
+  // turning on saves the ticks first; this server is only tested when one of its own inbounds is ticked
+  const enable=async()=>{if(!sel.length){toast(t('wPick'));return}if(!await confirmBox(t('wOnQ')))return;setBusy(true);
+    try{await saveRoutes();if(here){const r=await api('warp/test','POST',{});setRep(r);if(!r.ok){await load();setBusy(false);return}}
+      await switchOn();toast(t('wDone'),'ok');await load()}catch{}setBusy(false)};
+  const force=()=>run(t('wOnQ'),async()=>{await saveRoutes();await switchOn()});
+  const canOn=w.configured||(sel.length>0&&!here); // with nothing ticked the button says what to tick
   const flip=i=>setIds(ids.includes(i)?ids.filter(x=>x!==i):[...ids,i]);
   const sys=en=>run(t('wSysQ'),()=>api('warp/system','POST',{enabled:en,routes:rt.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean)}));
   return html`<div class="card warn" style="margin-bottom:12px">${t('wExp')}</div>
@@ -772,11 +849,16 @@ function WarpPage(){
       ${w.profileExists&&html`<button class="btn bad" disabled=${busy} onClick=${()=>run(t('wDelQ'),()=>api('warp','DELETE'),t('wDeleted'))}>${t('wDel')}</button>`}
     </div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:8px">${t('wRoutes')}</div>
-    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}</label>`)}</div>
-    <div class="row"><button class="btn" disabled=${busy||!w.configured} onClick=${()=>run('',()=>api('warp/routes','POST',{ids}),t('wSaved'))}>${t('wSaveRoutes')}</button>
+    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}${i.nodeId?html` <span class="tag">${(((w.nodes||[]).find(n=>n.id===i.nodeId))||{}).name||t('server')+' #'+i.nodeId}</span>`:''}</label>`)}</div>
+    <div class="row"><button class="btn" id="warp-save" disabled=${busy} onClick=${()=>run('',saveRoutes,t('wSaved'))}>${t('wSaveRoutes')}</button>
       <button class="btn" disabled=${busy||!w.configured} onClick=${probe}>${t('wTest')}</button>
-      <button class=${'btn '+(w.xrayEnabled?'bad':'pri')} disabled=${busy||!w.configured} onClick=${w.xrayEnabled?()=>run(t('wOffQ'),()=>api('warp/xray','POST',{enabled:false})):enable}>${t(w.xrayEnabled?'wXrayOff':'wXrayOn')}</button></div>
-    ${busy&&html`<div class="sub" style="margin-top:8px">…</div>`}</div>
+      <button class=${'btn '+(w.xrayEnabled?'bad':'pri')} id="warp-onoff" disabled=${busy||!(w.xrayEnabled||canOn)} onClick=${w.xrayEnabled?()=>run(t('wOffQ'),()=>api('warp/xray','POST',{enabled:false})):enable}>${t(w.xrayEnabled?'wXrayOff':'wXrayOn')}</button></div>
+    ${busy&&html`<div class="sub" style="margin-top:8px">…</div>`}
+    ${(w.nodes||[]).length>0&&html`<div id="warp-nodes" style="margin-top:14px"><div class="k" style="margin-bottom:6px">${t('wNodes')}</div>
+      ${w.nodes.map(n=>{const st=n.state||'',on=st==='on';return html`<div class="row" key=${n.id} style="gap:8px;margin-bottom:4px"><b><bdi>${n.name}</bdi></b>
+        <span class=${'tag '+(on?'ok':st.startsWith('failed')||st==='old'?'bad':'warnt')}>${!w.xrayEnabled?t('wOff'):st==='old'?t('wN_old'):!n.account?t('wN_noacct'):on?t('wOn'):st==='testing'?t('wN_testing'):st.startsWith('failed')?t('wN_failed'):t('wN_wait')}</span>
+        ${w.xrayEnabled&&st.startsWith('failed')&&html`<span class="sub ltr" style="word-break:break-word">${st.slice(8)}</span>`}</div>`})}
+      <div class="sub">${t('wN_hint')}</div></div>`}</div>
   ${rep&&html`<div style="margin-top:12px"><${WarpRep} r=${rep} onForce=${!rep.ok&&!w.xrayEnabled?force:null}/></div>`}
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('wSys')}</div><div class="sub" style="margin-bottom:8px">${t('wSysNote')}</div>
     <label>${t('wSysRoutes')}</label><textarea class="ltr" rows="3" value=${rt} onInput=${e=>setRt(e.target.value)}></textarea>
@@ -799,9 +881,9 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  ndInstall:'نصب نود',ndTokenOnce:'این توکن فقط همین یک بار نشون داده میشه. اگه گمش کردی «توکن جدید» بزن؛ توکن قبلی همون لحظه از کار میفته.',
  ndNeedSsl:'پنل هنوز SSL نداره. توکن و کلیدهای Reality روی http بدون رمز میرن. اول برای پنل دامنه و SSL بگیر (azad ssl) و بعد نود رو نصب کن.',
  ndCmd:'دستور نصب روی سرور نود (با root)',ndInstallHint:'رو یه سرور تازه اجرا کن. چند ثانیه بعد همین صفحه «آنلاین» نشونش میده. پورت هر اینباندی که برای این نود میسازی رو تو فایروال همون سرور باز کن.',
- ndDrain:'خروج از فروش',ndSell:'برگشت به فروش',ndDrained:'خارج از فروش',ndDrainQ:'نود {name} از فروش خارج شود؟ مشتری‌های فعلی وصل می‌مانند و می‌توانند تمدید کنند. خرید جدید روی آن نمی‌رود و پلنی که این لوکیشن را دارد تا برگرداندن یا ویرایش پلن فروخته نمی‌شود.',ndDrainLeft:'{n} کاربر فعال مانده',ndDrainLast:'آخرین انقضا:',ndDrainEmpty:'کاربر فعالی ندارد؛ می‌شود جمعش کرد.',ndXrayDiff:'با پنل فرق دارد',ndXrayUp:'آپدیت Xray',ndXrayOld:'برای آپدیت Xray اول خود عامل نود را آپدیت کن.',ndXrayQ:'Xray نود {name} به نسخهٔ {v} (همان نسخهٔ پنل) برود؟ هسته چند ثانیه ری‌استارت می‌شود. اگر نسخهٔ جدید بالا نیاید، قبلی برمی‌گردد.', ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',ndDelQ:'این نود حذف شود؟',
+ ndDrain:'خروج از فروش',ndSell:'برگشت به فروش',ndDrained:'خارج از فروش',ndDrainQ:'نود {name} از فروش خارج شود؟ مشتری‌های فعلی وصل می‌مانند و می‌توانند تمدید کنند. خرید جدید روی آن نمی‌رود و پلنی که این لوکیشن را دارد تا برگرداندن یا ویرایش پلن فروخته نمی‌شود.',ndDrainLeft:'{n} کاربر فعال مانده',ndDrainLast:'آخرین انقضا:',ndDrainEmpty:'کاربر فعالی ندارد؛ می‌شود جمعش کرد.',ndXrayDiff:'با پنل فرق دارد',ndXrayUp:'آپدیت Xray',ndXrayOld:'برای آپدیت Xray اول خود عامل نود را آپدیت کن.',ndXrayQ:'Xray نود {name} به نسخهٔ {v} (همان نسخهٔ پنل) برود؟ هسته چند ثانیه ری‌استارت می‌شود. اگر نسخهٔ جدید بالا نیاید، قبلی برمی‌گردد.', ndRot:'توکن جدید',ndRotQ:'توکن فعلی همین الان باطل میشه و نود تا نصب با توکن جدید قطع میمونه. ادامه؟',
  ndNone:'هنوز نودی نداری',ndNoneD:'یه سرور دیگه (با کشور یا آی‌پی دیگه) اضافه کن و اینباند روش بساز.',
- ndLimits:'نود فعلاً اینها رو نداره: اینباند TLS، ادبلاک و WARP. حجم و انقضای مشتری با پلنِ چندلوکیشن بین همهٔ لوکیشن‌هاش مشترکه؛ کاربری که دستی روی چند سرور ساخته شده روی هر سرور حجم جدا داره. اسکن Reality از خود پنل انجام میشه، نه از نود.',
+ ndLimits:'نود فعلاً اینها رو نداره: اینباند TLS و ادبلاک. حجم و انقضای کاربری که روی چند لوکیشن هست بین همه‌شون مشترکه. اسکن Reality از خود پنل انجام میشه، نه از نود.',
  nodeNoTls:'روی نود گواهی TLS نیست. Reality یا بدون امنیت بزن.',nodeScanNote:'اسکن از شبکه‌ی خود پنل انجام میشه، نه از نود. آدرس رو یه بار هم از خود نود امتحان کن.',
  devNodeNote:'روی نود، تعداد دستگاه از همون نود شمرده میشه. کاربری که روی چند سرور داره روی هر سرور حد جدا داره.',
  pm_sni:'تست SNI',pm_sni_d:'دامنه‌ها رو از شبکه‌ی خودش تست میکنه و نتیجه رو برات میفرسته. به اینباندها دست نمیزنه.',
@@ -837,9 +919,9 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  ndInstall:'Install node',ndTokenOnce:'This token is shown only once. If you lose it, make a new one; the old one stops working at that moment.',
  ndNeedSsl:'The panel has no SSL yet. The token and the Reality keys would travel over plain http. Give the panel a domain and SSL first (azad ssl), then install the node.',
  ndCmd:'Install command for the node server (as root)',ndInstallHint:'Run it on a fresh server. A few seconds later this page shows it as online. Open the port of every inbound you make for this node in that server\'s firewall.',
- ndDrain:'Stop selling',ndSell:'Sell again',ndDrained:'not on sale',ndDrainQ:'Take node {name} out of sales? Current customers stay connected and can renew. New purchases do not go to it, and a plan that includes this location is not sold until you bring the node back or edit the plan.',ndDrainLeft:'{n} active users left',ndDrainLast:'last one ends:',ndDrainEmpty:'No active users; it can be removed.',ndXrayDiff:'differs from the panel',ndXrayUp:'Update Xray',ndXrayOld:'Update the node agent first, then Xray.',ndXrayQ:'Move Xray on node {name} to version {v} (the one this server runs)? The core restarts for a few seconds. If the new one does not start, the old one comes back.', ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',ndDelQ:'Delete this node?',
+ ndDrain:'Stop selling',ndSell:'Sell again',ndDrained:'not on sale',ndDrainQ:'Take node {name} out of sales? Current customers stay connected and can renew. New purchases do not go to it, and a plan that includes this location is not sold until you bring the node back or edit the plan.',ndDrainLeft:'{n} active users left',ndDrainLast:'last one ends:',ndDrainEmpty:'No active users; it can be removed.',ndXrayDiff:'differs from the panel',ndXrayUp:'Update Xray',ndXrayOld:'Update the node agent first, then Xray.',ndXrayQ:'Move Xray on node {name} to version {v} (the one this server runs)? The core restarts for a few seconds. If the new one does not start, the old one comes back.', ndRot:'New token',ndRotQ:'The current token stops working now and the node stays cut off until it is installed with the new one. Continue?',
  ndNone:'No nodes yet',ndNoneD:'Add another server (other country or IP) and create an inbound on it.',
- ndLimits:'Nodes do not have these yet: TLS inbounds, ad blocker and WARP. For a plan with several locations the quota and expiry are shared across all of its locations; a client made by hand on several servers has a separate quota on each. The Reality scan runs from the panel, not from the node.',
+ ndLimits:'Nodes do not have these yet: TLS inbounds and the ad blocker. A user on several locations has one quota and one expiry for all of them. The Reality scan runs from the panel, not from the node.',
  nodeNoTls:'A node has no TLS certificate. Use Reality or no security.',nodeScanNote:'The scan runs from the panel\'s network, not from the node. Try the address from the node itself once, too.',
  devNodeNote:'On a node the limit counts the devices connected to that node. A customer on several servers has a separate limit on each.',
  stNew:'New team member',stEdit:'Edit team member',stUser:'Username (letters, digits, dot, dash)',stPass:'Password (8+ characters)',stPassKeep:'Empty = unchanged',stTg:'Telegram numeric ID (optional)',
@@ -872,6 +954,21 @@ Object.assign(D.en,{
  sniRuns:'Latest tests',sniRunWhen:'When',sniRunWho:'From',sniRunNet:'Network',sniRunSites:'Sites',sniRunOk:'Opened',sniRunNone:'No test yet',sniForeign:'Outside Iran',sniForeignTip:'Sent from outside Iran or through a VPN. Kept, but not counted in the ranking.',
  sniDetected:'Operator guessed from your IP',sniNotIran:'Your IP is not Iranian. If a VPN is on, turn it off.',sniRefresh:'Refresh'});
 
+
+Object.assign(D.fa,{locs:'لوکیشن‌ها (اینباند)',locsPick:'حداقل یک لوکیشن انتخاب کن',locsNone:'بدون لوکیشن: کاربر، لینک و حجمش می‌مونه ولی تا لوکیشن ندی وصل نمیشه.',locsHint:'حجم و تاریخ بین همه‌ی لوکیشن‌ها مشترکه. تمدید هم همه رو تمدید می‌کنه.',locsTrial:'اکانت تست فقط یک لوکیشن داره.',
+  pickBtn:'کاربران',pickT:'کاربران این لوکیشن',pickAll:'همه',pickNone:'هیچ‌کدوم',pickRemQ:'{n} کاربر از این لوکیشن برداشته میشن. خودشون حذف نمیشن. ادامه بدم؟',pickHint:'تیک = روی این لوکیشن هست. برداشتن تیک کاربر رو حذف نمی‌کنه.',noPlaceTag:'بدون لوکیشن',
+  noPlace:'کاربران بدون لوکیشن',noPlaceD:'اینها الان وصل نمیشن. لینک، حجم و تاریخشون سر جاشه. انتخاب کن روی کدوم اینباند برن.',assignTo:'بذار روی…',assignAll:'همه رو بذار',
+  delHere:'فقط از این لوکیشن',delAll:'حذف کامل کاربر',delWhich:'این کاربر روی {n} لوکیشنه. چی حذف بشه؟',
+  rmHas:'{n} کاربر اینجاست و {a} تاشون لوکیشن دیگه‌ای ندارن. هیچ کاربری حذف نمیشه.',rmKeep:'بمونن، بدون این لوکیشن (بعداً خودم انتخاب می‌کنم)',rmMove:'منتقل بشن به:',rmNone:'کاربری اینجا نیست.',rmPlans:'این پلن‌ها تا ویرایششون نکنی فروخته نمیشن: {p}',rmNodeInb:'نود و {n} اینباندش حذف میشن.',rmUninstall:'برای پاک کردن اسکریپت، این رو روی سرور نود (نه پنل) بزن:',
+  planGone:'یک لوکیشن این پلن حذف شده. با ذخیره، از پلن برداشته میشه.',
+  wPick:'اول تیک یک اینباند فعال رو بزن',wNodes:'WARP روی نودها',wTried:'امتحان‌شده',wN_old:'نود رو آپدیت کن',wN_noacct:'اکانت ساخته نشده',wN_testing:'در حال تست',wN_failed:'کار نکرد',wN_wait:'منتظر نود',wN_hint:'«ذخیره مسیرها» اکانت‌های ساخته‌نشده رو می‌سازه. هر نود خودش تست می‌کنه و فقط اگه موفق شد روشن می‌کنه.'});
+Object.assign(D.en,{locs:'Locations (inbounds)',locsPick:'Tick at least one location',locsNone:'No location: the user, link and quota stay, but they cannot connect until you give them one.',locsHint:'One quota and one expiry for all locations. A renewal renews them all.',locsTrial:'A test account has one location.',
+  pickBtn:'Users',pickT:'Users of this location',pickAll:'All',pickNone:'None',pickRemQ:'{n} users are taken off this location. They are not deleted. Continue?',pickHint:'Ticked = on this location. Unticking does not delete the user.',noPlaceTag:'no location',
+  noPlace:'Users without a location',noPlaceD:'They cannot connect right now. Link, quota and expiry are kept. Choose which inbound they go to.',assignTo:'Put on…',assignAll:'Put all',
+  delHere:'This location only',delAll:'Delete the user',delWhich:'This user is on {n} locations. What should be deleted?',
+  rmHas:'{n} users are here and {a} of them have no other location. No user is deleted.',rmKeep:'Keep them without this location (I will choose later)',rmMove:'Move them to:',rmNone:'No users here.',rmPlans:'These plans are not sold until you edit them: {p}',rmNodeInb:'The node and its {n} inbounds are deleted.',rmUninstall:'To remove the software, run this on the node server (not the panel):',
+  planGone:'A location of this plan was deleted. Saving removes it from the plan.',
+  wPick:'Tick an enabled inbound first',wNodes:'WARP on nodes',wTried:'Tried',wN_old:'Update the node',wN_noacct:'No account yet',wN_testing:'Testing',wN_failed:'Did not work',wN_wait:'Waiting for the node',wN_hint:'"Save routes" makes the accounts that are missing. Each node tests its own and switches WARP on only if it works.'});
 
 const PERMS=['sni','view','clients'];
 const permTag=p=>html`<span class="tag" key=${p}>${t('pm_'+p)}</span>`;
@@ -1079,13 +1176,13 @@ function NodeModal({n,onClose,onSaved,onMade}){
 const HL={ok:'tag ok',warn:'tag warnt',bad:'tag bad',off:'tag'},HN={ok:'hOk',warn:'hWarn',bad:'hBad',off:'ndOff'};
 const pctOf=(u,tt)=>tt?Math.round(100*u/tt):0;
 function NodesPage(){
-  const [D0,setD]=useState(null),[m,setM]=useState(null),[tok,setTok]=useState(null);
+  const [D0,setD]=useState(null),[m,setM]=useState(null),[tok,setTok]=useState(null),[rm,setRm]=useState(null);
   const load=()=>api('nodes','GET',null,true).then(setD).catch(()=>{});
   useEffect(()=>{load();const i=setInterval(load,5000);return()=>clearInterval(i)},[]);
   if(!D0)return html`<div class="sub">…</div>`;
   const L=D0.nodes||[],ver=D0.version||'';
   const toggle=async n=>{try{await api('nodes/'+n.id,'PUT',{name:n.name,country:n.country,host:n.host,enable:!n.enable});load()}catch{}};
-  const del=async n=>{if(await confirmBox(t('ndDelQ')))try{await api('nodes/'+n.id,'DELETE');load()}catch{}};
+  const del=n=>setRm(n);
   const rot=async n=>{if(!await confirmBox(t('ndRotQ')))return;try{setTok(await api('nodes/'+n.id+'/token','POST'))}catch{}};
   const upd=async n=>{if(!await confirmBox(t('ndUpConfirm').replace('{name}',nodeName(n)).replace('{v}',ver)))return;try{await api('nodes/'+n.id+'/update','POST');toast(t('ndUpAsked'),'ok');load()}catch{}};
   const askable=L.filter(n=>n.update&&n.update.outdated&&n.update.canAsk);
@@ -1118,7 +1215,8 @@ function NodesPage(){
     :html`<div style="text-align:center;padding:26px"><div style="font-weight:600">${t('ndNone')}</div><div class="sub">${t('ndNoneD')}</div></div>`}</div>
     <div class="sub" style="margin:10px 2px">${t('ndLimits')}</div>
     ${m&&html`<${NodeModal} n=${m} onClose=${()=>setM(null)} onSaved=${()=>{setM(null);load()}} onMade=${r=>{setM(null);setTok(r);load()}}/>`}
-    ${tok&&html`<${TokenModal} r=${tok} onClose=${()=>setTok(null)}/>`}`;
+    ${tok&&html`<${TokenModal} r=${tok} onClose=${()=>setTok(null)}/>`}
+    ${rm&&html`<${RemoveModal} title=${t('del')+' · '+nodeName(rm)} path=${'nodes/'+rm.id} gone=${i=>i.nodeId===rm.id} nodes=${L} node=${true} onClose=${()=>setRm(null)} onDone=${()=>{setRm(null);load()}}/>`}`;
 }
 
 // ---------- sellers ----------

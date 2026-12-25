@@ -4,6 +4,22 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-25
+
+### Added
+- **The owner chooses each user's locations:** one user on several inbounds (this server and nodes) with one link, quota and expiry. A "Users" button on each inbound adds or removes many at once.
+- **WARP on nodes:** a separate account per node; the node tests the tunnel before routing anything through it and reports why it failed.
+- **WARP ports:** when UDP 2408 gives no answer, 500, 1701 and 4500 are tried and the working one is kept.
+- `install.sh --remove-node` removes the agent from a node server.
+
+### Changed
+- Deleting an inbound or a node no longer needs the users deleted first: keep them without that location, or move them.
+- Deleting a user on several locations asks whether to remove this location or the whole user.
+- The database no longer deletes users together with an inbound.
+
+### Fixed
+- The number of a deleted inbound stayed in the WARP selection, so saving failed with "inbound N is missing or disabled" and WARP could not be turned on.
+
 ## [2.11.0] - 2026-12-24
 
 ### Added

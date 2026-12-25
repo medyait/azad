@@ -163,6 +163,8 @@ func (b *Bot) serviceCard(chat int64, n int, c store.Client) {
 	state := "🟢 فعال"
 	if !xray.Eligible(c, now) {
 		state = "🔴 غیرفعال"
+	} else if c.InboundID == 0 {
+		state = "🟠 فعلاً سروری ندارد"
 	}
 	id := id64(c.ID)
 	cell := func(value, name string) []btn { return []btn{{Text: value, Data: "noop"}, {Text: name, Data: "noop"}} }

@@ -93,7 +93,7 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request, cs []store.Clie
 		if c.Expiry > 0 && (expire == 0 || c.Expiry < expire) {
 			expire = c.Expiry
 		}
-		if xray.Eligible(c, now) {
+		if xray.Eligible(c, now) && c.InboundID != 0 {
 			active = true
 		}
 	}
@@ -104,6 +104,9 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request, cs []store.Clie
 	}
 	if !active {
 		d.Status, d.StatusClass = "غیرفعال یا تمام‌شده", "bad"
+		if cs[0].InboundID == 0 && xray.Eligible(cs[0], now) { // only a user with no location has a row without one
+			d.Status = "فعلاً سروری ندارد"
+		}
 	}
 	if total > 0 {
 		d.Total = humanBytes(total)

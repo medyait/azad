@@ -222,6 +222,22 @@ func (p Profile) SystemConfig() string {
 	return b.String()
 }
 
+// Wire is the profile as text that Parse reads back, reserved bytes included. It is what a node is sent.
+func (p Profile) Wire() string {
+	var b strings.Builder
+	if len(p.Reserved) == 3 {
+		fmt.Fprintf(&b, "# reserved = %d, %d, %d\n", p.Reserved[0], p.Reserved[1], p.Reserved[2])
+	}
+	text := p.SystemConfig()
+	if len(p.DNS) > 0 {
+		text = strings.Replace(text, "Table = off\n", "DNS = "+strings.Join(p.DNS, ", ")+"\n", 1)
+	} else {
+		text = strings.Replace(text, "Table = off\n", "", 1)
+	}
+	b.WriteString(text)
+	return b.String()
+}
+
 // Lookup4 returns the IPv4 addresses of a host. It is a variable so tests can replace it.
 var Lookup4 = func(ctx context.Context, host string) ([]string, error) {
 	return net.DefaultResolver.LookupHost(ctx, host)

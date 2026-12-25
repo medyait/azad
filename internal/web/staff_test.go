@@ -65,6 +65,9 @@ func TestStaffRightsMatrix(t *testing.T) {
 		{"GET", "sni", nil, map[*env]bool{sam: true}},
 		{"GET", "me", nil, map[*env]bool{vic: true, cal: true, sam: true}},
 		{"GET", "nodes/brief", nil, map[*env]bool{vic: true, cal: true}},
+		{"POST", "clients/1/locations", map[string]any{"inboundIds": []int64{}}, map[*env]bool{cal: true}},
+		{"POST", "inbounds/1/users", map[string]any{}, map[*env]bool{cal: true}},
+		{"GET", "inbounds/1/impact", nil, nil}, {"GET", "nodes/1/impact", nil, nil}, {"DELETE", "inbounds/1?users=keep", nil, nil},
 		// owner only. Purchases are in this group: no right gives a team member access to them.
 		{"GET", "orders", nil, nil}, {"POST", "orders/1/approve", nil, nil}, {"POST", "orders/1/reject", nil, nil},
 		{"GET", "nodes", nil, nil}, {"POST", "nodes", map[string]any{}, nil}, {"PUT", "nodes/1", map[string]any{}, nil},

@@ -66,6 +66,9 @@ func usable(inbs []store.Inbound, cs []store.Client) []store.Client {
 	seen := map[string]bool{}
 	out := make([]store.Client, 0, len(cs))
 	for _, c := range cs {
+		if c.InboundID == 0 { // on no location: nothing to leave out and nothing to report
+			continue
+		}
 		err := coreRefuses(proto[c.InboundID], c.Email, c.UUID)
 		if key := strings.ToLower(c.Email); err == nil && seen[key] {
 			err = errors.New("another client has the same name")

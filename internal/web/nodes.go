@@ -3,6 +3,8 @@ package web
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"regexp"
@@ -13,6 +15,7 @@ import (
 	"azad/internal/auth"
 	"azad/internal/live"
 	"azad/internal/node"
+	"azad/internal/service"
 	"azad/internal/store"
 )
 
@@ -374,20 +377,35 @@ func (s *Server) rotateNodeToken(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"node": cur, "token": tok, "panel": s.panelURL(r), "secure": s.Svc.TLSEnabled(), "version": s.Version})
 }
 
+// deleteNode removes a node together with its inbounds. No user is deleted: the owner says whether they stay
+// without that location or move to another inbound.
 func (s *Server) deleteNode(w http.ResponseWriter, r *http.Request) {
-	defer func() { go s.refreshNodeAddrs() }() // the panel-port allowlist admits the registered nodes
 	cur, err := s.St.Node(pathID(r))
 	if err != nil {
 		fail(w, 404, errors.New("node not found"))
 		return
 	}
-	if err := s.St.DeleteNode(cur.ID); err != nil {
-		fail(w, 409, err)
+	ids, err := s.nodeInbounds(cur.ID)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	users, to := removeChoice(r)
+	n, err := s.Svc.RemoveInbounds(ids, users, to, cur.ID)
+	if err != nil {
+		removeError(w, err)
 		return
 	}
 	s.nodeServer().ForgetLive(cur.ID)
-	s.St.Audit(actorOf(r), "node.delete", cur.Name)
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	go s.refreshNodeAddrs() // the panel-port allowlist admits the registered nodes
+	s.removeNodeWarp(cur.ID)
+	s.St.Audit(actorOf(r), "node.delete", fmt.Sprintf("%s inbounds=%d users=%d %s", cur.Name, len(ids), n, users))
+	if target, err := s.St.Inbound(to); err == nil && users == service.MoveUsers && target.NodeID == 0 {
+		if err := s.X.Restart(); err != nil {
+			log.Printf("restart after node delete: %v", err)
+		}
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "users": n})
 }
 
 // nodeServer is the endpoint set a node's agent talks to. It has its own authentication (the node token),

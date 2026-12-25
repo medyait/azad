@@ -254,6 +254,7 @@ func healthJSON(h *Health) string {
 		c.CoreRestarts = 0
 	}
 	c.Caps.UpdateWhy = clip(c.Caps.UpdateWhy, 300)
+	c.Warp = clip(c.Warp, 300)
 	b, err := json.Marshal(c)
 	if err != nil {
 		return ""

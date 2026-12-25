@@ -24,8 +24,10 @@ import (
 var ErrNotPending = errors.New("order is not awaiting approval (already processed?)")
 
 type Service struct {
-	St *store.Store
-	X  *xray.Manager
+	// rows is held while a customer's rows are rearranged, renewed or charged, so a new location cannot miss a renewal.
+	rows sync.Mutex
+	St   *store.Store
+	X    *xray.Manager
 	// Notify sends an HTML-formatted message to a Telegram chat (set by main; may be nil).
 	Notify func(chatID int64, text string)
 	// NotifyPhoto sends a PNG image (used for the QR code of a new subscription; may be nil).
@@ -94,9 +96,16 @@ func planSize(p store.Plan) int {
 // PlansFor keeps the plans a service may be renewed with: at least as many locations as it has now. A renewal leaves
 // the customer's locations as they are, so with a smaller plan they would keep the big service at the small price.
 func (s *Service) PlansFor(all []store.Plan, c store.Client) []store.Plan {
+	if c.InboundID == 0 { // on no location: a renewal would be money for a service that cannot connect
+		return nil
+	}
+	need := c.GroupSize
+	if c.Paid > 0 && c.Paid < need {
+		need = c.Paid // locations the owner added by hand do not make a renewal dearer
+	}
 	out := []store.Plan{}
 	for _, p := range all {
-		if planSize(p) >= c.GroupSize {
+		if planSize(p) >= need {
 			out = append(out, p)
 		}
 	}
@@ -123,7 +132,7 @@ func (s *Service) CreateOrder(tgID int64, username string, planID, renewClientID
 		if c.Trial {
 			return zero, p, ErrTrialRenew
 		}
-		if planSize(p) < c.GroupSize {
+		if len(s.PlansFor([]store.Plan{p}, c)) == 0 {
 			return zero, p, ErrPlanTooSmall
 		}
 	}
@@ -586,6 +595,8 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 		expiry = time.Now().AddDate(0, 0, plan.Days).Unix()
 	}
 	if renewed {
+		s.rows.Lock()
+		defer s.rows.Unlock()
 		c, err = s.St.Client(o.ClientID)
 		if err != nil {
 			return revert(errors.New("client to renew not found"))

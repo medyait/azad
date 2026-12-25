@@ -55,6 +55,7 @@ type Server struct {
 	// Exit is called to restart the whole panel (systemd brings it back). May be nil.
 	Exit func()
 
+	warpMake  sync.Mutex // one wgcf run at a time
 	nodesOnce sync.Once
 	nodes     *node.Server
 	xrayMu    sync.Mutex
@@ -184,6 +185,8 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/inbounds", s.saveInbound)
 	g("PUT /api/inbounds/{id}", s.saveInbound)
 	g("DELETE /api/inbounds/{id}", s.deleteInbound)
+	g("GET /api/inbounds/{id}/impact", s.inboundImpact)
+	gp(service.PermClients, "POST /api/inbounds/{id}/users", s.editInboundUsers)
 	gp(service.PermView, "GET /api/nodes/brief", s.nodeBrief)
 	g("GET /api/nodes", s.listNodes)
 	gs("POST /api/nodes", s.createNode)
@@ -192,10 +195,12 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/nodes/{id}/update", s.updateNodeAgent)
 	g("POST /api/nodes/{id}/xray", s.updateNodeXray)
 	g("DELETE /api/nodes/{id}", s.deleteNode)
+	g("GET /api/nodes/{id}/impact", s.nodeImpact)
 	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
 	gp(service.PermClients, "POST /api/clients", s.createClient)
 	gp(service.PermClients, "PUT /api/clients/{id}", s.updateClient)
 	gp(service.PermClients, "DELETE /api/clients/{id}", s.deleteClient)
+	gp(service.PermClients, "POST /api/clients/{id}/locations", s.setClientPlaces)
 	gp(service.PermClients, "POST /api/clients/{id}/reset", s.resetClient)
 	gp(service.PermClients, "POST /api/clients/{id}/rotate-sub", s.rotateSub)
 	gp(service.PermClients, "GET /api/clients/{id}/links", s.clientLinks)
@@ -629,24 +634,6 @@ func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, i)
 }
 
-func (s *Server) deleteInbound(w http.ResponseWriter, r *http.Request) {
-	gone, _ := s.St.Inbound(pathID(r))
-	if err := s.St.DeleteInbound(pathID(r)); err != nil {
-		if strings.Contains(err.Error(), "client(s) are attached") || strings.Contains(err.Error(), "not found") {
-			fail(w, 409, err)
-		} else {
-			fail(w, 500, err)
-		}
-		return
-	}
-	if gone.NodeID == 0 {
-		if err := s.X.Restart(); err != nil {
-			log.Printf("restart after inbound delete: %v", err)
-		}
-	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
-}
-
 // ---------- clients ----------
 
 func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
@@ -668,27 +655,41 @@ const maxIPLimit = 100
 
 // readClient decodes a client body and reports whether it carried an ipLimit at all, so a
 // missing field can mean "use the default" on create and "keep" on edit.
-func readClient(w http.ResponseWriter, r *http.Request) (c store.Client, hasLimit, ok bool) {
+func readClient(w http.ResponseWriter, r *http.Request) (c store.Client, hasLimit bool, places []int64, ok bool) {
 	var has struct {
-		IPLimit *int `json:"ipLimit"`
+		IPLimit    *int    `json:"ipLimit"`
+		InboundIDs []int64 `json:"inboundIds"` // only read when a client is created
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	raw, err := io.ReadAll(r.Body)
 	if err != nil || json.Unmarshal(raw, &c) != nil || json.Unmarshal(raw, &has) != nil {
 		fail(w, 400, errors.New("invalid JSON body"))
-		return c, false, false
+		return c, false, nil, false
 	}
 	if c.IPLimit < 0 || c.IPLimit > maxIPLimit {
 		fail(w, 400, fmt.Errorf("device limit must be a number from 0 to %d", maxIPLimit))
-		return c, false, false
+		return c, false, nil, false
 	}
-	return c, has.IPLimit != nil, true
+	return c, has.IPLimit != nil, has.InboundIDs, true
 }
 
 func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
-	c, hasLimit, ok := readClient(w, r)
+	c, hasLimit, places, ok := readClient(w, r)
 	if !ok {
 		return
+	}
+	if len(places) > 0 {
+		if len(places) > store.MaxPlaces {
+			fail(w, 400, store.ErrTooManyPlaces)
+			return
+		}
+		for _, id := range places { // checked before anything is made
+			if _, err := s.St.Inbound(id); err != nil {
+				fail(w, 400, store.ErrNoPlace)
+				return
+			}
+		}
+		c.InboundID = places[0]
 	}
 	if !hasLimit {
 		c.IPLimit = s.St.SettingInt("default_ip_limit", 0)
@@ -703,6 +704,15 @@ func (s *Server) createClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err)
 		return
 	}
+	if len(places) > 1 {
+		ch, err := s.Svc.SetPlaces(c.ID, places)
+		if err != nil {
+			_ = s.Svc.DeleteClient(c.ID) // all the ticked locations or nothing
+			placeError(w, err)
+			return
+		}
+		c = ch.After[0]
+	}
 	writeJSON(w, 200, c)
 }
 
@@ -712,11 +722,11 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, errors.New("client not found"))
 		return
 	}
-	in, hasLimit, ok := readClient(w, r)
+	in, hasLimit, _, ok := readClient(w, r)
 	if !ok {
 		return
 	}
-	before, beforeInbound := xray.Eligible(cur, time.Now().Unix()), cur.InboundID
+	before := xray.Eligible(cur, time.Now().Unix())
 	old := cur
 	groupFlip := false
 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
@@ -726,9 +736,7 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if in.SubID != "" {
 		cur.SubID = in.SubID
 	}
-	if in.InboundID != 0 {
-		cur.InboundID = in.InboundID
-	}
+	// the inbound is not changed here: a form opened before a move would move the user back (see setClientPlaces)
 	if err := s.Svc.CheckClient(cur, old); err != nil {
 		fail(w, 400, err)
 		return
@@ -762,26 +770,13 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	s.Svc.NoteChange(old, cur, false)
 	// The running core only depends on who may connect and on which inbound; editing a note or a
 	// device limit must not drop everybody's connections with a restart.
-	if groupFlip || (before != xray.Eligible(cur, time.Now().Unix()) || beforeInbound != cur.InboundID) &&
-		(s.runsHere(beforeInbound) || s.runsHere(cur.InboundID)) {
+	if groupFlip || before != xray.Eligible(cur, time.Now().Unix()) && s.runsHere(cur.InboundID) {
 		if err := s.X.Restart(); err != nil {
 			fail(w, 500, fmt.Errorf("saved, but xray restart failed: %w", err))
 			return
 		}
 	}
 	writeJSON(w, 200, cur)
-}
-
-func (s *Server) deleteClient(w http.ResponseWriter, r *http.Request) {
-	gone, _ := s.St.Client(pathID(r))
-	if err := s.Svc.DeleteClient(pathID(r)); err != nil {
-		fail(w, 500, err)
-		return
-	}
-	if gone.ID != 0 {
-		s.Svc.NoteRemoved(gone)
-	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func (s *Server) resetClient(w http.ResponseWriter, r *http.Request) {
@@ -922,14 +917,16 @@ func (s *Server) clientLinks(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, errors.New("client not found"))
 		return
 	}
-	inb, err := s.St.Inbound(c.InboundID)
-	if err != nil {
-		fail(w, 404, errors.New("inbound not found"))
-		return
+	link := "" // a user on no location has only the subscription link
+	if c.InboundID != 0 {
+		inb, err := s.St.Inbound(c.InboundID)
+		if err != nil {
+			fail(w, 404, errors.New("inbound not found"))
+			return
+		}
+		link = s.linkFor(r, inb, c)
 	}
-	writeJSON(w, 200, map[string]string{
-		"link": s.linkFor(r, inb, c), "sub": s.absSub(r, c.SubID),
-	})
+	writeJSON(w, 200, map[string]string{"link": link, "sub": s.absSub(r, c.SubID)})
 }
 
 // ---------- subscription (public, unguessable id) ----------
@@ -1353,10 +1350,14 @@ func (s *Server) getWarp(w http.ResponseWriter, r *http.Request) {
 	selected := map[int64]bool{}
 	for _, raw := range strings.Split(s.St.Setting("warp_inbound_ids"), ",") {
 		if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
-			selected[id] = true
+			for _, i := range inbs {
+				if i.ID == id { // a number left over from a deleted inbound is not shown and not sent back
+					selected[id] = true
+				}
+			}
 		}
 	}
-	writeJSON(w, 200, map[string]any{"configured": configured, "profileExists": statErr == nil, "problem": problem, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "xrayUp": s.X.Running(), "xrayError": s.X.LastError(), "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
+	writeJSON(w, 200, map[string]any{"configured": configured, "profileExists": statErr == nil, "problem": problem, "xrayEnabled": s.St.Setting("warp_xray_enabled") == "1", "systemUp": systemUp, "systemAvailable": systemAvailable, "xrayUp": s.X.Running(), "xrayError": s.X.LastError(), "nodes": s.warpNodes(inbs, selected), "inbounds": inbs, "routes": selected, "systemRoutes": s.St.Setting("warp_system_routes")})
 }
 
 func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
@@ -1375,54 +1376,63 @@ func (s *Server) provisionWarp(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "configured": true, "repaired": true})
 		return
 	}
-	bin, err := exec.LookPath("wgcf")
-	if err != nil {
-		if exe, e := os.Executable(); e == nil {
-			candidate := filepath.Join(filepath.Dir(exe), "bin", "wgcf")
-			if st, se := os.Stat(candidate); se == nil && st.Mode().IsRegular() {
-				bin = candidate
-				err = nil
-			}
-		}
-	}
-	if err != nil {
-		candidate := "/usr/local/azad/bin/wgcf"
-		if st, e := os.Stat(candidate); e == nil && st.Mode().IsRegular() {
-			bin = candidate
-			err = nil
-		}
-	}
-	if err != nil {
-		fail(w, 503, errors.New("wgcf is not installed; run: azad warp install"))
-		return
-	}
-	if err := os.MkdirAll(s.warpDir(), 0700); err != nil {
-		fail(w, 500, err)
+	if _, err := findWgcf(); err != nil {
+		fail(w, 503, err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
-	commands := [][]string{{"generate", "--keepalive"}}
-	if _, err := os.Stat(accountPath); os.IsNotExist(err) {
-		commands = append([][]string{{"register"}}, commands...)
-	}
-	for _, args := range commands {
-		cmd := exec.CommandContext(ctx, bin, args...)
-		cmd.Dir = s.warpDir()
-		cmd.Env = append(os.Environ(), "HOME="+s.warpDir())
-		if args[0] == "register" {
-			cmd.Stdin = strings.NewReader("y\n")
-		}
-		out, e := cmd.CombinedOutput()
-		if e != nil {
-			fail(w, 502, fmt.Errorf("wgcf %s failed: %s", strings.Join(args, " "), strings.TrimSpace(string(out))))
-			return
-		}
+	if err := registerWarp(ctx, s.warpDir()); err != nil {
+		fail(w, 502, err)
+		return
 	}
 	if !s.finishWarp(w, r) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true, "configured": true})
+}
+
+func findWgcf() (string, error) {
+	if bin, err := exec.LookPath("wgcf"); err == nil {
+		return bin, nil
+	}
+	places := []string{"/usr/local/azad/bin/wgcf"}
+	if exe, err := os.Executable(); err == nil {
+		places = append([]string{filepath.Join(filepath.Dir(exe), "bin", "wgcf")}, places...)
+	}
+	for _, p := range places {
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			return p, nil
+		}
+	}
+	return "", errors.New("wgcf is not installed; run: azad warp install")
+}
+
+// registerWarp makes a WARP account (unless dir has one already) and its WireGuard profile in dir.
+func registerWarp(ctx context.Context, dir string) error {
+	bin, err := findWgcf()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	commands := [][]string{{"generate", "--keepalive"}}
+	if _, err := os.Stat(filepath.Join(dir, "wgcf-account.toml")); os.IsNotExist(err) {
+		commands = append([][]string{{"register"}}, commands...)
+	}
+	for _, args := range commands {
+		cmd := exec.CommandContext(ctx, bin, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "HOME="+dir)
+		if args[0] == "register" {
+			cmd.Stdin = strings.NewReader("y\n")
+		}
+		if out, e := cmd.CombinedOutput(); e != nil {
+			return fmt.Errorf("wgcf %s failed: %s", strings.Join(args, " "), strings.TrimSpace(string(out)))
+		}
+	}
+	return nil
 }
 
 // finishWarp makes the on-disk wgcf account usable: it fetches the missing
@@ -1468,6 +1478,9 @@ func (s *Server) resetWarp(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.removeNodeWarp(0)
+	_ = s.St.SetSetting("warp_port", "")
+	_ = s.St.SetSetting("warp_no_reserved", "")
 	for _, name := range []string{"wgcf-profile.conf", "wgcf-account.toml", "azad-warp.conf"} {
 		if err := os.Remove(filepath.Join(s.warpDir(), name)); err != nil && !os.IsNotExist(err) {
 			fail(w, 500, err)
@@ -1493,7 +1506,14 @@ func (s *Server) testWarp(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
 	defer cancel()
-	writeJSON(w, 200, s.X.TestWarp(ctx, p))
+	rep := s.X.TestWarp(ctx, p)
+	// the port that answered is the one the core must use from now on
+	if s.X.KeepWarpChoice(rep) && s.St.Setting("warp_xray_enabled") == "1" {
+		if err := s.X.Restart(); err != nil {
+			log.Printf("restart after WARP test: %v", err)
+		}
+	}
+	writeJSON(w, 200, rep)
 }
 
 func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
@@ -1504,10 +1524,6 @@ func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Enabled {
-		if _, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml")); err != nil {
-			fail(w, 400, errors.New("create a WARP account first"))
-			return
-		}
 		selected := map[int64]bool{}
 		for _, raw := range strings.Split(s.St.Setting("warp_inbound_ids"), ",") {
 			if id, e := strconv.ParseInt(strings.TrimSpace(raw), 10, 64); e == nil && id > 0 {
@@ -1519,16 +1535,22 @@ func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, err)
 			return
 		}
-		activeRoute := false
+		here, onNode := false, false
 		for _, ib := range inbs {
 			if ib.Enable && selected[ib.ID] {
-				activeRoute = true
-				break
+				here = here || ib.NodeID == 0
+				onNode = onNode || ib.NodeID != 0
 			}
 		}
-		if !activeRoute {
+		if !here && !onNode {
 			fail(w, 400, errors.New("select at least one enabled inbound for WARP first"))
 			return
+		}
+		if here { // a node has an account of its own, so this server only needs one for its own inbounds
+			if _, err := warpconfig.LoadWithAccount(s.warpProfilePath(), filepath.Join(s.warpDir(), "wgcf-account.toml")); err != nil {
+				fail(w, 400, errors.New("create a WARP account first"))
+				return
+			}
 		}
 	}
 	v := "0"
@@ -1545,7 +1567,7 @@ func (s *Server) setWarpXray(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true, "enabled": in.Enabled})
+	writeJSON(w, 200, map[string]any{"ok": true, "enabled": in.Enabled, "nodeErrors": s.ensureNodeWarp(r.Context())})
 }
 
 func (s *Server) setWarpRoutes(w http.ResponseWriter, r *http.Request) {
@@ -1560,17 +1582,19 @@ func (s *Server) setWarpRoutes(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	allowed := map[int64]bool{}
+	enabled := map[int64]bool{}
 	for _, ib := range inbs {
-		if ib.Enable {
-			allowed[ib.ID] = true
-		}
+		enabled[ib.ID] = ib.Enable
 	}
 	seen := map[int64]bool{}
 	values := make([]string, 0, len(in.IDs))
 	for _, id := range in.IDs {
-		if !allowed[id] {
-			fail(w, 400, fmt.Errorf("inbound %d is missing or disabled", id))
+		on, exists := enabled[id]
+		if !exists {
+			continue // deleted since the page was opened, or left over from before: not a reason to refuse the rest
+		}
+		if !on {
+			fail(w, 400, fmt.Errorf("inbound %d is switched off; switch it on first", id))
 			return
 		}
 		if !seen[id] {
@@ -1591,7 +1615,7 @@ func (s *Server) setWarpRoutes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	writeJSON(w, 200, map[string]any{"ok": true, "nodeErrors": s.ensureNodeWarp(r.Context())})
 }
 
 func warpSystemUp() bool {

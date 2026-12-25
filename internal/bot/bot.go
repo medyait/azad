@@ -482,6 +482,10 @@ func (b *Bot) listPlans(chat int64, prefix string, renew *store.Client) {
 		plans = b.svc.ForSale(plans)
 	}
 	if err == nil && renew != nil {
+		if renew.InboundID == 0 { // nothing would connect: no money is asked for that
+			b.send(chat, "سرویس شما فعلاً روی هیچ سروری نیست؛ پیش از تمدید به پشتیبانی پیام بدهید.", kb(one("🆘 پشتیبانی", "sup")))
+			return
+		}
 		if plans = b.svc.PlansFor(plans, *renew); len(plans) == 0 {
 			b.send(chat, "برای تمدید این سرویس فعلاً پلنی با همین تعداد لوکیشن نداریم؛ با پشتیبانی تماس بگیرید.", kb(one("🆘 پشتیبانی", "sup")))
 			return

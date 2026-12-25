@@ -63,7 +63,7 @@ where the built version differs from it and what is missing.
   servers has a separate limit on each. The panel keeps what a node said for 45 seconds and shows nobody after that.
   Agents older than 2.7.0 send nothing of this; update them from the Nodes page.
 - **TLS inbounds** (WebSocket/gRPC with a certificate) are refused on nodes: a node has no certificate. Reality
-  and no-security inbounds work. **Ad blocker and WARP** are not applied on nodes.
+  and no-security inbounds work. **Ad blocker** is not applied on nodes. **WARP** is (since 2.12.0): the panel makes one account per node and sends its profile in the state; the node tests it before routing through it.
 - **Reality scan** runs from the panel's network, not from the node (the form says so).
 - **IPv6** node addresses are refused (the link builder does not bracket them).
 - A batch of traffic that was in the agent's memory when the agent was killed is lost (up to about 10 seconds
@@ -175,9 +175,8 @@ login.
   network may differ. The scan has to run on the node (`POST scan` on the agent). The SNI test by your team
   (2.0) measures reachability of the site from Iran and is independent of the node, but the "TLS 1.3 and h2"
   part must come from the node that will use the target.
-- **Ad blocker and WARP per node.** The ad list is a 10 MB file. Either each node downloads it itself on the
-  panel's schedule, or the panel does not offer it on nodes in the first version. WARP needs per-node setup;
-  leave it off nodes in version one.
+- **Ad blocker per node.** The ad list is a 10 MB file. Either each node downloads it itself on the panel's
+  schedule, or the panel does not offer it on nodes. (WARP per node is built since 2.12.0.)
 - **Health.** The panel can know that a node answers the panel. It cannot know that the node is reachable
   from Iran. Do not show "online from Iran". Hiding a node from subscriptions when it fails the panel's
   check is fine and should be a setting.

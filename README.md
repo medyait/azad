@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.11.0`** · تاریخ انتشار: 2026-12-24 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.12.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -158,6 +158,15 @@ scripts/sign-release.sh sign v2.9.0
 - کلاینت‌هایی که قبلاً دستی با یک شناسهٔ اشتراک روی چند اینباند ساخته‌ای حجم جدا دارند و تغییری نمی‌کنند.
 - **روی سرور واقعی با نود واقعی امتحان نشده.** تست‌ها روی loopback و با Xray واقعی بودند.
 
+## کاربر روی چند لوکیشن، و حذف بدون از دست رفتن کاربران (از ۲٫۱۲٫۰)
+- **خودت انتخاب می‌کنی هر کاربر کجا باشد.** در فرم کاربر هر اینباند (روی این سرور یا نود) یک تیک دارد. چند تا بزنی، کاربر روی همه هست با **یک لینک اشتراک، یک حجم و یک انقضا**. هیچ‌کدام را نزنی، کاربر می‌ماند ولی وصل نمی‌شود. حداکثر ۱۶ لوکیشن؛ اکانت تست فقط یکی.
+- **چند کاربر با هم:** کنار هر اینباند دکمهٔ «کاربران» است؛ تیک بزن یا «انتخاب همه».
+- **حذف اینباند یا نود هیچ کاربری را پاک نمی‌کند.** پنجرهٔ حذف تعداد کاربرها و پلن‌هایی را که گیر می‌کنند نشان می‌دهد و می‌پرسد: بمانند (بدون این لوکیشن) یا بروند روی اینباند دیگر. کاربرهای بی‌سرور بالای صفحهٔ اینباندها جدا فهرست می‌شوند و می‌شود همه را یک‌جا جابه‌جا کرد.
+- کاربر بی‌سرور پولی نمی‌دهد: تمدید به او پیشنهاد نمی‌شود و فروشنده هم نمی‌تواند برایش حجم بزند.
+- لوکیشنی که خودت دستی اضافه کنی تمدید را گران‌تر نمی‌کند.
+- **کانفیگِ تکی که مشتری کپی کرده** با حذف یا جابه‌جایی عوض می‌شود؛ لینک اشتراک خودش به‌روز می‌شود.
+- حذف یک کاربرِ چندلوکیشنه می‌پرسد: فقط همین لوکیشن، یا کل کاربر.
+
 ## چند سرور (نود)
 - **پنل ← نودها:** یک نود اضافه کن (نام، کشور دو حرفی، دامنه یا IP سرور). پنل یک توکن (فقط یک بار) و یک دستور نصب نشان می‌دهد؛ روی سرور دوم با root اجرا کن:
   `bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --node-panel https://panel.example.com:2053/مسیر --node-token توکن`
@@ -173,7 +182,9 @@ scripts/sign-release.sh sign v2.9.0
 - کاربر روی نود با اضافه‌شدن، حذف، انقضا یا تمام‌شدن حجم، حدود یک ثانیه بعد روی نود اعمال می‌شود (بدون ری‌استارت Xray نود). ترافیک هر نود دقیقاً یک بار شمرده می‌شود. لینک اشتراک آدرس نود و نام «پرچم + نام نود» را دارد.
 - **پنل باید SSL داشته باشد** (`azad ssl`): توکن و کلیدهای Reality از همین مسیر می‌روند. عامل نود بدون `https://` کار نمی‌کند، مگر با `--node-insecure` روی شبکه‌ای که به آن اعتماد داری.
 - **آنلاین و محدودیت دستگاه روی نود (از ۲٫۷٫۰):** کاربرِ نود در صفحهٔ «آنلاین‌ها» و در عددهای زندهٔ داشبورد دیده می‌شود، با اسم نود، IPهایی که نود دیده و سرعتش. محدودیت دستگاه را خودِ نود اجرا می‌کند، چون فقط همان هسته می‌بیند چه IPهایی وصل‌اند: پنل حد هر کاربر را در state می‌فرستد، عامل با همان limiter پنل کار می‌کند و دستگاه‌های نگه‌داشته و مسدودشده را گزارش می‌دهد. وقتی صفحهٔ آنلاین باز نیست، نود هیچ IPای نمی‌فرستد و هزینهٔ اضافه ندارد؛ وقتی باز است، هر ۳ ثانیه گزارش می‌دهد. پیام تلگرام «دستگاه اضافه مسدود شد» برای کاربر نود هم می‌رود. حد برای هر ایمیل است، پس کاربری که روی دو سرور حساب دارد روی هر سرور حد جدا دارد. عامل‌های قبل از ۲٫۷٫۰ این را نمی‌فهمند و باید آپدیت شوند (دکمهٔ «آپدیت» در صفحهٔ نودها).
-- **هنوز نیست:** ادبلاک و WARP روی نود، انتخاب یک لوکیشن توسط مشتری. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
+- **WARP روی نود (از ۲٫۱۲٫۰):** در صفحهٔ WARP اینباند نود را تیک بزن و روشن کن. پنل برای هر نود یک حساب WARP جدا می‌سازد و نود **خودش** تونل را تست می‌کند؛ تا تست پاس نشود ترافیک از WARP رد نمی‌شود و کاربرها وصل می‌مانند. وضعیت هر نود و دلیل خطا در همان صفحه دیده می‌شود. عامل نود باید ۲٫۱۲٫۰ باشد. اگر پنل را روی سرور تازه بازیابی کردی، WARP را یک بار خاموش و روشن کن (کلیدها در بکاپ نیستند).
+- **برداشتن نود از روی سرورش:** `bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --remove-node` و بعد حذفش در صفحهٔ نودها. روی سرور پنل اجرا نمی‌شود.
+- **هنوز نیست:** ادبلاک روی نود، انتخاب یک لوکیشن توسط مشتری. روی سرور واقعی دوم امتحان نشده؛ جزئیات و محدودیت‌ها: `docs/MULTINODE.md`. (پلن با چند لوکیشن و حجم مشترک ساخته شده؛ بخش بالا را ببین.)
 
 ## امنیت
 مسیر تصادفی پنل، رمز PBKDF2، نشست روی سرور + کوکی Strict، محافظت CSRF، rate-limit لاگین، تأیید checksum پنل و Xray در نصاب،
@@ -249,7 +260,7 @@ scripts/sign-release.sh sign v2.9.0
 فایل‌های حساب و پروفایل WARP با دسترسی محدود در `/etc/azad/warp` ذخیره می‌شوند. برای خروجی WireGuard در Xray، AZAD سه بایت reserved را از `client_id` ثبت‌شدهٔ حساب می‌سازد؛ رابط مستقل سیستم از پروفایل استاندارد wgcf و wg-quick استفاده می‌کند. مسیر WARP در Xray قوانین بلاک شبکهٔ خصوصی و BitTorrent را نگه می‌دارد. تونل سیستم جدا از Xray است و خودکار برای همهٔ پروسه‌های سرور استفاده نمی‌شود.
 
 ### تست WARP
-در صفحهٔ WARP دکمهٔ «تست WARP» با یک Xray موقت از مسیر حساب WARP به صفحهٔ trace کلودفلر وصل می‌شود و IP خروجی و `warp=on` را نشان می‌دهد؛ اگر نشد، همان‌جا می‌گوید کجا شکست خورد (DNS، کانفیگ، شروع هسته یا خود تونل). «روشن کردن WARP» هم اول این تست را اجرا می‌کند و تونل مرده را روشن نمی‌کند، چون اینترنت کاربرهای مسیر WARP را قطع می‌کند. اگر تونل برنمی‌گردد، اول UDP خروجی به پورت `2408` کلودفلر را در فایروال سرور و Security Group/ACL بررسی کنید.
+در صفحهٔ WARP دکمهٔ «تست WARP» (از ۲٫۱۲٫۰ اگر پورت `2408` جواب ندهد، پورت‌های `500`، `1701` و `4500` را هم امتحان می‌کند و آن را که کار کرد نگه می‌دارد) با یک Xray موقت از مسیر حساب WARP به صفحهٔ trace کلودفلر وصل می‌شود و IP خروجی و `warp=on` را نشان می‌دهد؛ اگر نشد، همان‌جا می‌گوید کجا شکست خورد (DNS، کانفیگ، شروع هسته یا خود تونل). «روشن کردن WARP» هم اول این تست را اجرا می‌کند و تونل مرده را روشن نمی‌کند، چون اینترنت کاربرهای مسیر WARP را قطع می‌کند. اگر تونل برنمی‌گردد، اول UDP خروجی به پورت `2408` کلودفلر را در فایروال سرور و Security Group/ACL بررسی کنید.
 
 <br>
 
@@ -265,7 +276,7 @@ scripts/sign-release.sh sign v2.9.0
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.11.0`** · released 2026-12-24 · [Changelog](CHANGELOG.md)
+**Current version: `v2.12.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -412,6 +423,15 @@ A service you switched off that still has volume and time cannot be switched bac
 - Clients you made by hand on several inbounds with one subscription id keep separate quotas and are not changed.
 - **Not tried on a real server with a real node.** Tests ran on loopback with a real Xray.
 
+## Users on several locations, and deleting without losing users (since 2.12.0)
+- **You choose where each user is.** The user form has a checkbox for every inbound (on this server or a node). Tick several and the user is on all of them with **one subscription link, one quota and one expiry**. Tick none and the user stays but cannot connect. At most 16 locations; a test account has one.
+- **Many users at once:** the "Users" button next to each inbound, with "select all".
+- **Deleting an inbound or a node deletes no user.** The dialog shows how many users are there and which plans will stop selling, and asks: keep them (without this location) or move them to another inbound. Users with no server are listed at the top of the Inbounds page and can be moved together.
+- A user with no server is never asked for money: no renewal is offered and a seller cannot add traffic.
+- A location you add by hand does not make the renewal dearer.
+- **A single config a customer copied** changes when the location is removed or moved; the subscription link updates itself.
+- Deleting a user who is on several locations asks: this location only, or the whole user.
+
 ## More servers (nodes)
 - **Panel → Nodes:** add a node (name, two-letter country, the server's domain or IP). The panel shows a token (once) and an install command; run it on the second server as root:
   `bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --node-panel https://panel.example.com:2053/path --node-token TOKEN`
@@ -427,7 +447,9 @@ A service you switched off that still has volume and time cannot be switched bac
 - A user on a node is applied about a second after it is added, deleted, expires or runs out of traffic (without restarting the node's Xray). Each node's traffic is counted exactly once. The subscription link carries the node's address and a "flag + node name" remark.
 - **The panel must have SSL** (`azad ssl`): the token and the Reality keys travel this way. The node agent refuses to run without `https://`, unless you pass `--node-insecure` on a network you trust.
 - **Online and device limit on nodes (since 2.7.0):** a node's customers appear on the Online page and in the dashboard's live numbers, with the node's name, the addresses the node saw and their speed. The node enforces the device limit itself, because only that core can see which addresses are connected: the panel sends each customer's limit in the state, the agent runs the same limiter as the panel and reports the devices it holds and the ones it refused. While no Online page is open the node sends no addresses and costs nothing extra; while one is open it reports every 3 seconds. The "extra device blocked" Telegram message reaches node customers too. The limit is per email, so a customer with an account on two servers has a separate limit on each. Agents from before 2.7.0 do not understand this and must be updated (the "Update" button on the Nodes page).
-- **Not there yet:** ad blocking and WARP on a node, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
+- **WARP on a node (since 2.12.0):** tick the node's inbound on the WARP page and turn it on. The panel makes a separate WARP account for each node and the node **tests the tunnel itself**; nothing is routed through WARP until that passes, so users stay connected. The page shows each node's state and why it failed. The node agent must be 2.12.0. After restoring the panel on a new server, turn WARP off and on once (the keys are not in the backup).
+- **Removing a node from its server:** `bash <(curl -Ls https://raw.githubusercontent.com/medyait/azad/main/install.sh) --remove-node`, then delete it on the Nodes page. It refuses to run on a panel server.
+- **Not there yet:** ad blocking on a node, a customer choosing one location. (Plans with several locations and a shared quota are built: see the section above.) Not tried on a real second server; details and limits: `docs/MULTINODE.md`.
 
 ## Security
 A random panel path, PBKDF2 passwords, server-side sessions + a Strict cookie, CSRF protection, a login rate limit, checksum verification of the panel and Xray in the installer,
@@ -500,6 +522,10 @@ The admin panel includes a **Cloudflare WARP** page. The `wgcf` utility is an un
 WARP account and profile files are stored under `/etc/azad/warp` with restrictive permissions. For the Xray WireGuard outbound, AZAD derives the three WARP reserved bytes from the registered account `client_id`; the standalone system interface uses the standard wgcf profile and wg-quick. The Xray WARP route preserves the existing private-network and BitTorrent block rules. The system tunnel is separate from Xray and is not automatically used by every process on the host.
 
 ### WARP test
+Since 2.12.0 the test also tries ports `500`, `1701` and `4500` when `2408` gives no answer, and keeps the one that worked.
+
+Since 2.12.0 the test also tries ports `500`, `1701` and `4500` when `2408` gives no answer, and keeps the one that worked.
+
 On the WARP page, the "Test WARP" button connects through the WARP account to Cloudflare's trace page using a temporary Xray, and shows the exit IP and `warp=on`; if it fails, it says where (DNS, config, core start or the tunnel itself). "Turn on WARP" also runs this test first and does not turn on a dead tunnel, because that would cut the internet for users on the WARP route. If the tunnel does not come back, first check outbound UDP to Cloudflare's port `2408` in the server firewall and the Security Group/ACL.
 
 ---

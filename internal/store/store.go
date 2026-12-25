@@ -67,6 +67,8 @@ type Client struct {
 	// Trial marks a free test account. It is not a purchase: it cannot be renewed, sends no reminders, does not make
 	// its holder an existing customer and is removed a few days after it ends.
 	Trial bool `json:"trial"`
+	// Paid is how many locations the customer had before the owner first changed them (0: never changed).
+	Paid int `json:"-"`
 }
 
 // Used is the traffic that counts against this client's limit: its own, or the whole group's when the quota is shared.
@@ -120,7 +122,7 @@ var schema = []string{
 		stats_seq INTEGER NOT NULL DEFAULT 0)`,
 	`CREATE TABLE IF NOT EXISTS clients(
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
-		inbound_id INTEGER NOT NULL REFERENCES inbounds(id) ON DELETE CASCADE,
+		inbound_id INTEGER NOT NULL, -- 0: on no inbound (see places.go)
 		email TEXT NOT NULL UNIQUE, uuid TEXT NOT NULL,
 		total_bytes INTEGER NOT NULL DEFAULT 0, up INTEGER NOT NULL DEFAULT 0, down INTEGER NOT NULL DEFAULT 0,
 		expiry INTEGER NOT NULL DEFAULT 0, enable INTEGER NOT NULL DEFAULT 1, sub_id TEXT NOT NULL,
@@ -222,7 +224,8 @@ func Open(path string) (*Store, error) {
 		{"nodes", "update_err", "TEXT NOT NULL DEFAULT ''"},
 		{"nodes", "drain", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "update_kind", "TEXT NOT NULL DEFAULT ''"},
 		{"nodes", "down_since", "INTEGER NOT NULL DEFAULT 0"}, {"nodes", "down_told", "INTEGER NOT NULL DEFAULT 0"},
-		{"orders", "seller_id", "INTEGER NOT NULL DEFAULT 0"}, {"clients", "seller_id", "INTEGER NOT NULL DEFAULT 0"}} {
+		{"orders", "seller_id", "INTEGER NOT NULL DEFAULT 0"}, {"clients", "seller_id", "INTEGER NOT NULL DEFAULT 0"},
+		{"clients", "paid", "INTEGER NOT NULL DEFAULT 0"}} {
 		if err := ensureColumn(db, c[0], c[1], c[2]); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("migrate %s.%s: %w", c[0], c[1], err)
@@ -231,6 +234,10 @@ func Open(path string) (*Store, error) {
 	if err := migrateInboundsPerNode(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("migrate nodes: %w", err)
+	}
+	if err := detachClients(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate clients: %w", err)
 	}
 	if err := dropStaffOrdersRight(db); err != nil {
 		db.Close()
@@ -476,12 +483,12 @@ func (s *Store) DeleteInbound(id int64) error {
 const clientCols = "id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared," +
 	"CASE WHEN shared=1 THEN COALESCE((SELECT SUM(g.up+g.down) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id),0) ELSE 0 END," +
 	"CASE WHEN shared=1 THEN (SELECT COUNT(*) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) ELSE 1 END," +
-	"CASE WHEN shared=1 AND id>(SELECT MIN(g.id) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) THEN 0 ELSE 1 END,trial"
+	"CASE WHEN shared=1 AND id>(SELECT MIN(g.id) FROM clients g WHERE g.shared=1 AND g.sub_id=clients.sub_id) THEN 0 ELSE 1 END,trial,paid"
 
 func scanClient(sc scanner) (Client, error) {
 	var c Client
 	err := sc.Scan(&c.ID, &c.InboundID, &c.Email, &c.UUID, &c.TotalBytes, &c.Up, &c.Down, &c.Expiry, &c.Enable,
-		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit, &c.Shared, &c.GroupUsed, &c.GroupSize, &c.Lead, &c.Trial)
+		&c.SubID, &c.TgUserID, &c.Note, &c.CreatedAt, &c.IPLimit, &c.Shared, &c.GroupUsed, &c.GroupSize, &c.Lead, &c.Trial, &c.Paid)
 	return c, err
 }
 
@@ -545,8 +552,9 @@ func (s *Store) InsertClient(c *Client) error {
 }
 
 func (s *Store) SaveClient(c Client) error {
-	_, err := s.DB.Exec(`UPDATE clients SET inbound_id=?,total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=?,shared=? WHERE id=?`,
-		c.InboundID, c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.Shared, c.ID)
+	// inbound_id is not written here: only the places code moves a row, so a copy read earlier cannot undo a move
+	_, err := s.DB.Exec(`UPDATE clients SET total_bytes=?,up=?,down=?,expiry=?,enable=?,sub_id=?,tg_user_id=?,note=?,ip_limit=?,shared=? WHERE id=?`,
+		c.TotalBytes, c.Up, c.Down, c.Expiry, c.Enable, c.SubID, c.TgUserID, c.Note, c.IPLimit, c.Shared, c.ID)
 	return err
 }
 

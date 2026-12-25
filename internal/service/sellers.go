@@ -29,6 +29,7 @@ var (
 	ErrNotYours      = errors.New("this service is not one of yours")
 	ErrUnlimited     = errors.New("this service has no traffic limit; there is nothing to add")
 	ErrSwitchedOff   = errors.New("this service was switched off by the manager")
+	ErrNoLocation    = errors.New("this service is on no server at the moment; ask the manager")
 	ErrBadVolume     = errors.New("choose a whole number of gigabytes")
 	ErrSellerOff     = errors.New("this seller account is switched off")
 	ErrChanged       = errors.New("this service changed just now; try again")
@@ -227,12 +228,17 @@ func (s *Service) SellerCharge(sellerID, clientID int64, gb int) (store.Client, 
 	if gb < 1 || gb > MaxWalletGB {
 		return zero, ErrBadVolume
 	}
+	s.rows.Lock()
+	defer s.rows.Unlock()
 	c, err := s.St.SellerClient(v.ID, clientID)
 	if err != nil {
 		return zero, ErrNotYours
 	}
 	if c.TotalBytes == 0 {
 		return zero, ErrUnlimited
+	}
+	if c.InboundID == 0 { // the seller would pay for traffic nobody can use
+		return zero, ErrNoLocation
 	}
 	now := time.Now()
 	if !c.Enable {

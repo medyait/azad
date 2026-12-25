@@ -19,6 +19,7 @@ import (
 	"azad/internal/limit"
 	"azad/internal/live"
 	"azad/internal/store"
+	warpconfig "azad/internal/warp"
 	"azad/internal/xray"
 )
 
@@ -68,6 +69,12 @@ type Agent struct {
 	updErr       string
 
 	restarts, liveOps int // what apply did, for the tests and for the log
+
+	warpKick  chan struct{}
+	warpMu    sync.Mutex // the panel's wish for WARP and the outcome of a test are written one at a time
+	warpState string     // what the panel is told about WARP
+	// WarpProbe replaces the real tunnel test in tests.
+	WarpProbe func(context.Context, warpconfig.Profile) xray.WarpReport
 }
 
 // Counters tells how many times a new state needed a core restart and how many live add/remove calls it used.
@@ -111,7 +118,8 @@ func NewAgent(panel, token, dir, bin string, insecure bool) (*Agent, error) {
 		return nil, err
 	}
 	a := &Agent{Panel: u.String(), Token: strings.TrimSpace(token), Dir: dir, Bin: bin, Insecure: insecure,
-		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}, started: time.Now().Unix()}
+		St: st, X: xray.New(st, bin, dir), acked: -1, pend: map[string][2]int64{}, started: time.Now().Unix(),
+		warpKick: make(chan struct{}, 1)}
 	a.sysT = live.New(a.X, 0)
 	a.lim = limit.New(a.X)
 	a.lim.OnBlock = func(email string) {
@@ -185,10 +193,13 @@ func (a *Agent) Run(ctx context.Context) error {
 		}
 	}
 	go a.lim.Run(ctx, a.St)
+	warpDone := make(chan struct{})
+	go func() { defer close(warpDone); a.warpLoop(ctx) }()
 	done := make(chan struct{})
 	go func() { defer close(done); a.reportLoop(ctx) }()
 	a.syncLoop(ctx)
 	<-done
+	<-warpDone
 	a.X.Stop()
 	a.mu.Lock()
 	updated := a.updated
@@ -334,9 +345,13 @@ func (a *Agent) apply(s State) error {
 			return err
 		}
 	}
+	warpChanged, err := a.applyWarp(s.Warp)
+	if err != nil {
+		return err
+	}
 	ob, _ := json.Marshal(oldI)
 	nb, _ := json.Marshal(inbs)
-	if !a.X.Running() || a.X.Dirty() || irChanged || !bytes.Equal(ob, nb) {
+	if !a.X.Running() || a.X.Dirty() || irChanged || warpChanged || !bytes.Equal(ob, nb) {
 		a.count(true)
 		return a.X.Restart()
 	}
@@ -520,6 +535,8 @@ func (a *Agent) health() *Health {
 		h.Caps = Caps{Update: true}
 	}
 	h.Caps.Xray = CanReplace(a.Bin) == nil
+	h.Caps.Warp = true
+	h.Warp = a.warpState
 	return h
 }
 
