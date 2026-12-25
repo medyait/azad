@@ -1,7 +1,6 @@
 package service
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,15 +11,22 @@ import (
 // Served is false for an inbound that nobody can reach right now: disabled, or on a node that is switched off.
 func (s *Service) Served(inb store.Inbound) bool { return inb.Enable && s.nodeUsable(inb) }
 
-// LinkFor builds a client's direct link. An inbound on a node is reached at the node's address, and its name
-// starts with the country flag and the node's name so a customer can tell the servers apart in their app.
+// LinkFor builds a client's direct link. An inbound on a node is reached at the node's address and carries the
+// node's name. The name starts with the flag of the inbound's country, or else the node's, so a customer can tell
+// the servers apart in their app.
 func (s *Service) LinkFor(inb store.Inbound, c store.Client, host string) string {
-	remark := inb.Remark + "-" + c.Email
+	remark, country := inb.Remark+"-"+c.Email, inb.Country
 	if inb.NodeID != 0 {
 		if n, err := s.St.Node(inb.NodeID); err == nil {
 			host = n.Host
-			remark = strings.TrimSpace(fmt.Sprintf("%s %s", FlagOf(n.Country), n.Name)) + "-" + remark
+			remark = n.Name + "-" + remark
+			if country == "" {
+				country = n.Country
+			}
 		}
+	}
+	if flag := FlagOf(country); flag != "" {
+		remark = flag + " " + remark
 	}
 	return xray.Link(inb, c, host, remark)
 }

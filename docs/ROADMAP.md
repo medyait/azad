@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.12.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.13.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -101,7 +101,14 @@ guess that needs a real measurement first.
   endpoint only); no real second server; a location moved away loses at most the last few seconds of its node's
   traffic; node WARP keys are not in the backup.
 
-## Planned for 2.13
+## Done in 2.13: flags and SNI lists
+
+- A country per inbound (the flag in the customer's app); Google in the suggested sites; Iranian sites as a separate,
+  marked list.
+- Still open: flags not seen in a real v2rayNG; which of the suggested names actually work from inside Iran is only
+  known after a real test there. Iranian SNI only makes sense with a relay server inside Iran, which is not built.
+
+## Planned for 2.14
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

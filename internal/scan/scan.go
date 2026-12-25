@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"azad/internal/geo"
 )
 
 type Result struct {
@@ -217,6 +219,9 @@ func (s *Scanner) Probe(ctx context.Context, target, sni string) Result {
 		return r
 	}
 	r.IP = ip.String()
+	if _, inIran := geo.Lookup(ip); inIran || Iranian(host) || Iranian(sni) {
+		r.Warnings = append(r.Warnings, IranWarning)
+	}
 
 	start := time.Now()
 	conn, err := s.handshake(ctx, ip, port, sni, tls.VersionTLS13)
@@ -312,4 +317,29 @@ var Candidates = []string{
 	"www.lenovo.com", "www.dell.com", "www.hp.com", "www.ibm.com", "www.adobe.com", "www.mozilla.org",
 	"addons.mozilla.org", "www.speedtest.net", "www.bing.com", "www.yahoo.com", "www.ebay.com", "www.tesla.com",
 	"github.com", "www.cloudflare.com", "www.qualcomm.com", "www.spotify.com", "www.zoom.us", "www.salesforce.com",
+	"www.google.com", "apps.google.com",
 }
+
+// IranSites are well-known Iranian sites for testing what opens inside Iran. They are not Reality candidates for a
+// server outside Iran: the name would point at an address the real site never uses, and a test from inside Iran
+// succeeds because it reaches the real site, not this server. So they are never part of Candidates.
+var IranSites = []string{
+	"tapsi.ir", "snapp.ir", "digikala.com", "divar.ir", "torob.com", "www.aparat.com", "www.filimo.com", "www.alibaba.ir",
+}
+
+// Iranian reports whether a name is one of IranSites (with or without www) or sits under .ir.
+func Iranian(host string) bool {
+	h := strings.TrimPrefix(strings.ToLower(strings.TrimSuffix(host, ".")), "www.")
+	if strings.HasSuffix(h, ".ir") {
+		return true
+	}
+	for _, s := range IranSites {
+		if strings.TrimPrefix(s, "www.") == h {
+			return true
+		}
+	}
+	return false
+}
+
+// IranWarning is the warning a result carries when the site is Iranian or its address is in Iran.
+const IranWarning = "iranian site: this name does not fit a server outside Iran"

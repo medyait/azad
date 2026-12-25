@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.12.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.13.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -135,6 +135,7 @@ scripts/sign-release.sh sign v2.9.0
 - هر تغییر مدیرها و هر ورود در **لاگ فعالیت** ثبت می‌شود. حساب‌های قدیمی که دسترسی «تأیید خریدها» داشتند، با اولین اجرای نسخهٔ جدید آن را از دست می‌دهند.
 - مینی‌اپ فقط برای مدیر اصلی است. رمز مدیر اصلی که عوض شود، همه از جمله مدیرها خارج می‌شوند.
 - **تست SNI (پنل ← تست SNI):** سرور روی AWS است و شبکهٔ ایران را نمی‌بیند؛ پس هر مدیری که داخل ایران است سایت‌ها را از مرورگر خودش تست می‌کند (هر سایت ۳ بار، زمان تا اولین پاسخ). سرور فقط TLS 1.3 و h2 را بررسی می‌کند. مدیر اصلی نتیجه‌ها را کنار هم می‌بیند و بهترین را با یک دکمه در اینباند Reality می‌گذارد. بازشدن سایت در مرورگر یعنی روی آن شبکه بلاک نیست؛ ثابت نمی‌کند Reality از این سرور با آن سایت وصل می‌شود. تست آخر همیشه وصل‌شدن واقعی با یک کلاینت است.
+- **گوگل و سایت‌های ایرانی (از ۲٫۱۳٫۰):** `www.google.com` و `apps.google.com` در لیست پیشنهادی هستند. سایت‌های ایرانی (تپسی، اسنپ، دیجی‌کالا و چند تای دیگر) دکمهٔ جدا دارند و **هدف Reality برای سرور خارج از ایران نیستند**: از داخل ایران تقریباً همیشه باز می‌شوند چون به سرور خودشان می‌رسند، و اسم‌شان با IP سرور تو نمی‌خواند. در جدول نتیجه برچسب «ایرانی» دارند، در گزارش تلگرام آخر می‌آیند و سرور در تست تیم به آن‌ها وصل نمی‌شود. اسکن دستی در فرم اینباند وصل می‌شود و هشدار می‌دهد.
 - برای اجرای تست، CSP پنل `connect-src https:` را هم دارد (اسکریپت‌ها هنوز فقط `'self'`).
 - **لینک تست برای کاربر داخل ایران (پنل ← تست SNI ← «لینک تست»):** یک اسم و مدت اعتبار می‌دهی و لینک می‌سازی. «کپی پیام برای ارسال» یک پیام آماده با لینک می‌دهد. کسی که داخل ایران است لینک را باز می‌کند و فقط دکمهٔ «شروع تست» را می‌زند؛ حساب و رمز نمی‌خواهد. نتیجه با **تاریخ و ساعت و اپراتور** در جدول «آخرین تست‌ها» می‌آید و یک پیام تلگرام هم برای مدیر اصلی می‌رود (تاریخ شمسی، وقت تهران، سه سایت برتر). هیچ‌چیز خودکار روی اینباند اعمال نمی‌شود؛ انتخاب و اعمال با خودت است.
 - **اپراتور از روی IP حدس زده می‌شود** (جدول رنج‌های IP ایران داخل خود برنامه است و آدرس کسی به سرویس دیگری نمی‌رود). تستر می‌تواند حدس را از یک فهرست اصلاح کند. حدس فقط حدس است: اپراتور مجازی یا اینترنت خانگی مشترک ممکن است فرق کند. اگر پنل پشت Cloudflare یا پروکسی است، آدرس آن را در تنظیمات «پروکسی‌های مورد اعتماد» بنویس؛ وگرنه IP همه یکی دیده می‌شود.
@@ -166,6 +167,9 @@ scripts/sign-release.sh sign v2.9.0
 - لوکیشنی که خودت دستی اضافه کنی تمدید را گران‌تر نمی‌کند.
 - **کانفیگِ تکی که مشتری کپی کرده** با حذف یا جابه‌جایی عوض می‌شود؛ لینک اشتراک خودش به‌روز می‌شود.
 - حذف یک کاربرِ چندلوکیشنه می‌پرسد: فقط همین لوکیشن، یا کل کاربر.
+
+## پرچم کشور کنار اسم سرور (از ۲٫۱۳٫۰)
+در فرم اینباند و نود، کشور را از فهرست انتخاب کن. پرچم اول اسم سرور در اپ مشتری می‌آید (بعد از به‌روزرسانی لینک اشتراک در اپ). اینباندِ روی نود اگر خالی باشد پرچم همان نود را می‌گیرد. پرچم فقط برچسب است و محل واقعی سرور را بررسی نمی‌کند. ذخیرهٔ اینباندِ همین سرور Xray را یک‌بار ری‌استارت می‌کند؛ روی نود عوض‌کردن پرچم کسی را قطع نمی‌کند. ویندوز به‌جای پرچم دو حرف کشور را نشان می‌دهد.
 
 ## چند سرور (نود)
 - **پنل ← نودها:** یک نود اضافه کن (نام، کشور دو حرفی، دامنه یا IP سرور). پنل یک توکن (فقط یک بار) و یک دستور نصب نشان می‌دهد؛ روی سرور دوم با root اجرا کن:
@@ -276,7 +280,7 @@ scripts/sign-release.sh sign v2.9.0
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.12.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
+**Current version: `v2.13.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -400,6 +404,7 @@ A service you switched off that still has volume and time cannot be switched bac
 - Every team change and every login goes to the **activity log**. Old accounts that had the "approve purchases" right lose it the first time the new version starts.
 - The mini app is for the owner only. When the owner's password changes, everyone including team members is logged out.
 - **SNI test (Panel → SNI test):** the server is on AWS and cannot see the network inside Iran, so a team member who is in Iran tests the sites from their own browser (each site 3 times, the time to the first response). The server only checks TLS 1.3 and h2. The owner sees the results side by side and puts the best one into the Reality inbound with one button. A site that opens in the browser means it is not blocked on that network; it does not prove that Reality from this server works with that site. The last test is always a real connection with a client.
+- **Google and Iranian sites (since 2.13.0):** `www.google.com` and `apps.google.com` are in the suggested list. Iranian sites (Tapsi, Snapp, Digikala and a few more) have their own button and are **not Reality targets for a server outside Iran**: from inside Iran they nearly always open, because the visitor reaches their own servers, and their names do not match your server address. They are tagged "Iranian" in the results, come last in the Telegram report, and the server does not connect to them during a team test. A manual scan in the inbound form does connect, and warns.
 - For the test to run, the panel's CSP also has `connect-src https:` (scripts are still `'self'` only).
 - **Test link for someone in Iran (Panel → SNI test → "Test link"):** give a name and a lifetime and make a link. "Copy message to send" gives a ready message with the link. A person in Iran opens the link and only presses "Start test"; no account or password is needed. The result arrives with the **date, time and operator** in the "Latest tests" table, and a Telegram message goes to the owner (Persian date, Tehran time, the best three sites). Nothing is applied to an inbound automatically; choosing and applying is up to you.
 - **The operator is guessed from the IP** (the table of Iranian IP ranges is inside the program, and nobody's address is sent to another service). The tester can correct the guess from a list. It is only a guess: a virtual operator or a shared home connection may differ. If the panel is behind Cloudflare or a proxy, write its address under "trusted proxies" in Settings; otherwise every visitor looks like the same IP.
@@ -431,6 +436,9 @@ A service you switched off that still has volume and time cannot be switched bac
 - A location you add by hand does not make the renewal dearer.
 - **A single config a customer copied** changes when the location is removed or moved; the subscription link updates itself.
 - Deleting a user who is on several locations asks: this location only, or the whole user.
+
+## Country flag next to a server name (since 2.13.0)
+Pick the country from a list in the inbound or node form. The flag opens the server name in the customer's app (after the app refreshes the subscription). An inbound on a node takes the node's flag when left empty. The flag is only a label; it does not check where the server really is. Saving an inbound on this server restarts Xray once; on a node, changing the flag disconnects nobody. Windows shows the two letters instead of a flag.
 
 ## More servers (nodes)
 - **Panel → Nodes:** add a node (name, two-letter country, the server's domain or IP). The panel shows a token (once) and an install command; run it on the second server as root:
@@ -522,10 +530,6 @@ The admin panel includes a **Cloudflare WARP** page. The `wgcf` utility is an un
 WARP account and profile files are stored under `/etc/azad/warp` with restrictive permissions. For the Xray WireGuard outbound, AZAD derives the three WARP reserved bytes from the registered account `client_id`; the standalone system interface uses the standard wgcf profile and wg-quick. The Xray WARP route preserves the existing private-network and BitTorrent block rules. The system tunnel is separate from Xray and is not automatically used by every process on the host.
 
 ### WARP test
-Since 2.12.0 the test also tries ports `500`, `1701` and `4500` when `2408` gives no answer, and keeps the one that worked.
-
-Since 2.12.0 the test also tries ports `500`, `1701` and `4500` when `2408` gives no answer, and keeps the one that worked.
-
 On the WARP page, the "Test WARP" button connects through the WARP account to Cloudflare's trace page using a temporary Xray, and shows the exit IP and `warp=on`; if it fails, it says where (DNS, config, core start or the tunnel itself). "Turn on WARP" also runs this test first and does not turn on a dead tunnel, because that would cut the internet for users on the WARP route. If the tunnel does not come back, first check outbound UDP to Cloudflare's port `2408` in the server firewall and the Security Group/ACL.
 
 ---

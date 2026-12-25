@@ -37,7 +37,8 @@ type Inbound struct {
 	RealitySID  string `json:"realityShortId"`
 	Fingerprint string `json:"fingerprint"`
 	Enable      bool   `json:"enable"`
-	NodeID      int64  `json:"nodeId"` // 0 = this server; otherwise the node (another machine) that runs it
+	NodeID      int64  `json:"nodeId"`  // 0 = this server; otherwise the node (another machine) that runs it
+	Country     string `json:"country"` // two letters; only picks the flag in the customer's app. Empty on a node: the node's country
 }
 
 type Client struct {
@@ -398,12 +399,12 @@ func (s *Store) AllSettings() (map[string]string, error) {
 
 type scanner interface{ Scan(...any) error }
 
-const inboundCols = "id,remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id"
+const inboundCols = "id,remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id,country"
 
 func scanInbound(sc scanner) (Inbound, error) {
 	var i Inbound
 	err := sc.Scan(&i.ID, &i.Remark, &i.Port, &i.Protocol, &i.Network, &i.Security, &i.Host, &i.Path,
-		&i.RealityDest, &i.RealitySNI, &i.RealityPriv, &i.RealityPub, &i.RealitySID, &i.Fingerprint, &i.Enable, &i.NodeID)
+		&i.RealityDest, &i.RealitySNI, &i.RealityPriv, &i.RealityPub, &i.RealitySID, &i.Fingerprint, &i.Enable, &i.NodeID, &i.Country)
 	return i, err
 }
 
@@ -430,9 +431,9 @@ func (s *Store) Inbound(id int64) (Inbound, error) {
 
 func (s *Store) SaveInbound(i *Inbound) error {
 	if i.ID == 0 {
-		res, err := s.DB.Exec(`INSERT INTO inbounds(remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path,
-			i.RealityDest, i.RealitySNI, i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.NodeID)
+		res, err := s.DB.Exec(`INSERT INTO inbounds(remark,port,protocol,network,security,host,path,reality_dest,reality_sni,reality_priv,reality_pub,reality_sid,fingerprint,enable,node_id,country)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path,
+			i.RealityDest, i.RealitySNI, i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.NodeID, i.Country)
 		if err != nil {
 			return err
 		}
@@ -440,9 +441,9 @@ func (s *Store) SaveInbound(i *Inbound) error {
 		return nil
 	}
 	// node_id is not updated: moving an inbound to another machine means making a new one.
-	res, err := s.DB.Exec(`UPDATE inbounds SET remark=?,port=?,protocol=?,network=?,security=?,host=?,path=?,reality_dest=?,reality_sni=?,reality_priv=?,reality_pub=?,reality_sid=?,fingerprint=?,enable=? WHERE id=?`,
+	res, err := s.DB.Exec(`UPDATE inbounds SET remark=?,port=?,protocol=?,network=?,security=?,host=?,path=?,reality_dest=?,reality_sni=?,reality_priv=?,reality_pub=?,reality_sid=?,fingerprint=?,enable=?,country=? WHERE id=?`,
 		i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path, i.RealityDest, i.RealitySNI,
-		i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.ID)
+		i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.Country, i.ID)
 	if err != nil {
 		return err
 	}

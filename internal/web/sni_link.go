@@ -142,7 +142,7 @@ func (s *Server) sniLinks(w http.ResponseWriter, r *http.Request) {
 	for _, l := range ls {
 		out = append(out, s.linkView(r, l))
 	}
-	writeJSON(w, 200, map[string]any{"links": out, "candidates": scan.Candidates, "max": maxSNIDomains})
+	writeJSON(w, 200, map[string]any{"links": out, "candidates": scan.Candidates, "iranSites": scan.IranSites, "max": maxSNIDomains})
 }
 
 // POST /api/sni/links {label, days, domains[]}
@@ -445,6 +445,10 @@ func sniLinkMessage(l store.SNILink, run sniRun, reps []store.SNIReport, at int6
 	fmt.Fprintf(&b, "سایت‌ها: %d، بازشده: %d\n", len(reps), reach)
 	sort.SliceStable(rows, func(i, j int) bool {
 		x, y := rows[i], rows[j]
+		// an Iranian site always opens from Iran, so it must not crowd out the sites that say something
+		if xi, yi := scan.Iranian(x.d), scan.Iranian(y.d); xi != yi {
+			return yi
+		}
 		if x.usable != y.usable {
 			return x.usable
 		}
@@ -465,6 +469,9 @@ func sniLinkMessage(l store.SNILink, run sniRun, reps []store.SNIReport, at int6
 		tag := ""
 		if r.usable {
 			tag = " ✅"
+		}
+		if scan.Iranian(r.d) {
+			tag = " ⚠️ سایت ایرانی، برای Reality روی سرور خارج مناسب نیست"
 		}
 		fmt.Fprintf(&b, "%d. <code>%s</code> — %d%%، %dms%s\n", n, html.EscapeString(r.d), int(r.rate*100+0.5), r.rtt, tag)
 	}

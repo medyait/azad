@@ -284,9 +284,9 @@ func (s *Store) ReplaceNodeState(inbs []Inbound, clients []Client) error {
 		return err
 	}
 	for _, i := range inbs {
-		if _, err := tx.Exec(`INSERT INTO inbounds(`+inboundCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0)`,
+		if _, err := tx.Exec(`INSERT INTO inbounds(`+inboundCols+`) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,?)`,
 			i.ID, i.Remark, i.Port, i.Protocol, i.Network, i.Security, i.Host, i.Path, i.RealityDest, i.RealitySNI,
-			i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable); err != nil {
+			i.RealityPriv, i.RealityPub, i.RealitySID, i.Fingerprint, i.Enable, i.Country); err != nil {
 			return err
 		}
 	}
@@ -313,6 +313,10 @@ func migrateInboundsPerNode(db *sql.DB) error {
 		}
 	}
 	if err := ensureColumn(db, "inbounds", "node_id", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return err
+	}
+	// after any rebuild above, so a rebuilt table gets it too
+	if err := ensureColumn(db, "inbounds", "country", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return err
 	}
 	_, err := db.Exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_inbounds_node_port ON inbounds(node_id, port)")

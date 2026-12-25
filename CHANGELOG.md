@@ -4,6 +4,14 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-25
+
+### Added
+- **Country flag per inbound**, picked from a list; it opens the server name in the customer's app. An inbound on a node takes the node's flag when it has none. The node form uses the same list.
+- `www.google.com` and `apps.google.com` in the suggested SNI list.
+- **Iranian sites** as a separate list for the SNI test and test links, tagged in the results, ranked last in the report and never contacted by the server during a team test.
+- The Reality scan warns when the site or its address is in Iran.
+
 ## [2.12.0] - 2026-12-25
 
 ### Added

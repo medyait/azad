@@ -78,7 +78,7 @@ func median(v []int) int {
 func (s *Server) sniState(w http.ResponseWriter, r *http.Request) {
 	p, _ := principalOf(r)
 	dis := s.St.SNIDismissed()
-	out := map[string]any{"candidates": scan.Candidates, "detected": s.guessNet(r), "operators": geo.Operators()}
+	out := map[string]any{"candidates": scan.Candidates, "iranSites": scan.IranSites, "detected": s.guessNet(r), "operators": geo.Operators()}
 	mine, err := s.St.SNIReports(p.Name())
 	if err != nil {
 		fail(w, 500, err)
@@ -206,7 +206,8 @@ func (s *Server) recordSNI(ctx context.Context, run sniRun) ([]store.SNIReport, 
 			}
 		}
 		items = append(items, item{d, x.OK, x.Fail, median(rtts)})
-		if _, _, fresh := s.St.LastScan(d, sniScanAge); !fresh {
+		// an Iranian site is never a Reality target for this server, and asking it would only show our address there
+		if _, _, fresh := s.St.LastScan(d, sniScanAge); !fresh && !scan.Iranian(d) {
 			hosts = append(hosts, d)
 		}
 	}
@@ -235,6 +236,9 @@ func (s *Server) recordSNI(ctx context.Context, run sniRun) ([]store.SNIReport, 
 			}
 		} else if okv, note, found := s.St.LastScan(it.domain, sniScanAge); found {
 			rep.ScanOK, rep.ScanNote = okv, note
+		}
+		if _, asked := verdict[it.domain]; !asked && scan.Iranian(it.domain) {
+			rep.ScanOK, rep.ScanNote = 0, "Iranian site: not checked from this server"
 		}
 		if err := s.St.AddSNIReport(rep); err != nil {
 			return nil, err

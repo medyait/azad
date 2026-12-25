@@ -104,6 +104,7 @@ func Build(st *store.Store, n store.Node, now int64) (State, error) {
 	for _, i := range all {
 		if i.NodeID == n.ID && i.Enable {
 			mine[i.ID] = true
+			i.Country = "" // only the panel writes links; sending it would restart the node's core when a flag changes
 			out.Inbounds = append(out.Inbounds, i)
 		}
 	}

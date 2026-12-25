@@ -217,10 +217,26 @@ const Bar=({c})=>html`<div class="bar sm"><i style=${'width:'+(c.totalBytes?Math
 
 const flag=cc=>/^[A-Za-z]{2}$/.test(cc||'')?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>0x1F1E6+c.charCodeAt(0)-65)):'';
 const nodeName=n=>(flag(n.country)+' '+n.name).trim();
+// ISO 3166-1 alpha-2. The browser names the countries, in the panel's language; nothing is fetched.
+const CC_TOP='DE NL FI FR GB SE PL AT CH TR AE AM AZ US CA SG JP HK IN RU'.split(' ');
+const CC_ALL=('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ '+
+  'EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY '+
+  'MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ '+
+  'TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
+const regionName=cc=>{try{return new Intl.DisplayNames([lang],{type:'region'}).of(cc)||cc}catch{return cc}};
+function CountrySelect({id,value,onChange,none}){
+  const opt=c=>html`<option key=${c} value=${c}>${flag(c)} ${regionName(c)} (${c})</option>`;
+  const rest=CC_ALL.filter(c=>!CC_TOP.includes(c)).map(c=>[c,regionName(c)]).sort((a,b)=>a[1].localeCompare(b[1],lang)).map(x=>x[0]);
+  return html`<select id=${id} value=${value||''} onChange=${e=>onChange(e.target.value)}><option value="">${none}</option>
+    ${value&&!CC_ALL.includes(value)&&opt(value)}<optgroup label=${t('ccTop')}>${CC_TOP.map(opt)}</optgroup><optgroup label=${t('ccAll')}>${rest.map(opt)}</optgroup></select>`;
+}
+// the flag an inbound carries in the customer's app: its own country, or else its node's
+const inbFlag=(i,nodes)=>flag(i.country||((nodes||[]).find(n=>n.id===i.nodeId)||{}).country);
+const inbTitle=(i,nodes)=>(inbFlag(i,nodes)+' '+(i.remark||i.id)).trim();
 // the colour of a node's tag in a list: its health level when the server sent one, otherwise just online or not
 const nodeTone=n=>!n?'bad':n.health==='ok'?'ok':n.health==='warn'?'warnt':n.health==='bad'||n.health==='off'?'bad':n.online?'ok':'bad';
 const nodeLabel=(ns,id)=>{const n=(ns||[]).find(x=>x.id===id);return n?nodeName(n):'#'+id};
-const inbName=(i,nodes)=>i.remark+' · '+i.port+(i.nodeId?' · '+nodeLabel(nodes,i.nodeId):'');
+const inbName=(i,nodes)=>inbTitle(i,nodes)+' · '+i.port+(i.nodeId?' · '+nodeLabel(nodes,i.nodeId):'');
 // one box per inbound; `one` allows a single choice (test accounts)
 function PlaceBoxes({inbs,nodes,ids,set,one}){
   const flip=id=>set(ids.includes(id)?ids.filter(x=>x!==id):one?[id]:[...ids,id]);
@@ -317,6 +333,8 @@ const FPS=['chrome','firefox','safari','edge','random','ios','android','360','qq
 const rsn=r=>/^no TLS 1\.3/.test(r)?t('rTls'):/^no h2/.test(r)?t('rH2')+r.slice(5):r;
 const KV=(k,v,c)=>html`<dt>${k}</dt><dd class=${c||''}><bdi>${v}</bdi></dd>`;
 
+const IRAN_WARN='iranian site: this name does not fit a server outside Iran';
+const isIran=(d,list)=>{const h=String(d||'').toLowerCase().replace(/^www\./,'');return h.endsWith('.ir')||(list||[]).some(x=>x.replace(/^www\./,'')===h)};
 function ScanCard({r}){
   const dead=r.error&&!r.tls;
   return html`<div class="res"><div class="hd"><span class="ltr">${r.host}${r.port!==443?':'+r.port:''}</span>
@@ -329,7 +347,7 @@ function ScanCard({r}){
       ${r.chainLen>0&&KV(t('chain'),fmtB(r.chainBytes)+' · '+r.chainLen)}
       ${r.latencyMs>0&&KV(t('latency'),r.latencyMs+' ms')}</dl>`}
     ${(r.reasons||[]).map(x=>html`<div class="pad badc" key=${x}>✕ ${rsn(x)}</div>`)}
-    ${(r.warnings||[]).map(x=>html`<div class="pad warn ltr" key=${x}>! ${x}</div>`)}</div>`;
+    ${(r.warnings||[]).map(x=>x===IRAN_WARN?html`<div class="pad warn scan-ir" key=${x}>! ${t('rIran')}</div>`:html`<div class="pad warn ltr" key=${x}>! ${x}</div>`)}</div>`;
 }
 
 function InboundModal({i,onClose,onSaved}){
@@ -362,6 +380,7 @@ function InboundModal({i,onClose,onSaved}){
     try{const r=await api('inbounds'+(isNew?'':'/'+i.id),isNew?'POST':'PUT',body);onSaved(r,isNew)}catch{}
     setSaving(false)};
   const title=isNew?t('newInb'):t('editInb')+' · '+i.remark;
+  const nodeFlag=nodeId>0?flag((nodes.find(n=>n.id===nodeId)||{}).country):'';
   if(!h)return html`<${Modal} title=${title} onClose=${onClose} wide=${true}><div class="sub">…</div><//>`;
   if(step===1)return html`<${Modal} title=${title} onClose=${onClose} wide=${true} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button>`}>
     ${isNew&&nodes.some(n=>n.enable)&&html`<div class="fgrid" style="margin-bottom:12px"><div><label>${t('server')}</label>
@@ -377,7 +396,9 @@ function InboundModal({i,onClose,onSaved}){
     ${nodeId>0&&html`<div class="row" style="margin-bottom:6px"><span class="sub">${t('server')}:</span><span class="tag">${(nodes.find(n=>n.id===nodeId)&&nodeName(nodes.find(n=>n.id===nodeId)))||'#'+nodeId}</span></div>`}
     <div class="fgrid"><div><label>${t('remark')}</label><input value=${f.remark||''} placeholder=${t('remarkPh')} onInput=${e=>set('remark',e.target.value)}/></div>
       <div><label>${t('port')}</label><div class="row" style="flex-wrap:nowrap"><input class="ltr" type="number" min="1" max="65535" value=${f.port||''} onInput=${e=>set('port',e.target.value)}/>
-        <button class="btn" onClick=${freePort}>${t('freePort')}</button></div></div></div>
+        <button class="btn" onClick=${freePort}>${t('freePort')}</button></div></div>
+      <div><label>${t('ccLabel')}</label><${CountrySelect} id="inb-country" value=${f.country} onChange=${v=>set('country',v)} none=${nodeFlag?t('ccFromNode')+' '+nodeFlag:t('ccNone')}/>
+        <div class="sub" style="margin-top:4px">${t('ccHint')}</div></div></div>
     ${reality&&html`<label>${t('dest')}</label>
       <div class="row" style="flex-wrap:nowrap"><input class="ltr" value=${f.realityDest||''} placeholder="www.microsoft.com:443" onInput=${e=>onDest(e.target.value)} onKeyDown=${e=>e.key==='Enter'&&doScan()}/>
         <button class="btn" disabled=${!!busy} onClick=${doScan}>${busy==='scan'?t('scanning'):t('scan')}</button></div>
@@ -468,7 +489,7 @@ function Inbounds(){
   <div class="scroll"><table class="tbl"><thead><tr><th></th><th>ID</th><th>${t('enabled')}</th><th>${t('remark')}</th><th>${t('port')}</th>${nodes.length>0&&html`<th>${t('server')}</th>`}<th>Protocol</th><th>${t('clientsC')}</th><th>${t('usage')}</th><th></th></tr></thead><tbody>
   ${rows.map(i=>{const cs=of(i.id),on=open[i.id];return html`<tr key=${'a'+i.id}>
     <td><button class="btn ghost" onClick=${()=>setOpen({...open,[i.id]:!on})}>${on?'▾':'▸'}</button></td><td>${i.id}</td>
-    <td>${ME.owner?html`<${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/>`:html`<span class=${'tag'+(i.enable?' ok':'')}>${i.enable?'●':'○'}</span>`}</td><td>${i.remark}</td><td>${i.port}</td>
+    <td>${ME.owner?html`<${Switch} on=${i.enable} onClick=${()=>run(()=>api('inbounds/'+i.id,'PUT',{...i,enable:!i.enable}))}/>`:html`<span class=${'tag'+(i.enable?' ok':'')}>${i.enable?'●':'○'}</span>`}</td><td class="inb-title"><bdi>${inbTitle(i,nodes)}</bdi></td><td>${i.port}</td>
     ${nodes.length>0&&html`<td>${i.nodeId?html`<span class=${'tag '+nodeTone(nodes.find(n=>n.id===i.nodeId))} title=${(nodes.find(n=>n.id===i.nodeId)||{}).health||''}>${nodeLabel(nodes,i.nodeId)}</span>`:html`<span class="sub">${t('thisServer')}</span>`}</td>`}
     <td><span class="tag">${i.protocol}</span> <span class="tag ok">${i.network}</span> <span class="tag">${i.security}</span></td>
     <td>${cs.length} <span class="sub">(${cs.filter(alive).length} ${t('active')})</span></td><td>${fmtB(cs.reduce((a,c)=>a+c.up+c.down,0))}</td>
@@ -547,7 +568,7 @@ function PlanModal({p,onClose,onSaved}){
     <label style="margin-top:10px">${t('pLocs')}</label>
     ${gone&&html`<div class="sub warn" id="plan-gone">${t('planGone')}</div>`}
     <div id="plan-locs" style="display:grid;gap:6px;margin-top:4px">${inbs.map(i=>html`<label class="row" style="gap:8px;flex-wrap:nowrap;font-weight:400"><input type="checkbox" checked=${locs.includes(i.id)} disabled=${!i.enable&&!locs.includes(i.id)} onChange=${()=>flip(i.id)}/>
-      <span>${i.remark} · ${i.port}${i.nodeId?' · '+nodeLabel(nodes,i.nodeId):' · '+t('thisServer')}${!i.enable?' ('+t('offTag')+')':''}</span></label>`)}</div>
+      <span>${inbTitle(i,nodes)} · ${i.port}${i.nodeId?' · '+nodeLabel(nodes,i.nodeId):' · '+t('thisServer')}${!i.enable?' ('+t('offTag')+')':''}</span></label>`)}</div>
     <div class="sub" style="margin-top:6px">${locs.length>1?t('pLocsMany').replace('{n}',locs.length):locs.length?t('pLocsOne'):t('pLocsHint')}</div><//>`;
 }
 function PlansPage(){
@@ -849,7 +870,7 @@ function WarpPage(){
       ${w.profileExists&&html`<button class="btn bad" disabled=${busy} onClick=${()=>run(t('wDelQ'),()=>api('warp','DELETE'),t('wDeleted'))}>${t('wDel')}</button>`}
     </div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:8px">${t('wRoutes')}</div>
-    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${i.remark||i.id} · ${i.port}${i.nodeId?html` <span class="tag">${(((w.nodes||[]).find(n=>n.id===i.nodeId))||{}).name||t('server')+' #'+i.nodeId}</span>`:''}</label>`)}</div>
+    <div class="row" style="gap:16px;margin-bottom:12px">${(w.inbounds||[]).map(i=>html`<label class="row" style="margin:0;gap:6px;color:var(--tx)"><input type="checkbox" style="width:auto" disabled=${!i.enable} checked=${ids.includes(i.id)} onChange=${()=>flip(i.id)}/>${inbTitle(i,w.nodes)} · ${i.port}${i.nodeId?html` <span class="tag">${(((w.nodes||[]).find(n=>n.id===i.nodeId))||{}).name||t('server')+' #'+i.nodeId}</span>`:''}</label>`)}</div>
     <div class="row"><button class="btn" id="warp-save" disabled=${busy} onClick=${()=>run('',saveRoutes,t('wSaved'))}>${t('wSaveRoutes')}</button>
       <button class="btn" disabled=${busy||!w.configured} onClick=${probe}>${t('wTest')}</button>
       <button class=${'btn '+(w.xrayEnabled?'bad':'pri')} id="warp-onoff" disabled=${busy||!(w.xrayEnabled||canOn)} onClick=${w.xrayEnabled?()=>run(t('wOffQ'),()=>api('warp/xray','POST',{enabled:false})):enable}>${t(w.xrayEnabled?'wXrayOff':'wXrayOn')}</button></div>
@@ -893,7 +914,11 @@ Object.assign(D.fa,{staff:'مدیران',sni:'تست SNI',
  myPass:'رمز من',oldPass:'رمز فعلی',newPass:'رمز جدید (حداقل ۸ حرف)',passChanged:'رمز عوض شد',
  sniIntro:'سرور روی AWS ـه و شبکه‌ی ایران رو نمیبینه. پس تست از مرورگر خودت و از همین شبکه‌ای که داخل ایران وصلی انجام میشه. سرور فقط چک میکنه که سایت TLS 1.3 و h2 داره یا نه.',
  sniCaveat:'سایتی که توی مرورگر تو باز شد یعنی روی شبکه‌ی تو بلاک نیست. ثابت نمیکنه Reality از این سرور با اون سایت وصل میشه. تست آخر همیشه وصل‌شدن واقعی با یک کلاینته.',
- sniNet:'شبکه یا اپراتور تو',sniNetPh:'مثلاً همراه اول، ایرانسل، مخابرات',sniList:'سایت‌ها (هر خط یکی، حداکثر ۴۰)',sniLoad:'گذاشتن لیست پیشنهادی',
+ sniNet:'شبکه یا اپراتور تو',sniNetPh:'مثلاً همراه اول، ایرانسل، مخابرات',sniList:'سایت‌ها (هر خط یکی، حداکثر ۴۰)',sniLoad:'گذاشتن لیست پیشنهادی',sniIranLoad:'افزودن سایت‌های ایرانی',irTag:'ایرانی',
+  sniIranNote:'سایت‌های ایرانی از داخل ایران تقریباً همیشه باز میشن، چون مستقیم به سرور خودشون می‌رسن. این نشون نمیده Reality روی سرور خارج از ایران با اون اسم کار می‌کنه.',
+  sniIranUse:'هشدار: این سایت ایرانیه. اگه سرور این اینباند خارج از ایرانه، اسم سایت با IP سرور نمی‌خونه و فیلترینگ راحت می‌فهمه.',
+  rIran:'سایت ایرانی: برای سرور خارج از ایران مناسب نیست، اسم با IP سرور نمی‌خونه',
+  ccLabel:'کشور (پرچم)',ccNone:'بدون پرچم',ccFromNode:'همون کشور نود',ccHint:'فقط پرچم کنار اسم سرور تو اپ مشتریه.',ccTop:'پرکاربرد',ccAll:'همه‌ی کشورها',
  sniRun:'شروع تست',sniStop:'توقف',sniProg:'تست‌شده',sniNoSites:'حداقل یک سایت وارد کن',sniSent:'نتیجه ثبت شد',sniMore:'بیشتر از ۴۰ سایت بود؛ ۴۰ تای اول تست میشه',
  sniMine:'نتیجه‌های خودت',sniTeam:'نتیجه‌ی کل تیم',sniNoRes:'هنوز تستی نفرستادی',sniNoTeam:'هنوز کسی تست نفرستاده',
  sniOk:'موفق',sniRtt:'زمان میانه',sniTesters:'تست‌کننده',sniNets:'شبکه',sniVerdict:'سرور',sniUsable:'قابل استفاده',sniBad:'نامناسب',sniUnknown:'نامشخص',
@@ -936,7 +961,11 @@ Object.assign(D.en,{staff:'Team',sni:'SNI test',
  myPass:'My password',oldPass:'Current password',newPass:'New password (8+ characters)',passChanged:'Password changed',
  sniIntro:'The server is on AWS and cannot see the network inside Iran. So the test runs in your own browser, from the network you are connected to in Iran. The server only checks that the site has TLS 1.3 and h2.',
  sniCaveat:'A site that opens in your browser is not blocked on your network. It does not prove that Reality from this server works with that site. The last test is always a real connection from a client app.',
- sniNet:'Your network or operator',sniNetPh:'e.g. MCI, Irancell, TCI',sniList:'Sites (one per line, max 40)',sniLoad:'Load the suggested list',
+ sniNet:'Your network or operator',sniNetPh:'e.g. MCI, Irancell, TCI',sniList:'Sites (one per line, max 40)',sniLoad:'Load the suggested list',sniIranLoad:'Add Iranian sites',irTag:'Iranian',
+  sniIranNote:'Iranian sites nearly always open from inside Iran, because the visitor reaches the site itself. That does not show Reality would work with that name on a server outside Iran.',
+  sniIranUse:'Warning: this is an Iranian site. If this inbound runs outside Iran, the name does not match the server address and a censor can see that.',
+  rIran:'Iranian site: not suited to a server outside Iran, the name does not match the server address',
+  ccLabel:'Country (flag)',ccNone:'No flag',ccFromNode:'Same as the node',ccHint:'Only the flag next to the server name in the customer’s app.',ccTop:'Common',ccAll:'All countries',
  sniRun:'Start test',sniStop:'Stop',sniProg:'tested',sniNoSites:'Enter at least one site',sniSent:'Results saved',sniMore:'More than 40 sites: only the first 40 are tested',
  sniMine:'Your results',sniTeam:'Whole team',sniNoRes:'You have not sent a test yet',sniNoTeam:'Nobody has sent a test yet',
  sniOk:'Success',sniRtt:'Median time',sniTesters:'Testers',sniNets:'Networks',sniVerdict:'Server',sniUsable:'Usable',sniBad:'Not suitable',sniUnknown:'Unknown',
@@ -1047,16 +1076,16 @@ const SNI_TRIES=3,SNI_PAR=4,SNI_MAX=40;
 const verdictTag=u=>u===1?html`<span class="tag ok">${t('sniUsable')}</span>`:u===0?html`<span class="tag bad">${t('sniBad')}</span>`:html`<span class="tag">${t('sniUnknown')}</span>`;
 const okPct=c=>Math.round(c.okRate*100)+'%';
 
-function SniTable({rows,owner,reals,onUse,onDismiss}){
+function SniTable({rows,owner,reals,onUse,onDismiss,iran}){
   const [pick,setPick]=useState('');
   useEffect(()=>{if(!pick&&reals.length)setPick(String(reals[0].id))},[reals.length]);
   return html`<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th></th><th>${t('sniOk')}</th><th>${t('sniRtt')}</th><th>${t('sniVerdict')}</th>${owner&&html`<th>${t('sniTesters')}</th><th>${t('sniNets')}</th>`}<th>${t('sniLast')}</th>${owner&&html`<th></th>`}</tr></thead><tbody>
-    ${rows.map((c,i)=>html`<tr key=${c.domain} style=${c.dismissed?'opacity:.5':''}><td>${i+1}</td><td><bdi class="ltr">${c.domain}</bdi></td>
+    ${rows.map((c,i)=>html`<tr key=${c.domain} style=${c.dismissed?'opacity:.5':''}><td>${i+1}</td><td><bdi class="ltr">${c.domain}</bdi>${isIran(c.domain,iran)&&html` <span class="tag warnt ir-tag" title=${t('rIran')}>${t('irTag')}</span>`}</td>
       <td><span class=${'tag '+(c.okRate>=.99?'ok':c.okRate<.5?'bad':'warnt')}>${okPct(c)}</span> <span class="sub">${c.tests}×</span></td>
       <td><bdi class="ltr">${c.medianRtt?c.medianRtt+' ms':'—'}</bdi></td><td>${verdictTag(c.usable)}${c.note&&html` <span class="sub"><bdi>${c.note}</bdi></span>`}</td>
       ${owner&&html`<td><bdi class="ltr">${c.testers.join(', ')}</bdi></td><td><bdi>${c.networks.join(', ')||'—'}</bdi></td>`}
       <td style="white-space:nowrap"><bdi>${fmtDT(c.last)}</bdi></td>
-      ${owner&&html`<td class="row" style="flex-wrap:nowrap">${!c.dismissed&&reals.length>0&&html`<select style="max-width:150px" value=${pick} onChange=${e=>setPick(e.target.value)}>${reals.map(r=>html`<option key=${r.id} value=${r.id}>${r.remark||r.port} :${r.port}</option>`)}</select><button class="btn pri" onClick=${()=>onUse(c,+pick)}>${t('sniUse')}</button>`}
+      ${owner&&html`<td class="row" style="flex-wrap:nowrap">${!c.dismissed&&reals.length>0&&html`<select style="max-width:150px" value=${pick} onChange=${e=>setPick(e.target.value)}>${reals.map(r=>html`<option key=${r.id} value=${r.id}>${inbTitle(r)} :${r.port}</option>`)}</select><button class="btn pri" onClick=${()=>onUse(c,+pick)}>${t('sniUse')}</button>`}
         <button class="btn ghost" onClick=${()=>onDismiss(c)}>${t(c.dismissed?'sniUndismiss':'sniDismiss')}</button></td>`}</tr>`)}</tbody></table></div>`;
 }
 
@@ -1082,7 +1111,9 @@ function SniLinks(){
       <div><label>${t('sniLinkDays')}</label><select id="snilink-days" value=${days} onChange=${e=>setDays(e.target.value)}>${['1','3','7','14','30'].map(d=>html`<option key=${d} value=${d}>${d} ${t('sniLinkDaysN')}</option>`)}</select></div>
     </div>
     <label>${t('sniLinkSites')}</label><textarea id="snilink-sites" class="ltr" rows="3" value=${sites} placeholder=${t('sniLinkSitesPh')} onInput=${e=>setSites(e.target.value)}></textarea>
-    <div class="row" style="margin-top:8px"><button class="btn pri" id="snilink-make" disabled=${busy} onClick=${make}>${t('sniLinkMake')}</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn pri" id="snilink-make" disabled=${busy} onClick=${make}>${t('sniLinkMake')}</button>
+      <button class="btn" id="snilink-iran" onClick=${()=>{const own=sites.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean),ir=L.iranSites||[];
+        const base=(own.length?own:L.candidates||[]).filter(x=>!ir.includes(x));setSites([...base.slice(0,(L.max||40)-ir.length),...ir].join('\n'))}}>${t('sniIranLoad')}</button></div>
     <div class="sub" style="margin-top:8px">${t('sniLinkProxy')}</div>
     ${links.length?html`<div style="margin-top:10px;display:grid;gap:8px">${links.map(l=>html`<div class="card" key=${l.id} style="padding:10px;display:grid;gap:6px">
       <div class="row" style="justify-content:space-between"><b><bdi>${l.label}</bdi></b>${stTag(l)}</div>
@@ -1126,7 +1157,7 @@ function SniPage(){
     if(res.length){try{await api('sni/report','POST',{isp,results:res});toast(t('sniSent'),'ok');await load()}catch{}}
     setRun(false);
   };
-  const use=async(c,id)=>{if(!await confirmBox(t('sniUseQ')+'\n'+c.domain))return;try{await api('sni/use','POST',{domain:c.domain,inboundId:id});toast(t('sniApplied'),'ok')}catch{}};
+  const use=async(c,id)=>{if(!await confirmBox(t('sniUseQ')+'\n'+c.domain+(isIran(c.domain,S.iranSites)?'\n\n'+t('sniIranUse'):'')))return;try{await api('sni/use','POST',{domain:c.domain,inboundId:id});toast(t('sniApplied'),'ok')}catch{}};
   const dismiss=async c=>{try{await api('sni/dismiss','POST',{domain:c.domain,dismissed:!c.dismissed});load()}catch{}};
   const team=(S.team||[]).filter(c=>showDis||!c.dismissed);
   return html`<div class="card"><div class="sub" style="margin-bottom:6px">${t('sniIntro')}</div><div class="sub warn">${t('sniCaveat')}</div>
@@ -1138,15 +1169,17 @@ function SniPage(){
     <div class="row" style="margin-top:10px"><button class="btn pri" disabled=${run} onClick=${start}>${t('sniRun')}</button>
       ${run&&html`<button class="btn bad" onClick=${()=>{stop.current=true}}>${t('sniStop')}</button>`}
       <button class="btn" disabled=${run} onClick=${()=>setTxt(S.candidates.slice(0,SNI_MAX).join('\n'))}>${t('sniLoad')}</button>
+      <button class="btn" id="sni-iran" disabled=${run} onClick=${()=>setTxt([...new Set([...sites(),...(S.iranSites||[])])].slice(0,SNI_MAX).join('\n'))}>${t('sniIranLoad')}</button>
       ${prog[1]>0&&html`<span class="sub">${prog[0]} / ${prog[1]} ${t('sniProg')}</span>`}</div>
+    <div class="sub" style="margin-top:6px">${t('sniIranNote')}</div>
     ${prog[1]>0&&html`<div class="bar"><i style=${'width:'+(prog[1]?prog[0]/prog[1]*100:0)+'%'}></i></div>`}</div>
   <div class="card" style="margin-top:12px"><b>${t('sniMine')}</b>
-    ${S.mine&&S.mine.length?html`<div style="margin-top:8px"><${SniTable} rows=${S.mine} owner=${false} reals=${[]}/></div>`:html`<div class="sub" style="padding:10px 0">${t('sniNoRes')}</div>`}</div>
+    ${S.mine&&S.mine.length?html`<div style="margin-top:8px"><${SniTable} rows=${S.mine} owner=${false} reals=${[]} iran=${S.iranSites}/></div>`:html`<div class="sub" style="padding:10px 0">${t('sniNoRes')}</div>`}</div>
   ${owner&&html`<${SniLinks}/><${SniRuns}/>`}
   ${owner&&html`<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><b>${t('sniTeam')}</b>
       <label class="row" style="margin:0;gap:6px"><input type="checkbox" checked=${showDis} onChange=${e=>setShowDis(e.target.checked)}/>${t('sniShowDis')}</label></div>
     <div class="sub" style="margin:6px 0 8px">${t('sniReal')}${!reals.length?' · '+t('sniNoReality'):''}</div>
-    ${team.length?html`<${SniTable} rows=${team} owner=${true} reals=${reals} onUse=${use} onDismiss=${dismiss}/>`:html`<div class="sub" style="padding:10px 0">${t('sniNoTeam')}</div>`}</div>`}`;
+    ${team.length?html`<${SniTable} rows=${team} owner=${true} reals=${reals} onUse=${use} onDismiss=${dismiss} iran=${S.iranSites}/>`:html`<div class="sub" style="padding:10px 0">${t('sniNoTeam')}</div>`}</div>`}`;
 }
 
 
@@ -1170,7 +1203,7 @@ function NodeModal({n,onClose,onSaved,onMade}){
   }catch{}setBusy(false)};
   return html`<${Modal} title=${t(isNew?'ndNew':'ndEdit')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>${t('cancel')}</button><button class="btn pri" disabled=${busy} onClick=${save}>${t(isNew?'create':'save')}</button>`}>
     <label>${t('ndName')}</label><input value=${f.name} maxlength="40" onInput=${e=>set('name',e.target.value)}/>
-    <label>${t('ndCountry')}</label><input class="ltr" value=${f.country} maxlength="2" style="max-width:90px;text-transform:uppercase" onInput=${e=>set('country',e.target.value.replace(/[^A-Za-z]/g,'').slice(0,2))}/>
+    <label>${t('ndCountry')}</label><${CountrySelect} id="nd-country" value=${f.country} onChange=${v=>set('country',v)} none=${t('ccNone')}/>
     <label>${t('ndHost')}</label><input class="ltr" value=${f.host} onInput=${e=>set('host',e.target.value.trim())}/><div class="sub">${t('ndHostHint')}</div><//>`;
 }
 const HL={ok:'tag ok',warn:'tag warnt',bad:'tag bad',off:'tag'},HN={ok:'hOk',warn:'hWarn',bad:'hBad',off:'ndOff'};

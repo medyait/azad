@@ -500,6 +500,9 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 	if i.Port < 1 || i.Port > 65535 || i.Port == 10085 || (i.Port == s.St.SettingInt("web_port", 2053) || i.Port == s.St.SettingInt("sub_port", 2083)) {
 		return errors.New("invalid or reserved port")
 	}
+	if i.Country = strings.ToUpper(strings.TrimSpace(i.Country)); !validCountry(i.Country) {
+		return errors.New("the country is a two-letter code such as DE, NL or TR")
+	}
 	if i.Remark == "" {
 		i.Remark = fmt.Sprintf("%s-%d", i.Protocol, i.Port)
 	}
@@ -581,7 +584,8 @@ func (s *Server) listInbounds(w http.ResponseWriter, r *http.Request) {
 func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 	var i store.Inbound
 	var has struct {
-		Enable *bool `json:"enable"`
+		Enable  *bool   `json:"enable"`
+		Country *string `json:"country"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	raw, err := io.ReadAll(r.Body)
@@ -607,6 +611,11 @@ func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 			if old, err := s.St.Inbound(i.ID); err == nil {
 				i.Enable = old.Enable
 			}
+		}
+	}
+	if has.Country == nil && i.ID != 0 { // a body from before the flag existed must not remove it
+		if old, err := s.St.Inbound(i.ID); err == nil {
+			i.Country = old.Country
 		}
 	}
 	if err := s.normalizeInbound(&i); err != nil {

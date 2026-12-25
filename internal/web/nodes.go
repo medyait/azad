@@ -298,7 +298,7 @@ func cleanNode(n *store.Node) error {
 	if !hostRe.MatchString(n.Host) || len(n.Host) > 253 {
 		return errors.New("the address must be a domain or an IPv4 address, without http:// or a port")
 	}
-	if n.Country != "" && (len(n.Country) != 2 || n.Country[0] < 'A' || n.Country[0] > 'Z' || n.Country[1] < 'A' || n.Country[1] > 'Z') {
+	if !validCountry(n.Country) {
 		return errors.New("the country is a two-letter code such as DE, NL or TR")
 	}
 	return nil
@@ -466,4 +466,9 @@ func (s *Server) updateNodeAgent(w http.ResponseWriter, r *http.Request) {
 	s.St.Audit(actorOf(r), "node.update", cur.Name+" "+cur.AgentVer+" -> "+s.Version)
 	cur, _ = s.St.Node(cur.ID)
 	writeJSON(w, 200, viewOf(cur, s.Version))
+}
+
+// validCountry accepts nothing at all or two capital letters.
+func validCountry(c string) bool {
+	return c == "" || len(c) == 2 && c[0] >= 'A' && c[0] <= 'Z' && c[1] >= 'A' && c[1] <= 'Z'
 }
