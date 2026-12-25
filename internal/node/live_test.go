@@ -217,7 +217,7 @@ func TestAgentReportsARealConnectionWhenAPageIsWatching(t *testing.T) {
 	if a.pace() != 3*time.Second {
 		t.Errorf("while watched the agent reports every 3 seconds, got %v", a.pace())
 	}
-	client := `{"inbounds":[{"listen":"127.0.0.1","port":20803,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"` + host + `","port":20551,"users":[{"id":"` + cs[0].UUID + `","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
+	client := `{"inbounds":[{"listen":"127.0.0.1","port":20803,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"address":"` + host + `","port":20551,"id":"` + cs[0].UUID + `","security":"auto"},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
 	cp := filepath.Join(dir, "c.json")
 	_ = os.WriteFile(cp, []byte(client), 0o600)
 	cc := exec.Command(bin, "run", "-c", cp)

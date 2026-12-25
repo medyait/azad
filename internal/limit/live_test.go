@@ -58,7 +58,7 @@ func TestLimiterWithRealXray(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Stop()
-	client := `{"inbounds":[{"listen":"127.0.0.1","port":20802,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"` + host + `","port":20450,"users":[{"id":"` + uuid + `","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
+	client := `{"inbounds":[{"listen":"127.0.0.1","port":20802,"protocol":"socks"}],"outbounds":[{"protocol":"vmess","settings":{"address":"` + host + `","port":20450,"id":"` + uuid + `","security":"auto"},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
 	cp := filepath.Join(dir, "c.json")
 	_ = os.WriteFile(cp, []byte(client), 0o600)
 	cc := exec.Command(bin, "run", "-c", cp)

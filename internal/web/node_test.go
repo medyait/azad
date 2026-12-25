@@ -268,7 +268,7 @@ func TestNodeEndToEndWithRealXray(t *testing.T) {
 	// a customer connects through the node with real Xray, exactly as a phone would
 	cdir := t.TempDir()
 	cfg := `{"inbounds":[{"listen":"127.0.0.1","port":20801,"protocol":"socks","settings":{"udp":false}}],
-	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20551,"users":[{"id":"` + c1.UUID + `","security":"auto"}]}]},
+	"outbounds":[{"protocol":"vmess","settings":{"address":"127.0.0.1","port":20551,"id":"` + c1.UUID + `","security":"auto"},
 	"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
 	cp := filepath.Join(cdir, "client.json")
 	_ = os.WriteFile(cp, []byte(cfg), 0o600)

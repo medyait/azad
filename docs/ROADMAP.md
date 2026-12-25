@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.15.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.17.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -123,7 +123,19 @@ guess that needs a real measurement first.
   connections to the target, so a large shared front end (Google, a CDN) can be reached through the server by
   anyone; Xray has a fallback speed limit (`limitFallbackUpload`/`Download`) that the panel does not set.
 
-## Planned for 2.16
+## Done in 2.16: pinned Xray and a second subscription port
+
+- The installer pins Xray 26.12.22; blocked traffic uses the firewall form there and `blackhole` on older cores.
+  A second subscription port; panel ports that are already in use are refused; microsoft and apple no longer suggested.
+- Still open: WebSocket, gRPC, VMess and Trojan are announced deprecated by Xray 26.12.22 (they work there). Before
+  raising the pin, check that they still exist. Moving such inbounds to XHTTP or Reality is not built. Not tried with
+  a real v2rayNG or Hiddify against 26.12.22.
+
+## Done in 2.17: the users page, and a frozen SNI page
+
+The panel froze on the SNI test page (a list sent as `null`), and one failing page could stop all redrawing. The Online page became Users with two tabs, filters, sorting and one row of buttons per user. The on/off switch no longer writes the whole user back.
+
+## Planned for 2.18
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

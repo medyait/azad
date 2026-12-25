@@ -222,6 +222,9 @@ func (s *Scanner) Probe(ctx context.Context, target, sni string) Result {
 	if _, inIran := geo.Lookup(ip); inIran || Iranian(host) || Iranian(sni) {
 		r.Warnings = append(r.Warnings, IranWarning)
 	}
+	if Risky(sni) || Risky(host) {
+		r.Warnings = append(r.Warnings, RiskyWarning)
+	}
 
 	start := time.Now()
 	conn, err := s.handshake(ctx, ip, port, sni, tls.VersionTLS13)
@@ -312,7 +315,7 @@ func Rank(rs []Result, n int) []Result {
 // Candidates are large, well-known sites that usually answer TLS 1.3 with h2. They are only a starting list:
 // the scan decides, and it can only tell what works from this server.
 var Candidates = []string{
-	"www.microsoft.com", "www.apple.com", "www.amazon.com", "aws.amazon.com", "www.nvidia.com", "www.amd.com",
+	"www.amazon.com", "aws.amazon.com", "www.nvidia.com", "www.amd.com",
 	"www.intel.com", "www.oracle.com", "www.cisco.com", "www.samsung.com", "www.sony.com", "www.asus.com",
 	"www.lenovo.com", "www.dell.com", "www.hp.com", "www.ibm.com", "www.adobe.com", "www.mozilla.org",
 	"addons.mozilla.org", "www.speedtest.net", "www.bing.com", "www.yahoo.com", "www.ebay.com", "www.tesla.com",
@@ -324,6 +327,17 @@ var Candidates = []string{
 // IranSites are well-known Iranian names. They are never suggested anywhere: the list only lets the panel
 // recognise one a person typed, to tag it, to warn about it and to keep this server from contacting it on a team
 // member's behalf. A server outside Iran cannot use such a name for Reality.
+// Risky reports a name Xray itself warns against as a Reality target because it raises the chance of the server's
+// address being blocked (its rule, from infra/conf: .ru, .ir, .cn, apple, icloud, microsoft).
+func Risky(host string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	return strings.HasSuffix(h, ".ru") || strings.HasSuffix(h, ".ir") || strings.HasSuffix(h, ".cn") ||
+		strings.Contains(h, "apple") || strings.Contains(h, "icloud") || strings.Contains(h, "microsoft")
+}
+
+// DefaultTarget fills a new Reality inbound until the owner picks one found from their own server.
+const DefaultTarget = "www.nvidia.com"
+
 var IranSites = []string{
 	"tapsi.ir", "snapp.ir", "digikala.com", "divar.ir", "torob.com", "www.aparat.com", "www.filimo.com", "www.alibaba.ir",
 }
@@ -341,6 +355,9 @@ func Iranian(host string) bool {
 	}
 	return false
 }
+
+// RiskyWarning is the warning a result carries for a name Xray itself advises against.
+const RiskyWarning = "xray warns against this name as a reality target: it raises the chance of the server address being blocked"
 
 // IranWarning is the warning a result carries when the site is Iranian or its address is in Iran.
 const IranWarning = "iranian site: this name does not fit a server outside Iran"

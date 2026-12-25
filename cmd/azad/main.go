@@ -197,6 +197,7 @@ func settingCmd(dir string, args []string) {
 	pass := fs.String("password", "", "set admin password (min 8 chars)")
 	port := fs.String("port", "", "set panel port")
 	subPort := fs.String("sub-port", "", "set public subscription port")
+	subAlso := fs.String("sub-port-also", "", "second port that also serves subscriptions, so old links keep working ('off' removes it)")
 	subPath := fs.String("sub-path", "", "set public subscription path, e.g. /s/abc")
 	base := fs.String("base", "", "set panel base path, e.g. /abc123 (use 'random' to generate)")
 	domain := fs.String("domain", "", "set server domain or IP used in links")
@@ -226,11 +227,31 @@ func settingCmd(dir string, args []string) {
 		_ = st.SetSetting("password_hash", auth.HashPassword(*pass))
 		_ = st.EndAllSessions() // whoever was signed in is out
 	}
-	if *port != "" {
-		_ = st.SetSetting("web_port", *port)
-	}
-	if *subPort != "" {
-		_ = st.SetSetting("sub_port", *subPort)
+	if *port != "" || *subPort != "" || *subAlso != "" {
+		set := map[string]string{}
+		if *port != "" {
+			set["web_port"] = *port
+		}
+		if *subPort != "" {
+			set["sub_port"] = *subPort
+		}
+		if *subAlso == "off" {
+			set["sub_port_also"] = ""
+		} else if *subAlso != "" {
+			set["sub_port_also"] = *subAlso
+		}
+		// A port the panel cannot listen on would keep it from starting at all, so it is refused here too.
+		if err := web.CheckPorts(st, func(k string) string {
+			if v, ok := set[k]; ok {
+				return v
+			}
+			return st.Setting(k)
+		}); err != nil {
+			log.Fatalf("ports: %v", err)
+		}
+		for k, v := range set {
+			_ = st.SetSetting(k, v)
+		}
 	}
 	if *subPath != "" {
 		b, err := web.CheckSubPath(*subPath, st.Setting("tg_app_path"))
@@ -295,8 +316,8 @@ func settingCmd(dir string, args []string) {
 		}
 	}
 	if *show || len(args) == 0 {
-		fmt.Printf("username : %s\npanel port: %s\nsubscription port: %s\nsubscription path: %s\nbase path: %s\ndomain   : %s\nTLS      : %v\nurl      : %s\n",
-			st.Setting("username"), st.Setting("web_port"), st.Setting("sub_port"), st.Setting("sub_path"), st.Setting("web_base"), st.Setting("server_domain"),
+		fmt.Printf("username : %s\npanel port: %s\nsubscription port: %s\nsecond sub port  : %s\nsubscription path: %s\nbase path: %s\ndomain   : %s\nTLS      : %v\nurl      : %s\n",
+			st.Setting("username"), st.Setting("web_port"), st.Setting("sub_port"), orNone(st.Setting("sub_port_also")), st.Setting("sub_path"), st.Setting("web_base"), st.Setting("server_domain"),
 			fileOK(st.Setting("cert_file")) && fileOK(st.Setting("key_file")), panelURL(st))
 		fmt.Printf("sub domain: %s\nsub TLS  : %v\npanel allow: %s\npanel bind : %s\n2FA      : %v\n",
 			orNone(st.Setting("sub_domain")), fileOK(st.Setting("sub_cert_file")) && fileOK(st.Setting("sub_key_file")), orNone(st.Setting("panel_allow")), orNone(st.Setting("panel_bind")), st.Setting("totp_secret") != "")

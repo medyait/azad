@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -31,6 +32,7 @@ import (
 	"azad/internal/live"
 	"azad/internal/node"
 	"azad/internal/qr"
+	"azad/internal/scan"
 	"azad/internal/service"
 	"azad/internal/store"
 	warpconfig "azad/internal/warp"
@@ -69,7 +71,8 @@ type Server struct {
 	pub     hitWindow  // limits on the public test-link pages
 	exp     exposure   // who has touched the panel port
 	nodeIPs nodeAddrCache
-	totpMu  sync.Mutex // one two-factor check at a time, so a code cannot be used twice by two requests
+	totpMu  sync.Mutex            // one two-factor check at a time, so a code cannot be used twice by two requests
+	held    atomic.Pointer[[]int] // ports Run listens on
 }
 
 // ---------- helpers ----------
@@ -199,6 +202,7 @@ func (s *Server) panelMux() http.Handler {
 	s.nodeServer().Mount(mux) // the agents' own API: bearer token, no session
 	gp(service.PermClients, "POST /api/clients", s.createClient)
 	gp(service.PermClients, "PUT /api/clients/{id}", s.updateClient)
+	gp(service.PermClients, "POST /api/clients/{id}/enable", s.enableClient)
 	gp(service.PermClients, "DELETE /api/clients/{id}", s.deleteClient)
 	gp(service.PermClients, "POST /api/clients/{id}/locations", s.setClientPlaces)
 	gp(service.PermClients, "POST /api/clients/{id}/reset", s.resetClient)
@@ -306,12 +310,21 @@ func (s *Server) Run(ctx context.Context) error {
 		return &http.Server{Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 60 * time.Second, IdleTimeout: 120 * time.Second}
 	}
 	panelSrv := makeServer(net.JoinHostPort(bind, strconv.Itoa(panelPort)), s.panelHandler())
-	subSrv := makeServer(fmt.Sprintf(":%d", subPort), s.SubscriptionHandler())
+	// One handler for both subscription ports, so their rate limits are counted together.
+	subHandler := s.SubscriptionHandler()
+	subSrv := makeServer(fmt.Sprintf(":%d", subPort), subHandler)
+	var alsoSrv *http.Server
+	if p := AlsoPort(s.St); p > 0 && p != panelPort && p != subPort {
+		alsoSrv = makeServer(fmt.Sprintf(":%d", p), subHandler)
+	}
 	shutdown := func() {
 		sc, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = panelSrv.Shutdown(sc)
 		_ = subSrv.Shutdown(sc)
+		if alsoSrv != nil {
+			_ = alsoSrv.Shutdown(sc)
+		}
 	}
 	go func() { <-ctx.Done(); shutdown() }()
 	go func() { // node hosts may be domains: look them up again now and then
@@ -381,7 +394,22 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	log.Printf("panel listening on %s://%s:%d%s/", map[bool]string{true: "https", false: "http"}[pcert != ""], shown, panelPort, base)
 	log.Printf("subscriptions listening on %s://0.0.0.0:%d%s/{id}", map[bool]string{true: "https", false: "http"}[scert != ""], subPort, s.subPath())
+	held := []int{panelPort, subPort}
+	if alsoSrv != nil {
+		held = append(held, AlsoPort(s.St))
+	}
+	s.held.Store(&held)
 	pch, sch := serve("panel", panelSrv, true, pcert, pkey, bind != ""), serve("subscriptions", subSrv, false, scert, skey, false)
+	if alsoSrv != nil {
+		// Never a reason to stop: if this port cannot be opened, the panel and the main subscription port go on.
+		log.Printf("subscriptions also listening on port %d", AlsoPort(s.St))
+		ch := serve("second subscription port", alsoSrv, false, scert, skey, true)
+		go func() {
+			if err := <-ch; err != nil {
+				log.Printf("%v (the panel and the main subscription port keep running)", err)
+			}
+		}()
+	}
 	select {
 	case err := <-pch:
 		shutdown()
@@ -393,6 +421,14 @@ func (s *Server) Run(ctx context.Context) error {
 		shutdown()
 		return nil
 	}
+}
+
+// listening are the ports Run holds, which stay the old ones until a restart.
+func (s *Server) listening() []int {
+	if p := s.held.Load(); p != nil {
+		return *p
+	}
+	return nil
 }
 
 // ---------- auth handlers ----------
@@ -497,7 +533,7 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 	default:
 		return errors.New("security must be none, tls or reality")
 	}
-	if i.Port < 1 || i.Port > 65535 || i.Port == 10085 || (i.Port == s.St.SettingInt("web_port", 2053) || i.Port == s.St.SettingInt("sub_port", 2083)) {
+	if i.Port < 1 || i.Port > 65535 || i.Port == 10085 || i.Port == s.St.SettingInt("web_port", 2053) || i.Port == s.St.SettingInt("sub_port", 2083) || i.Port == AlsoPort(s.St) {
 		return errors.New("invalid or reserved port")
 	}
 	if i.Country = strings.ToUpper(strings.TrimSpace(i.Country)); !validCountry(i.Country) {
@@ -541,7 +577,7 @@ func (s *Server) normalizeInbound(i *store.Inbound) error {
 			i.RealityDest = i.RealityDest[:k]
 		}
 		if i.RealityDest == "" {
-			i.RealityDest = "www.microsoft.com:443"
+			i.RealityDest = scan.DefaultTarget + ":443"
 		}
 		if !strings.Contains(i.RealityDest, ":") {
 			i.RealityDest += ":443" // Xray needs host:port
@@ -656,7 +692,22 @@ func (s *Server) listClients(w http.ResponseWriter, r *http.Request) {
 			v[i].UUID, v[i].SubID = "", ""
 		}
 	}
-	writeJSON(w, 200, v)
+	// the subscription address travels with the row, so "copy link" needs no second request
+	mark := "azadsubmark"
+	base := s.absSub(r, mark)
+	out := make([]clientRow, len(v))
+	for i, c := range v {
+		out[i] = clientRow{Client: c}
+		if c.SubID != "" {
+			out[i].SubURL = strings.Replace(base, mark, c.SubID, 1)
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+type clientRow struct {
+	store.Client
+	SubURL string `json:"subUrl,omitempty"`
 }
 
 // maxIPLimit is the largest per-client device limit the panel accepts (0 means unlimited).
@@ -735,17 +786,44 @@ func (s *Server) updateClient(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	before := xray.Eligible(cur, time.Now().Unix())
 	old := cur
-	groupFlip := false
 	cur.TotalBytes, cur.Expiry, cur.Enable, cur.Note, cur.TgUserID = in.TotalBytes, in.Expiry, in.Enable, in.Note, in.TgUserID
 	if hasLimit {
 		cur.IPLimit = in.IPLimit
 	}
-	if in.SubID != "" {
-		cur.SubID = in.SubID
-	}
+	// the subscription id is not changed here either: a form opened before a rotation would bring the old link
+	// back to life. Rotating is its own request.
 	// the inbound is not changed here: a form opened before a move would move the user back (see setClientPlaces)
+	s.saveClientEdit(w, old, cur)
+}
+
+// enableClient switches one user on or off and changes nothing else. The list the switch sits in may be old,
+// so it must not send the quota or the expiry back: that would undo a renewal bought in the meantime.
+func (s *Server) enableClient(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enable *bool `json:"enable"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Enable == nil {
+		fail(w, 400, errors.New("enable is required"))
+		return
+	}
+	cur, err := s.St.Client(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	old := cur
+	cur.Enable = *in.Enable
+	s.saveClientEdit(w, old, cur)
+}
+
+// saveClientEdit stores an edited user, carries it to their other locations and restarts Xray if needed.
+func (s *Server) saveClientEdit(w http.ResponseWriter, old, cur store.Client) {
+	before := xray.Eligible(old, time.Now().Unix())
+	groupFlip := false
 	if err := s.Svc.CheckClient(cur, old); err != nil {
 		fail(w, 400, err)
 		return
@@ -1081,7 +1159,7 @@ func (s *Server) rejectOrder(w http.ResponseWriter, r *http.Request) {
 
 // ---------- settings ----------
 
-var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key_file", "block_ir", "web_port", "sub_port", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
+var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key_file", "block_ir", "web_port", "sub_port", "sub_port_also", "sub_path", "web_base", "cert_file", "key_file", "bot_token", "bot_admin_ids",
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "backup_pass", "support_text", "adblock", "default_ip_limit",
 	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin", "trusted_proxies",
 	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns",
@@ -1100,7 +1178,7 @@ var sudoSettings = map[string]bool{"bot_token": true, "bot_admin_ids": true, "ba
 	"tut_android": true, "tut_ios": true, "tut_windows": true, "tut_other": true,
 	"tut_hiddify_android": true, "tut_hiddify_ios": true, "tut_hiddify_windows": true}
 
-var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
+var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_port_also": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	all, err := s.St.AllSettings()
@@ -1158,6 +1236,10 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 			delete(in, k)
 		}
 	}
+	if err := CheckPorts(s.St, next, s.listening()...); err != nil {
+		fail(w, 400, err)
+		return
+	}
 	type change struct{ k, v string }
 	var changes []change
 	for _, k := range editable {
@@ -1167,20 +1249,6 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		v = strings.TrimSpace(v)
 		switch k {
-		case "web_port", "sub_port":
-			n, err := strconv.Atoi(v)
-			if err != nil || n < 1 || n > 65535 || n == 10085 {
-				fail(w, 400, errors.New("invalid port"))
-				return
-			}
-			otherKey := "web_port"
-			if k == "web_port" {
-				otherKey = "sub_port"
-			}
-			if other, _ := strconv.Atoi(next(otherKey)); other > 0 && other == n {
-				fail(w, 400, errors.New("panel and subscription ports must be different"))
-				return
-			}
 		case "sub_path":
 			nv, err := CheckSubPath(v, s.St.Setting("tg_app_path"))
 			if err != nil {

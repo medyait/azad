@@ -179,7 +179,7 @@ func TestLiveTraffic(t *testing.T) {
 	defer m.Stop()
 
 	client := `{"inbounds":[{"listen":"127.0.0.1","port":20800,"protocol":"socks","settings":{"udp":false}}],
-	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20448,"users":[{"id":"` + uuid + `","security":"auto"}]}]},
+	"outbounds":[{"protocol":"vmess","settings":{"address":"127.0.0.1","port":20448,"id":"` + uuid + `","security":"auto"},
 	"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
 	cp := filepath.Join(dir, "client.json")
 	_ = os.WriteFile(cp, []byte(client), 0o600)
@@ -442,7 +442,7 @@ func TestBlockIRLive(t *testing.T) {
 	}
 	defer m.Stop()
 	client := `{"inbounds":[{"listen":"127.0.0.1","port":20810,"protocol":"socks","settings":{"udp":false}}],
-	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20458,"users":[{"id":"` + uuid + `","security":"auto"}]}]},
+	"outbounds":[{"protocol":"vmess","settings":{"address":"127.0.0.1","port":20458,"id":"` + uuid + `","security":"auto"},
 	"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`
 	cp := filepath.Join(dir, "client.json")
 	_ = os.WriteFile(cp, []byte(client), 0o600)

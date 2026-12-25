@@ -67,3 +67,21 @@ func TestAResultWarnsAboutAnIranianNameOrAddress(t *testing.T) {
 		t.Fatalf("a foreign site: %v", w)
 	}
 }
+
+func TestAResultWarnsAboutANameXrayAdvisesAgainst(t *testing.T) {
+	warn := func(target, sni string) []string {
+		s := &Scanner{Timeout: 200 * time.Millisecond, AllowIP: local, Resolve: func(context.Context, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}}
+		return s.Probe(context.Background(), target, sni).Warnings
+	}
+	if w := warn("www.microsoft.com:1", ""); !slices.Contains(w, RiskyWarning) {
+		t.Fatalf("by name: %v", w)
+	}
+	if w := warn("example.com:1", "www.apple.com"); !slices.Contains(w, RiskyWarning) {
+		t.Fatalf("by SNI: %v", w)
+	}
+	if w := warn("example.com:1", ""); slices.Contains(w, RiskyWarning) {
+		t.Fatalf("an ordinary site: %v", w)
+	}
+}

@@ -4,6 +4,38 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-25
+
+### Fixed
+- **The panel froze on the SNI test page** and stayed frozen after logging in again, when any saved test had no network name. The server sent `null` where the page expected a list. The lists are now always lists.
+- An error on one page no longer stops the rest of the panel: the page says it failed and the menu keeps working.
+- The on/off switch sent the whole user back, as the list had last read it. On a list that was open for a while this could undo a renewal or a new traffic limit. The switch now sends on/off only.
+- Saving a user no longer accepts a subscription id, so an old form cannot bring back a link that was replaced.
+- The edit form reads the user again when it opens.
+
+### Added
+- The "Online" page is now **Users**, with two tabs: who is online, and every user, with filters by server, inbound and state, sorting, and pages of 50.
+- The same buttons for a user everywhere: QR, details, copy subscription link, reset usage, edit, delete and on/off.
+- On a phone each user is a card.
+
+### Changed
+- Speed is shown with upload on top and download below.
+- The QR window shows the subscription link only; config links are folded away in "details".
+
+## [2.16.0] - 2026-12-25
+
+### Added
+- **A second subscription port** (Settings → Subscription, or `azad setting -sub-port-also`). Move subscriptions to another number and keep the old one here: links customers already have keep working. If this port cannot be opened, the panel and the main port keep running.
+- A warning when a Reality target is a name Xray itself advises against (`.ir`, `.ru`, `.cn`, apple, icloud, microsoft).
+
+### Changed
+- **The installer downloads Xray v26.12.22**, the release this version was tested with, and no longer "latest". `--xray-version` still picks another. `azad update` does not touch Xray.
+- On Xray 26.12.22 and later, blocked traffic is refused by a `freedom` outbound with a firewall rule instead of the deprecated `blackhole`. Older cores keep `blackhole`, because they would ignore the rule and let the traffic through.
+- A new Reality inbound starts with `www.nvidia.com`; `www.microsoft.com` and `www.apple.com` are no longer suggested. Existing inbounds are not changed.
+
+### Fixed
+- Giving the subscriptions a port that an inbound or another program already used was accepted, and the panel then could not start at all. Such a port is now refused, in the panel and in the CLI.
+
 ## [2.15.0] - 2026-12-25
 
 ### Added

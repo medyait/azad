@@ -36,7 +36,7 @@ func TestNoAccessLogWithRealTraffic(t *testing.T) {
 	defer m.stopLocked()
 	cf := filepath.Join(t.TempDir(), "c.json")
 	_ = os.WriteFile(cf, []byte(`{"inbounds":[{"listen":"127.0.0.1","port":20472,"protocol":"dokodemo-door","settings":{"address":"visited-site.example","port":80,"network":"tcp"}}],
-	"outbounds":[{"protocol":"vmess","settings":{"vnext":[{"address":"127.0.0.1","port":20471,"users":[{"id":"`+uuid+`","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`), 0o600)
+	"outbounds":[{"protocol":"vmess","settings":{"address":"127.0.0.1","port":20471,"id":"`+uuid+`","security":"auto"},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`), 0o600)
 	c := exec.Command(bin, "run", "-c", cf)
 	if err := c.Start(); err != nil {
 		t.Fatal(err)

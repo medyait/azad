@@ -95,10 +95,13 @@ func (m *Manager) AssetDir() string {
 
 // CheckAssets runs `xray run -test` on a minimal config that uses the ad list, with dir as the asset folder.
 func (m *Manager) CheckAssets(dir string) error {
-	cfg := `{"outbounds":[{"protocol":"freedom","tag":"direct"},{"protocol":"blackhole","tag":"block"}],` +
-		`"routing":{"rules":[{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}]}}`
+	cfg, err := withBlockOutbound([]byte(`{"outbounds":[{"protocol":"freedom","tag":"direct"},{"tag":"block"}],`+
+		`"routing":{"rules":[{"type":"field","domain":["geosite:category-ads-all"],"outboundTag":"block"}]}}`), m.Version())
+	if err != nil {
+		return err
+	}
 	f := filepath.Join(dir, "check.json")
-	if err := os.WriteFile(f, []byte(cfg), 0o600); err != nil {
+	if err := os.WriteFile(f, cfg, 0o600); err != nil {
 		return err
 	}
 	defer os.Remove(f)
@@ -175,8 +178,17 @@ func streamSettings(i store.Inbound, cert, key string) (map[string]any, error) {
 	return st, nil
 }
 
-// BuildConfig renders the full Xray config from the database, applying the optional ad blocker.
+// BuildConfig renders the full Xray config from the database, applying the optional ad blocker, in the form the
+// installed core understands.
 func (m *Manager) BuildConfig() ([]byte, error) {
+	b, err := m.buildConfig()
+	if err != nil {
+		return nil, err
+	}
+	return withBlockOutbound(b, m.Version())
+}
+
+func (m *Manager) buildConfig() ([]byte, error) {
 	b, err := m.buildBase()
 	if err == nil && m.St.Setting("block_ir") == "1" {
 		b, err = withBlockIR(b)

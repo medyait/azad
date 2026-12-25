@@ -272,6 +272,8 @@ func TestLongConfigListIsSplit(t *testing.T) {
 	}
 	r.tap(555, "cfg:"+strconv.FormatInt(first.ID, 10), 1)
 	n, links := 0, 0
+	r.tg.mu.Lock() // the fake server may still be writing
+	defer r.tg.mu.Unlock()
 	for _, c := range r.tg.calls {
 		if c.Method == "sendMessage" && chatOf(c) == 555 && strings.Contains(text(c), "vless://") {
 			n++

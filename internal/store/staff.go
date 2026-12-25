@@ -275,7 +275,8 @@ func Aggregate(rs []SNIReport, dismissed map[string]bool) []SNICandidate {
 		}
 		a := m[r.Domain]
 		if a == nil {
-			a = &acc{c: SNICandidate{Domain: r.Domain, Usable: -1}, testers: map[string]bool{}, nets: map[string]bool{}}
+			// the lists start empty, not nil: the panel reads them as arrays, and nil would arrive as null
+			a = &acc{c: SNICandidate{Domain: r.Domain, Usable: -1, Testers: []string{}, Networks: []string{}}, testers: map[string]bool{}, nets: map[string]bool{}}
 			m[r.Domain] = a
 		}
 		a.c.Tests++

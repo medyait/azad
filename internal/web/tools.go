@@ -68,6 +68,7 @@ func (s *Server) freePort(prefer []int, node int64) int {
 	if node == 0 {
 		used[s.St.SettingInt("web_port", 2053)] = true
 		used[s.St.SettingInt("sub_port", 2083)] = true
+		used[AlsoPort(s.St)] = true
 	}
 	if all, err := s.St.Inbounds(); err == nil {
 		for _, i := range all {
@@ -96,11 +97,14 @@ func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
 	reserved := []int{10085}
 	if node == 0 {
 		reserved = append(reserved, s.St.SettingInt("web_port", 2053), s.St.SettingInt("sub_port", 2083))
+		if p := AlsoPort(s.St); p > 0 {
+			reserved = append(reserved, p)
+		}
 	}
 	writeJSON(w, 200, map[string]any{
 		"tls":      node == 0 && s.Svc.SubTLSEnabled(),
 		"domain":   s.Svc.SubHost(),
-		"dest":     "www.microsoft.com:443",
+		"dest":     scan.DefaultTarget + ":443",
 		"ports":    map[string]int{"reality": s.freePort([]int{443, 8443, 2096, 2087}, node), "tls": s.freePort([]int{443, 8443, 2096, 2087}, node)},
 		"reserved": reserved,
 	})
@@ -134,7 +138,7 @@ func (s *Server) realityScan(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if len(targets) == 0 {
-			fail(w, 400, errors.New("enter a site to scan, like www.microsoft.com"))
+			fail(w, 400, errors.New("enter a site to scan, like www.nvidia.com"))
 			return
 		}
 		if len(targets) > 12 {

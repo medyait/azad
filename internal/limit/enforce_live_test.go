@@ -113,7 +113,7 @@ func (r *rig) app(socks, port int, deviceB bool) int {
 	if deviceB {
 		addr, through = "127.0.0.1", `"sendThrough":"127.0.0.2",`
 	}
-	c := fmt.Sprintf(`{"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"socks"}],"outbounds":[{%s"protocol":"vmess","settings":{"vnext":[{"address":"%s","port":%d,"users":[{"id":"%s","security":"auto"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`, socks, through, addr, port, uid)
+	c := fmt.Sprintf(`{"inbounds":[{"listen":"127.0.0.1","port":%d,"protocol":"socks"}],"outbounds":[{%s"protocol":"vmess","settings":{"address":"%s","port":%d,"id":"%s","security":"auto"},"streamSettings":{"network":"ws","wsSettings":{"path":"/x"}}}]}`, socks, through, addr, port, uid)
 	cp := filepath.Join(r.dir, fmt.Sprintf("c%d.json", socks))
 	_ = os.WriteFile(cp, []byte(c), 0o600)
 	r.run(r.m.Bin, "run", "-c", cp)

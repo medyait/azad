@@ -18,7 +18,7 @@ SERVICE=azad
 # Public keys that may sign a release (the same as internal/release/release.pub). Empty: checksum only.
 RELEASE_KEYS=""
 
-VERSION=latest XRAY_VERSION=latest DOMAIN="" SUB_DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
+VERSION=latest XRAY_VERSION=v26.12.22 DOMAIN="" SUB_DOMAIN="" EMAIL="" PORT="" SUB_PORT="" SUB_PATH="" USERNAME="" PASSWORD=""
 BOT_TOKEN="" ADMIN_IDS="" RESTORE="" UPDATE=0 NO_SSL=0 CF_TOKEN="${CF_TOKEN:-}"
 NODE_PANEL="" NODE_TOKEN="" NODE_INSECURE=0 REMOVE_NODE=0
 
@@ -36,7 +36,7 @@ usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; cat <<'U'
 
 Options:
   --version TAG        panel release tag (default: latest)
-  --xray-version TAG   Xray-core tag (default: latest)
+  --xray-version TAG   Xray-core tag, or "latest" (default: v26.12.22, the release this version of Azad was tested with)
   --domain NAME        domain for the panel (enables Let's Encrypt SSL; DNS must already point here)
   --email ADDR         e-mail for Let's Encrypt
   --port N             admin panel port (default: 2053)
@@ -455,6 +455,8 @@ if command -v ufw >/dev/null && grep -q "Status: active" <<<"$(ufw status 2>/dev
   P=$(ctl setting -show | awk -F': *' '/^panel port/ {print $2}')
   SP=$(ctl setting -show | awk -F': *' '/^subscription port/ {print $2}')
   ufw allow "$P/tcp" >/dev/null || true; ufw allow "$SP/tcp" >/dev/null || true; ufw allow 80/tcp >/dev/null || true; ufw allow 443/tcp >/dev/null || true
+  SA=$(ctl setting -show | awk -F': *' '/^second sub port/ {print $2}')
+  if [[ "$SA" =~ ^[0-9]+$ ]]; then ufw allow "$SA/tcp" >/dev/null || true; fi
 fi
 
 # ---- SSL ----
@@ -493,5 +495,7 @@ echo
 [ "$EXISTING" -eq 0 ] || ylw "Existing data found in $DATA_DIR: your login and settings were kept."
 [ -z "$RESTORE" ] || ylw "Restored settings keep the old domain/IP in links. If this server has a new address run: azad setting -domain NEW_DOMAIN_OR_IP"
 P=$(ctl setting -show | awk -F': *' '/^panel port/ {print $2}'); SP=$(ctl setting -show | awk -F': *' '/^subscription port/ {print $2}')
+SA=$(ctl setting -show | awk -F': *' '/^second sub port/ {print $2}')
+if [[ "$SA" =~ ^[0-9]+$ ]]; then ylw "Also open TCP $SA (second subscription port)."; fi
 ylw "Open TCP ports $P (admin panel), $SP (user subscriptions), 80 (SSL issue/renew), and each Xray inbound port in your firewall / AWS Security Group."
 ylw "Manage with:  azad   (interactive menu)   ·   Problems? run:  azad doctor"
