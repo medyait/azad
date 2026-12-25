@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.13.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.14.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -108,7 +108,15 @@ guess that needs a real measurement first.
 - Still open: flags not seen in a real v2rayNG; which of the suggested names actually work from inside Iran is only
   known after a real test there. Iranian SNI only makes sense with a relay server inside Iran, which is not built.
 
-## Planned for 2.14
+## Done in 2.14: device limit that really cuts, guides and themes
+
+- The limit wins over WARP, closes open connections, counts a customer once per server and says when it cannot
+  work. Hiddify guides, inbound picked by name, eight themes.
+- Still open: **each server counts on its own**, so a limit of 1 allows one device per server. A shared count needs
+  the panel to collect addresses from every node all the time and hand the decision back. Not tested with real
+  phones; the Hiddify steps come from its own documentation and were not tried in the app.
+
+## Planned for 2.15
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

@@ -3,7 +3,9 @@
 package limit
 
 import (
+	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"azad/internal/xray"
@@ -14,25 +16,30 @@ type fake struct {
 	pid    int
 	rules  map[xray.SrcBan]bool
 	adds   int
+	cut    []string
+	fail   error
+	noCut  error
 }
 
 func newFake() *fake {
 	return &fake{online: map[string][]xray.OnlineIP{}, pid: 1, rules: map[xray.SrcBan]bool{}}
 }
-func (f *fake) OnlineIPs() (map[string][]xray.OnlineIP, error) { return f.online, nil }
+func (f *fake) OnlineIPs() (map[string][]xray.OnlineIP, error) { return f.online, f.fail }
 func (f *fake) Pid() int                                       { return f.pid }
-func (f *fake) AddBans(b []xray.SrcBan) error {
+func (f *fake) SetBans(b []xray.SrcBan) error {
+	old := f.rules
+	f.rules = map[xray.SrcBan]bool{}
 	for _, x := range b {
+		if !old[x] {
+			f.adds++
+		}
 		f.rules[x] = true
-		f.adds++
 	}
 	return nil
 }
-func (f *fake) RemoveBans(b []xray.SrcBan) error {
-	for _, x := range b {
-		delete(f.rules, x)
-	}
-	return nil
+func (f *fake) CutSources(s []string) (int, error) {
+	f.cut = append(f.cut, s...)
+	return len(s), f.noCut
 }
 func (f *fake) set(email string, ips ...string) {
 	var l []xray.OnlineIP
@@ -205,5 +212,35 @@ func TestOnBlockIsCalledOncePerNewBlock(t *testing.T) {
 	case e := <-got:
 		t.Fatalf("second call for the same blocks: %q", e)
 	default:
+	}
+}
+
+// Only the connections of a newly blocked address are closed, once; a core that cannot say who is connected is
+// reported instead of looking like a limit that is being enforced.
+func TestCutsOnlyNewBlocksAndSaysWhenItCannotEnforce(t *testing.T) {
+	f := newFake()
+	l := New(f)
+	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3")
+	l.Tick(100, two)
+	l.Tick(110, two)
+	if !reflect.DeepEqual(f.cut, []string{"3.3.3.3"}) {
+		t.Fatalf("cut: %v", f.cut)
+	}
+	f.fail = errors.New("unknown command -all")
+	l.Tick(120, two)
+	if !strings.Contains(l.Problem(), "no device limit is enforced") {
+		t.Fatalf("problem: %q", l.Problem())
+	}
+	f.fail = nil
+	l.Tick(130, two)
+	if l.Problem() != "" {
+		t.Fatalf("problem stayed: %q", l.Problem())
+	}
+	// a new block whose open connections cannot be closed is said out loud too
+	f.noCut = errors.New("operation not permitted")
+	f.set("a@x", "1.1.1.1", "2.2.2.2", "3.3.3.3", "4.4.4.4")
+	l.Tick(140, two)
+	if !strings.Contains(l.Problem(), "open ones cannot be closed") {
+		t.Fatalf("problem: %q", l.Problem())
 	}
 }

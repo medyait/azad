@@ -50,11 +50,12 @@ func TestMenuTariffsAndGuides(t *testing.T) {
 		t.Error("an empty renew list says nothing")
 	}
 	r.tap(555, "help", 4)
-	if hm := r.markup(555, "دستگاه شما چیست"); !strings.Contains(hm, "tut:android") || !strings.Contains(hm, "tut:ios") || !strings.Contains(hm, "tut:windows") || !strings.Contains(hm, "tut:other") {
+	if hm := r.markup(555, "دستگاه شما چیست"); !strings.Contains(hm, "tut:android") || !strings.Contains(hm, "tut:ios") || !strings.Contains(hm, "tut:windows") || !strings.Contains(hm, "tut:other") ||
+		!strings.Contains(hm, "tut:hiddify_android") || !strings.Contains(hm, "tut:hiddify_ios") || !strings.Contains(hm, "tut:hiddify_windows") {
 		t.Errorf("guides: %s", hm)
 	}
 	r.tap(555, "tut:android", 5)
-	if r.sent(555, "v2rayNG") != 1 {
+	if r.sent(555, "v2rayNG") != 2 { // the button that names the app, then the guide itself
 		t.Error("no built-in guide")
 	}
 	_ = r.st.SetSetting("tut_ios", "متن خودم <b>x</b> & y")

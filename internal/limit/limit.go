@@ -33,8 +33,8 @@ const (
 // Core is the part of the Xray manager the limiter needs.
 type Core interface {
 	OnlineIPs() (map[string][]xray.OnlineIP, error)
-	AddBans([]xray.SrcBan) error
-	RemoveBans([]xray.SrcBan) error
+	SetBans([]xray.SrcBan) error // the complete set in force
+	CutSources([]string) (int, error)
 	Pid() int
 }
 
@@ -53,8 +53,10 @@ type Limiter struct {
 	// were installed for it. The caller decides how often a person may be told.
 	OnBlock func(email string)
 
-	imu  sync.Mutex // guards info only, so the panel never waits for a slow xray call
-	info map[string]Info
+	imu     sync.Mutex // guards info and problem only, so the panel never waits for a slow xray call
+	info    map[string]Info
+	problem string // why the limit is not being enforced this round, for the panel
+	uncut   string // why open connections could not be closed; stays until a later close works
 
 	mu      sync.Mutex
 	slots   map[string]map[string]*slot // email → address → slot
@@ -214,8 +216,38 @@ func sortedKeys[V any](m map[string]V, less func(a, b string) bool) []string {
 	return ks
 }
 
-// Tick runs one round against the core.
-func (l *Limiter) Tick(now int64, limits map[string]int) {
+// Problem says why the limit is not (fully) enforced right now, or "".
+func (l *Limiter) Problem() string {
+	if l == nil {
+		return ""
+	}
+	l.imu.Lock()
+	defer l.imu.Unlock()
+	if l.problem != "" {
+		return l.problem
+	}
+	return l.uncut
+}
+
+func (l *Limiter) report(p string) { l.note(&l.problem, p) }
+
+func (l *Limiter) note(field *string, p string) {
+	l.imu.Lock()
+	changed := *field != p
+	*field = p
+	l.imu.Unlock()
+	if changed && p != "" {
+		log.Printf("limit: %s", p)
+	}
+}
+
+// Tick runs one round against the core, counting every email on its own.
+func (l *Limiter) Tick(now int64, limits map[string]int) { l.TickPeople(now, limits, nil) }
+
+// TickPeople runs one round against the core. person maps an email to the customer it belongs to: one customer
+// on several locations has one row (and one email) per location, and the limit is for the customer, not per row.
+// An email that is not in person is a customer of its own.
+func (l *Limiter) TickPeople(now int64, limits map[string]int, person map[string]string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	limited := false
@@ -226,13 +258,18 @@ func (l *Limiter) Tick(now int64, limits map[string]int) {
 	}
 	if !limited && len(l.applied) == 0 {
 		l.setInfo(map[string]Info{})
+		l.report("")
+		l.note(&l.uncut, "")
 		return
 	}
 	var online map[string][]xray.OnlineIP
 	if limited {
 		o, err := l.X.OnlineIPs()
 		if err != nil {
-			return // core is down or restarting; try again next round
+			if l.X.Pid() != 0 { // a core that is down or restarting is tried again next round
+				l.report("the core cannot list who is connected, so no device limit is enforced: " + err.Error())
+			}
+			return
 		}
 		online = o
 	}
@@ -241,42 +278,102 @@ func (l *Limiter) Tick(now int64, limits map[string]int) {
 		l.pid = p
 		l.applied = map[xray.SrcBan]bool{}
 	}
-	want := l.step(now, limits, online)
-	var add, del []xray.SrcBan
+
+	key := func(email string) string {
+		if p := person[email]; p != "" {
+			return "\x00" + p // cannot collide with an email
+		}
+		return email
+	}
+	members := map[string][]string{}
+	pl := map[string]int{}
+	po := map[string][]xray.OnlineIP{}
+	for email, lim := range limits {
+		if lim <= 0 {
+			continue
+		}
+		k := key(email)
+		members[k] = append(members[k], email)
+		if pl[k] == 0 || lim < pl[k] {
+			pl[k] = lim
+		}
+		po[k] = append(po[k], online[email]...)
+	}
+	want := map[xray.SrcBan]bool{}
+	for b := range l.step(now, pl, po) {
+		for _, email := range members[b.Email] {
+			want[xray.SrcBan{Email: email, Source: b.Source}] = true
+		}
+	}
+	l.spread(members)
+
+	var add []xray.SrcBan
+	changed := false
 	for b := range want {
 		if !l.applied[b] {
 			add = append(add, b)
 		}
 	}
 	for b := range l.applied {
-		if !want[b] {
-			del = append(del, b)
+		changed = changed || !want[b]
+	}
+	if len(add) == 0 && !changed {
+		l.report("")
+		return
+	}
+	all := make([]xray.SrcBan, 0, len(want))
+	for b := range want {
+		all = append(all, b)
+	}
+	sortBans(all)
+	if err := l.X.SetBans(all); err != nil {
+		l.report("the blocks could not be installed: " + err.Error())
+		return
+	}
+	l.applied = want
+	l.report("")
+	if len(add) == 0 {
+		return
+	}
+	sortBans(add)
+	var sources []string
+	seen, told := map[string]bool{}, map[string]bool{}
+	for _, b := range add {
+		if !seen[b.Source] {
+			seen[b.Source] = true
+			sources = append(sources, b.Source)
+		}
+		log.Printf("limit: %s is over its device limit, blocking %s", b.Email, b.Source)
+		if l.OnBlock != nil && !told[key(b.Email)] {
+			told[key(b.Email)] = true
+			go l.OnBlock(b.Email)
 		}
 	}
-	if len(del) > 0 {
-		if err := l.X.RemoveBans(del); err != nil {
-			log.Printf("limit: removing blocks: %v", err)
-		} else {
-			for _, b := range del {
-				delete(l.applied, b)
-			}
+	// the rule only refuses new connections; what the device already has open must be closed
+	if _, err := l.X.CutSources(sources); err != nil {
+		l.note(&l.uncut, "new connections are blocked, but open ones cannot be closed: "+err.Error())
+		return
+	}
+	l.note(&l.uncut, "")
+}
+
+// spread turns what step recorded per customer back into one entry per email, which is what the panel shows.
+func (l *Limiter) spread(members map[string][]string) {
+	l.imu.Lock()
+	defer l.imu.Unlock()
+	out := map[string]Info{}
+	for k, v := range l.info {
+		for _, email := range members[k] {
+			out[email] = v
 		}
 	}
-	if len(add) > 0 {
-		if err := l.X.AddBans(add); err != nil {
-			log.Printf("limit: adding blocks: %v", err)
-		} else {
-			told := map[string]bool{}
-			for _, b := range add {
-				l.applied[b] = true
-				log.Printf("limit: %s is over its device limit, blocking %s", b.Email, b.Source)
-				if l.OnBlock != nil && !told[b.Email] {
-					told[b.Email] = true
-					go l.OnBlock(b.Email)
-				}
-			}
-		}
-	}
+	l.info = out
+}
+
+func sortBans(b []xray.SrcBan) {
+	sort.Slice(b, func(i, j int) bool {
+		return b[i].Email < b[j].Email || (b[i].Email == b[j].Email && b[i].Source < b[j].Source)
+	})
 }
 
 // Run examines the online list every few seconds until ctx ends. It does nothing (not even
@@ -293,13 +390,24 @@ func (l *Limiter) Run(ctx context.Context, st *store.Store) {
 			if err != nil {
 				continue
 			}
-			limits := map[string]int{}
-			for _, c := range cs {
-				if c.IPLimit > 0 {
-					limits[c.Email] = c.IPLimit
-				}
-			}
-			l.Tick(time.Now().Unix(), limits)
+			limits, person := people(cs)
+			l.TickPeople(time.Now().Unix(), limits, person)
 		}
 	}
+}
+
+// people returns the device limit of each email and, for the rows of a customer who is on several locations,
+// which customer they are.
+func people(cs []store.Client) (map[string]int, map[string]string) {
+	limits, person := map[string]int{}, map[string]string{}
+	for _, c := range cs {
+		if c.IPLimit <= 0 {
+			continue
+		}
+		limits[c.Email] = c.IPLimit
+		if c.Shared && c.SubID != "" {
+			person[c.Email] = c.SubID
+		}
+	}
+	return limits, person
 }

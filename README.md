@@ -10,7 +10,7 @@
 
 🌐 <a id="fa"></a>**فارسی** · [English ⬇](#en)
 
-**نسخه فعلی: `v2.13.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
+**نسخه فعلی: `v2.14.0`** · تاریخ انتشار: 2026-12-25 · [یادداشت تغییرات](CHANGELOG.md)
 
 پنل مدیریت Xray شبیه x-ui با **بات فروش تلگرام یکپارچه**، بدون هیچ تبلیغ، با نصاب تک‌خطی، SSL خودکار و بکاپ/انتقال ساده.
 ساخته‌شده با Go؛ خروجی یک باینری + Xray-core. دیتابیس: SQLite (یک فایل).
@@ -78,7 +78,7 @@ scripts/sign-release.sh sign v2.9.0
 - **داشبورد:** سرعت لحظه‌ای دانلود/آپلود (کل ترافیک کاربران و کارت شبکهٔ سرور) با نمودار، و سلامت سرور: CPU، RAM، دیسک، Load، آپتایم و مصرف رم Xray (رنگ سبز/زرد/قرمز). هر ۲ ثانیه به‌روز می‌شود.
 - **صفحهٔ «آنلاین‌ها»:** همهٔ کاربرهای متصل با آی‌پی‌هایشان، زمان آخرین دیده‌شدن، سرعت ⬇/⬆، مصرف و تعداد دستگاه. (پشت CDN مثل کلادفلر، IP نمایش‌داده‌شده IP لبهٔ CDN است و محدودیت دستگاه معنی‌دار نیست.)
 - **نوع دستگاه:** پروتکل‌های Xray مدل گوشی یا نوع دستگاه را نمی‌فرستند. فقط وقتی همان آی‌پی لینک اشتراک را دانلود کرده باشد، اسم برنامه و سیستم‌عامل از User-Agent حدس زده و کنار آی‌پی نشان داده می‌شود.
-- **محدودیت دستگاه:** برای هر کاربر (و یک پیش‌فرض در تنظیمات) حداکثر آی‌پی هم‌زمان تعیین می‌شود. «دستگاه» یعنی یک آی‌پی مبدأ (آی‌پی v6 به /64 تبدیل می‌شود). آی‌پی‌های اول جا را نگه می‌دارند و آی‌پی اضافه با یک قانون routing روی هستهٔ در حال اجرا مسدود می‌شود؛ اتصالی که از قبل باز بوده تا بسته شدنش ادامه دارد. دو دستگاه پشت یک مودم یکی حساب می‌شوند و سوییچ وای‌فای/دیتا چند دقیقه یک دستگاه اضافه نشان می‌دهد.
+- **محدودیت دستگاه:** برای هر کاربر (و یک پیش‌فرض در تنظیمات) حداکثر آی‌پی هم‌زمان تعیین می‌شود. «دستگاه» یعنی یک آی‌پی مبدأ (آی‌پی v6 به /64 تبدیل می‌شود). آی‌پی‌های اول جا را نگه می‌دارند و آی‌پی اضافه حدود ۱۰ ثانیه بعد مسدود می‌شود: یک قانون routing روی هستهٔ در حال اجرا (بالاتر از WARP) و بستن اتصال‌های بازش، بدون ری‌استارت Xray. کاربر چند-لوکیشنی روی یک سرور یک‌جا شمرده می‌شود، ولی **هر سرور (اصلی و هر نود) جدا می‌شمارد**: با حد ۱ می‌شود روی سرور اصلی یک دستگاه و روی نود یک دستگاه دیگر داشت. اگر محدودیت اجرا نشود (مثلاً Xray قدیمی)، صفحهٔ «آنلاین‌ها» دلیلش را می‌نویسد. دو دستگاه پشت یک مودم یکی حساب می‌شوند، سوییچ وای‌فای/دیتا چند دقیقه یک دستگاه اضافه نشان می‌دهد، و وقتی آی‌پی مسدودشده بین چند مشتری مشترک است (اینترنت موبایل) بقیهٔ آن‌ها یک بار قطع و وصل می‌شوند. این برای پروتکل‌های روی TCP است.
 - **QR:** دکمهٔ «لینک» در لیست کاربران QR لینک اشتراک (و QR کانفیگ تکی) را نشان می‌دهد، با دکمهٔ کپی و دانلود.
 - **صفحهٔ اشتراک برای کاربر عادی:** وقتی کاربر لینک اشتراک را در مرورگر باز کند، به‌جای متن کدشده یک صفحهٔ فارسی می‌بیند: وضعیت، حجم مصرف‌شده، روز باقی‌مانده، QR، دکمهٔ کپی و دکمهٔ باز کردن مستقیم در Hiddify / v2rayNG / Streisand. برنامه‌ها همان لینک را می‌گیرند و محتوای معمولی دریافت می‌کنند (برای دیدن متن خام: `?raw=1`).
 - **بات:** بعد از تأیید پرداخت، علاوه بر لینک، **عکس QR** هم برای خریدار ارسال می‌شود؛ در «سرویس‌های من» دکمهٔ «📷 QR کد» هست.
@@ -94,7 +94,7 @@ scripts/sign-release.sh sign v2.9.0
 
 **کارت سرویس:** زمان مانده، حجم مانده، وضعیت، تاریخ پایان و لینک اشتراک، با دکمه‌های QR، دریافت کانفیگ‌ها (تک‌تک، برای برنامه‌هایی که لینک اشتراک نمی‌گیرند)، تمدید و آموزش نصب. لینک اشتراک راه اصلی است، چون تغییر سرور خودکار به مشتری می‌رسد؛ کانفیگ کپی‌شده عوض نمی‌شود. کانفیگ‌ها فقط در چت خصوصی و فقط به صاحب سرویس داده می‌شوند.
 
-**آموزش نصب:** اندروید (v2rayNG)، iOS، ویندوز (v2rayN) و سایر. متن هر کدام را در پنل → تنظیمات → ربات عوض می‌کنی؛ جعبهٔ خالی یعنی متن پیش‌فرض.
+**آموزش نصب:** اندروید (v2rayNG و Hiddify)، آیفون (Streisand و Hiddify)، ویندوز (v2rayN و Hiddify) و سایر. متن هر کدام را در پنل → تنظیمات → ربات عوض می‌کنی؛ جعبهٔ خالی یعنی متن پیش‌فرض.
 
 **اکانت تست (پیش‌فرض خاموش):** پنل → تنظیمات → ربات → «اکانت تست رایگان». پیش‌فرض: ۵۰۰ مگ، ۲۴ ساعت، حداکثر ۱۰ تا در ۲۴ ساعت برای کل ربات. هر اکانت تلگرام یک بار، و فقط کسی که قبلاً سرویس یا سفارش تأییدشده نداشته. شماره تلفن گرفته نمی‌شود. اکانت تست تمدید نمی‌شود، کاربر را مشتری حساب نمی‌کند (لینک فروشنده بعدش هم کار می‌کند) و سه روز بعد از پایان پاک می‌شود. کسی که چند اکانت تلگرام دارد می‌تواند چند بار تست بگیرد و سهمیهٔ روز را تمام کند.
 
@@ -196,6 +196,8 @@ scripts/sign-release.sh sign v2.9.0
 تأیید سفارش idempotent است (یک سفارش دو بار تحویل نمی‌شود).
 
 ### بستهٔ امنیت (از ۲٫۶٫۰)
+اینباند پیش‌فرض فروش از یک لیست با اسم اینباند انتخاب می‌شود. رنگ پنل از بالای صفحه (و صفحهٔ ورود) عوض می‌شود: تیره، کاملاً سیاه، سرمه‌ای، جنگلی، آلویی، نیمه‌روشن، روشن و کرمی؛ انتخاب در همان مرورگر می‌ماند.
+
 صفحهٔ تنظیمات چهار تب دارد: **پنل و اشتراک** (بخش «پنل مدیریت» و زیرش، با یک خط جداکننده، بخش «اشتراک (مشتری‌ها)»)، **امنیت**، **محدودیت و مسیریابی** و **ربات و اعلان**. هر تب فقط بخش خودش را نشان می‌دهد ولی دکمهٔ «ذخیره» یکی است و همهٔ تب‌ها را با هم ذخیره می‌کند (کارت امنیت دکمهٔ «اعمال» خودش را دارد). بنر امنیتی داشبورد مستقیم تب امنیت را باز می‌کند.
 همه‌اش در **تنظیمات ← امنیت** است و هیچ‌کدام اجباری نیست. بالای داشبورد (فقط برای مدیر اصلی) هم یک هشدار نشان داده می‌شود اگر چیزی نیاز به رسیدگی داشته باشد.
 
@@ -280,7 +282,7 @@ scripts/sign-release.sh sign v2.9.0
 
 🌐 <a id="en"></a>[⬆ فارسی](#fa) · **English**
 
-**Current version: `v2.13.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
+**Current version: `v2.14.0`** · released 2026-12-25 · [Changelog](CHANGELOG.md)
 
 An x-ui-style Xray panel with an **integrated Telegram sales bot**, no ads, a one-line installer, automatic SSL, and simple backup and migration.
 Written in Go; the output is one binary plus Xray-core. Database: SQLite (a single file).
@@ -347,7 +349,7 @@ The script checks that the tag on GitHub is the commit you tagged, signs, and up
 - **Dashboard:** live download/upload speed (all users' traffic and the server's network card) with a chart, and server health: CPU, RAM, disk, load, uptime and Xray's memory (green/yellow/red). Updated every 2 seconds.
 - **"Online" page:** every connected user with their IPs, last seen time, ⬇/⬆ speed, usage and device count. (Behind a CDN such as Cloudflare the IP shown is the CDN edge's, and the device limit is meaningless.)
 - **Device type:** Xray protocols do not send the phone model or device type. Only when the same IP has downloaded the subscription link, the app and operating system are guessed from the User-Agent and shown next to the IP.
-- **Device limit:** a maximum of simultaneous IPs per user (and a default in Settings). A "device" means one source IP (an IPv6 address is folded to its /64). The first IPs keep the slots, and an extra IP is blocked with a routing rule on the running core; a connection that was already open continues until it closes. Two devices behind one modem count as one, and switching between Wi-Fi and mobile data shows one extra device for a few minutes.
+- **Device limit:** a maximum of simultaneous IPs per user (and a default in Settings). A "device" means one source IP (an IPv6 address is folded to its /64). The first IPs keep the slots, and an extra IP is cut off about 10 seconds later: a routing rule on the running core (ahead of WARP) and its open connections closed, with no Xray restart. A customer with several locations on one server is counted once, but **each server (the main one and every node) counts on its own**: with a limit of 1, one device on the main server and another on a node both work. If the limit cannot be enforced (an old Xray, for example), the Online page says why. Two devices behind one modem count as one, switching between Wi-Fi and mobile data shows one extra device for a few minutes, and when the blocked IP is shared by several customers (mobile networks) the others are disconnected once and reconnect. This covers the TCP-based protocols.
 - **QR:** the "Link" button in the user list shows the QR of the subscription link (and of a single config), with copy and download buttons.
 - **Subscription page for ordinary users:** when a user opens the subscription link in a browser, instead of encoded text they see a page with status, used traffic, days left, a QR, a copy button and buttons to open directly in Hiddify / v2rayNG / Streisand. Apps fetch the same link and get the normal content (for the raw text: `?raw=1`).
 - **Bot:** after a payment is approved, a **QR image** is sent to the buyer along with the link; "My services" has a "📷 QR code" button.
@@ -363,7 +365,7 @@ The script checks that the tag on GitHub is the commit you tagged, signs, and up
 
 **Service card:** time left, traffic left, state, end date and the subscription link, with buttons for the QR, the single configs (for apps that cannot take a subscription link), renewal and the installation guide. The subscription link is the main way, because server changes reach the customer through it; a copied config never changes. Configs are given in a private chat only, and only to the owner of the service.
 
-**Installation guides:** Android (v2rayNG), iOS, Windows (v2rayN) and other. Edit each text under Panel → Settings → Bot; an empty box means the built-in text.
+**Installation guides:** Android (v2rayNG and Hiddify), iPhone (Streisand and Hiddify), Windows (v2rayN and Hiddify) and other. Edit each text under Panel → Settings → Bot; an empty box means the built-in text.
 
 **Test account (off by default):** Panel → Settings → Bot → "Free test account". Defaults: 500 MB, 24 hours, at most 10 in 24 hours for the whole bot. Once per Telegram account, and only for someone with no earlier service or approved order. No phone number is collected. A test account cannot be renewed, does not make the person a customer (a seller link still works afterwards) and is deleted three days after it ends. Someone with several Telegram accounts can test several times and use up the day's quota.
 
@@ -465,6 +467,8 @@ blocking private IPs on the Xray core (so users cannot reach AWS metadata or the
 Order approval is idempotent (an order is never delivered twice).
 
 ### The security package (since 2.6.0)
+The default sales inbound is picked from a list by name. The panel colours are changed at the top of the page (and on the sign-in page): dark, black, navy, forest, plum, dim, light and sepia; the choice stays in that browser.
+
 The settings page has four tabs: **Panel and subscription** (an "Admin panel" part and, below a thin line, a "Subscription (customers)" part), **Security**, **Limits and routing** and **Bot and notifications**. Each tab shows only its own part, but there is one Save button for all of them (the security card has its own Apply button). The dashboard's security banner opens the Security tab directly.
 All of it is under **Settings → Security**, and none of it is forced on you. The owner also gets a banner at the top of the dashboard when something needs attention.
 

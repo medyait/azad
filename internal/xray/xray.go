@@ -58,6 +58,8 @@ type Manager struct {
 	lerr   string
 	cmd    *exec.Cmd
 	done   chan struct{}
+	rules  []json.RawMessage // routing rules of the running core (guarded by mu)
+	ports  []int             // its proxy ports (guarded by mu)
 
 	logSeen atomic.Bool // the log left by an older version was looked at once
 	dirty   atomic.Bool // the running core may differ from the database (a restart that was needed failed)
@@ -477,6 +479,7 @@ func (m *Manager) startLocked(cfgPath string) error {
 	}
 	done := make(chan struct{})
 	m.cmd, m.done = cmd, done
+	m.readRunning(cfgPath)
 	m.smu.Lock()
 	m.prev = nil // a new core counts from zero
 	m.smu.Unlock()
@@ -532,6 +535,10 @@ func (m *Manager) Stop() {
 func (m *Manager) Running() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	return m.runningLocked()
+}
+
+func (m *Manager) runningLocked() bool {
 	if m.cmd == nil {
 		return false
 	}
@@ -581,10 +588,27 @@ func (m *Manager) AddUser(i store.Inbound, c store.Client) error {
 }
 
 // RemoveUser removes a client from a running inbound without restarting the core.
+// Connections the user already has open would go on working after the removal, so they are closed too.
 func (m *Manager) RemoveUser(i store.Inbound, email string) error {
 	if !m.Running() {
 		return errors.New("xray not running")
 	}
+	var from []string
+	if on, err := m.OnlineIPs(); err == nil { // read first: a removed user is no longer listed
+		for _, ip := range on[email] {
+			from = append(from, ip.IP)
+		}
+	}
+	if err := m.removeUser(i, email); err != nil {
+		return err
+	}
+	if _, err := cutSockets([]int{i.Port}, from); err != nil {
+		log.Printf("xray: %s was removed, but open connections could not be closed: %v", email, err)
+	}
+	return nil
+}
+
+func (m *Manager) removeUser(i store.Inbound, email string) error {
 	out, err := m.runCmd(10*time.Second, false, "api", "rmu", "--server="+m.APIAddr, "-tag="+Tag(i.ID), email)
 	if err != nil {
 		return fmt.Errorf("rmu: %v: %s", err, strings.TrimSpace(string(out)))

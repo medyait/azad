@@ -4,6 +4,22 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-25
+
+### Added
+- **Hiddify guides** for Android, iPhone and Windows in the bot, editable in the panel like the other guides.
+- **Eight colour themes:** dark, black, navy, forest, plum, dim, light and sepia.
+
+### Changed
+- "Default sales inbound" is picked by name from a list instead of typed as a number.
+- One customer with several locations on the same server is counted together by the device limit.
+
+### Fixed
+- **The device limit did nothing on an inbound routed through WARP**, because the WARP rule was read before the block rule.
+- **A blocked device kept its open connections**, so the limit seemed to work only after restarting Xray by hand. The same was true of users who were disabled, expired, out of traffic or deleted: their open connections are now closed.
+- An IPv6 client address could not be blocked.
+- The Online page now says so when the limit cannot be enforced, instead of failing silently.
+
 ## [2.13.0] - 2026-12-25
 
 ### Added

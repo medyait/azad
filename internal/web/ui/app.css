@@ -1,5 +1,12 @@
 :root{--bg:#0f1115;--card:#1a1d23;--card2:#22262e;--bd:#2c313b;--tx:#e6e8ec;--mut:#8b93a1;--pri:#1668dc;--pri2:#3c89e8;--ok:#49aa19;--bad:#d32029;--warn:#d89614;--r:10px}
 [data-theme=light]{--bg:#f3f5f8;--card:#fff;--card2:#f6f8fb;--bd:#dfe3ea;--tx:#1d2330;--mut:#667085;--pri:#1668dc;--pri2:#0f55b8}
+:root{color-scheme:dark}[data-theme=light]{color-scheme:light}
+[data-theme=black]{color-scheme:dark;--bg:#000000;--card:#0b0b0d;--card2:#151518;--bd:#26262b;--tx:#d9dbe0;--mut:#8b909a;--pri:#1668dc;--pri2:#4a93ee;--ok:#4fb51f;--bad:#f0484f;--warn:#dfa021}
+[data-theme=navy]{color-scheme:dark;--bg:#0a1224;--card:#111c36;--card2:#182646;--bd:#2a3d66;--tx:#e4ebfa;--mut:#99a9cc;--pri:#2a67d4;--pri2:#77aeff;--ok:#5cc22c;--bad:#ff6b70;--warn:#e8ab33}
+[data-theme=forest]{color-scheme:dark;--bg:#0b1411;--card:#12201a;--card2:#192c23;--bd:#2b4337;--tx:#e2efe8;--mut:#93afa2;--pri:#137254;--pri2:#4ccca2;--ok:#66c73a;--bad:#ff6b70;--warn:#e8ab33}
+[data-theme=plum]{color-scheme:dark;--bg:#130e1f;--card:#1d1630;--card2:#271e40;--bd:#3d3060;--tx:#ece7f8;--mut:#a99ec8;--pri:#6f42d4;--pri2:#b196f8;--ok:#5cc22c;--bad:#ff6b70;--warn:#e8ab33}
+[data-theme=dim]{color-scheme:light;--bg:#cdd2da;--card:#dee2e9;--card2:#d3d8e0;--bd:#b3bac7;--tx:#19202b;--mut:#414a5a;--pri:#1257b0;--pri2:#0b448c;--ok:#21630a;--bad:#a3121a;--warn:#754c00}
+[data-theme=sepia]{color-scheme:light;--bg:#f0e8d9;--card:#faf4e8;--card2:#f1e9da;--bd:#d9ccb3;--tx:#392e1f;--mut:#68593f;--pri:#87490f;--pri2:#733b09;--ok:#2c6a10;--bad:#a8161d;--warn:#7d5200}
 *{box-sizing:border-box}html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--tx);font:14px/1.5 Vazirmatn,Tahoma,system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -76,3 +83,5 @@ label.perm{display:flex;gap:10px;align-items:flex-start;margin:8px 0;color:var(-
 .tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--bd);margin-bottom:14px}.tabs button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:9px 14px;color:var(--mut);cursor:pointer;font:inherit}.tabs button:hover{color:var(--tx)}.tabs button.on{color:var(--tx);border-bottom-color:var(--pri2);font-weight:600}
 .hr{border:0;border-top:1px solid var(--bd);margin:20px 0}.sech{font-weight:600;font-size:15px;margin-bottom:2px}
 .tabs+[data-pane]>.card:first-child,[data-pane]>.card:first-child{margin-top:0!important}
+.theme-pick{width:auto;flex:1;min-width:0;cursor:pointer}
+.tbl td.inb-title{white-space:nowrap}

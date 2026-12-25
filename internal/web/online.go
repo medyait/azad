@@ -131,7 +131,7 @@ func (s *Server) onlineList(w http.ResponseWriter, r *http.Request) {
 	})
 	writeJSON(w, 200, map[string]any{
 		"now": time.Now().Unix(), "xrayRunning": snap.XrayRunning, "users": rows,
-		"totalIPs": totalIPs, "blocked": blockedTotal,
+		"totalIPs": totalIPs, "blocked": blockedTotal, "limitProblem": s.Limits.Problem(),
 		"defaultLimit": s.St.SettingInt("default_ip_limit", 0),
 	})
 }

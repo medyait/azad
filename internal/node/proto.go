@@ -34,6 +34,9 @@ type NodeClient struct {
 	// core that carries the connection can see which addresses are connected. Left out when 0, so a panel with
 	// no limits sends exactly the state it always did.
 	Limit int `json:"limit,omitempty"`
+	// Group is set when one customer has several rows on this node, so the limit counts them together. It is a
+	// client id and says nothing else about the customer (their subscription token never leaves the panel).
+	Group int64 `json:"group,omitempty"`
 }
 
 // State is the part of the database one node must serve right now. Only clients that may connect are in it,
@@ -122,7 +125,32 @@ func Build(st *store.Store, n store.Node, now int64) (State, error) {
 		}
 	}
 	sort.Slice(out.Clients, func(a, b int) bool { return out.Clients[a].ID < out.Clients[b].ID })
+	group(out.Clients, cs)
 	return out, nil
+}
+
+// group marks the rows that belong to one customer with a device limit. rows are sorted by id.
+func group(rows []NodeClient, all []store.Client) {
+	person := map[int64]string{}
+	for _, c := range all {
+		if c.Shared && c.SubID != "" && c.IPLimit > 0 {
+			person[c.ID] = c.SubID
+		}
+	}
+	first, many := map[string]int64{}, map[string]int{}
+	for _, r := range rows {
+		if p := person[r.ID]; p != "" {
+			if first[p] == 0 {
+				first[p] = r.ID
+			}
+			many[p]++
+		}
+	}
+	for k := range rows {
+		if p := person[rows[k].ID]; many[p] > 1 {
+			rows[k].Group = first[p]
+		}
+	}
 }
 
 // SyncReply is the answer to a sync that found a difference.

@@ -14,7 +14,7 @@ import (
 )
 
 // Real Xray: a source-IP ban for one user must block new connections from that IP, leave other
-// sources alone, and disappear again after RemoveBans.
+// sources alone, and disappear again after the ban is gone.
 func TestLiveBan(t *testing.T) {
 	bin := os.Getenv("XRAY_TEST_BIN")
 	host := nonLoopbackIP()
@@ -61,27 +61,27 @@ func TestLiveBan(t *testing.T) {
 		t.Fatal("baseline: the proxy should work before any ban")
 	}
 	other := SrcBan{Email: "ban@x", Source: "198.51.100.7"}
-	if err := m.AddBans([]SrcBan{other}); err != nil {
+	if err := m.SetBans([]SrcBan{other}); err != nil {
 		t.Fatal(err)
 	}
 	if !fetch() {
 		t.Fatal("a ban for a different source IP must not affect this connection")
 	}
 	mine := SrcBan{Email: "ban@x", Source: host}
-	if err := m.AddBans([]SrcBan{mine}); err != nil {
+	if err := m.SetBans([]SrcBan{other, mine}); err != nil {
 		t.Fatal(err)
 	}
 	if fetch() {
 		t.Fatal("ban on this source IP did not block new connections")
 	}
-	if err := m.RemoveBans([]SrcBan{mine}); err != nil {
+	if err := m.SetBans([]SrcBan{other}); err != nil {
 		t.Fatal(err)
 	}
 	if !fetch() {
-		t.Fatal("connection should work again after RemoveBans")
+		t.Fatal("connection should work again after the ban is gone")
 	}
 	// a rule for another user must not block this one
-	if err := m.AddBans([]SrcBan{{Email: "someone@else", Source: host}}); err != nil {
+	if err := m.SetBans([]SrcBan{{Email: "someone@else", Source: host}}); err != nil {
 		t.Fatal(err)
 	}
 	if !fetch() {
@@ -92,7 +92,7 @@ func TestLiveBan(t *testing.T) {
 		t.Fatalf("stats broke after rule changes: %v", err)
 	}
 	// removing a rule that is already gone must not fail
-	if err := m.RemoveBans([]SrcBan{mine}); err != nil {
+	if err := m.SetBans([]SrcBan{other}); err != nil {
 		t.Fatalf("removing an absent rule: %v", err)
 	}
 }

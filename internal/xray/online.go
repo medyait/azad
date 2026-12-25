@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -46,7 +47,8 @@ func parseOnline(out []byte) (map[string][]OnlineIP, error) {
 	for _, u := range r.Users {
 		ips := make([]OnlineIP, 0, len(u.IPs))
 		for _, i := range u.IPs {
-			ips = append(ips, OnlineIP{IP: i.IP, LastSeen: int64(i.LastSeen)})
+			// the core writes an IPv6 address in brackets, which no address parser and no routing rule accepts
+			ips = append(ips, OnlineIP{IP: strings.TrimSuffix(strings.TrimPrefix(i.IP, "["), "]"), LastSeen: int64(i.LastSeen)})
 		}
 		res[u.Email] = ips
 	}

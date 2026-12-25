@@ -291,8 +291,12 @@ func (s *Store) ReplaceNodeState(inbs []Inbound, clients []Client) error {
 		}
 	}
 	for _, c := range clients {
-		if _, err := tx.Exec(`INSERT INTO clients(id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit)
-			VALUES(?,?,?,?,0,0,0,0,1,?,0,'',0,?)`, c.ID, c.InboundID, c.Email, c.UUID, "n-"+c.Email, max(c.IPLimit, 0)); err != nil {
+		sid := "n-" + c.Email
+		if c.Shared && c.SubID != "" { // rows of one customer: the device limit counts them together
+			sid = "n-" + c.SubID
+		}
+		if _, err := tx.Exec(`INSERT INTO clients(id,inbound_id,email,uuid,total_bytes,up,down,expiry,enable,sub_id,tg_user_id,note,created_at,ip_limit,shared)
+			VALUES(?,?,?,?,0,0,0,0,1,?,0,'',0,?,?)`, c.ID, c.InboundID, c.Email, c.UUID, sid, max(c.IPLimit, 0), c.Shared); err != nil {
 			return err
 		}
 	}

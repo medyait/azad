@@ -309,6 +309,19 @@ func (a *Agent) fetch(ctx context.Context) (*SyncReply, error) {
 
 func ckey(c store.Client) string { return fmt.Sprintf("%d/%s/%s", c.InboundID, c.Email, c.UUID) }
 
+// nodeRows turns the panel's list into the rows of the node's own database. Rows the panel put in one group
+// belong to one customer, and the device limit counts them together.
+func nodeRows(in []NodeClient) []store.Client {
+	out := make([]store.Client, len(in))
+	for k, c := range in {
+		out[k] = store.Client{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Enable: true, IPLimit: max(c.Limit, 0)}
+		if c.Group > 0 {
+			out[k].Shared, out[k].SubID = true, fmt.Sprintf("g%d", c.Group)
+		}
+	}
+	return out
+}
+
 // apply makes the local core match the state. A change to the set of inbounds (or to any of their settings)
 // needs a restart; clients coming and going on unchanged inbounds are added and removed live, so connected
 // users are not cut off every time someone buys a plan.
@@ -318,10 +331,7 @@ func (a *Agent) apply(s State) error {
 		i.NodeID = 0 // on the node everything is local
 		inbs[k] = i
 	}
-	clients := make([]store.Client, len(s.Clients))
-	for k, c := range s.Clients {
-		clients[k] = store.Client{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Enable: true, IPLimit: max(c.Limit, 0)}
-	}
+	clients := nodeRows(s.Clients)
 	oldI, err := a.St.Inbounds()
 	if err != nil {
 		return err

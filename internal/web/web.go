@@ -1085,7 +1085,8 @@ var editable = []string{"server_domain", "sub_domain", "sub_cert_file", "sub_key
 	"bot_card_info", "bot_enabled", "default_inbound_id", "backup_to_bot", "backup_pass", "support_text", "adblock", "default_ip_limit",
 	"notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin", "trusted_proxies",
 	"routing_on", "routing_ir", "routing_ads", "routing_malware", "routing_direct", "routing_proxy", "routing_block", "routing_geoip", "routing_geosite", "routing_dns",
-	"trial_enabled", "trial_mb", "trial_hours", "trial_daily", "tut_android", "tut_ios", "tut_windows", "tut_other"}
+	"trial_enabled", "trial_mb", "trial_hours", "trial_daily", "tut_android", "tut_ios", "tut_windows", "tut_other",
+	"tut_hiddify_android", "tut_hiddify_ios", "tut_hiddify_windows"}
 
 // secretSettings are never sent back to the page; it only learns whether they are set ("<key>_set"). An empty value
 // in a save means "keep"; clearing one is asked for with "<key>_clear".
@@ -1096,7 +1097,8 @@ var sudoSettings = map[string]bool{"bot_token": true, "bot_admin_ids": true, "ba
 	"bot_card_info": true, // the card number customers pay to
 	// who gets free traffic, and the install guides every customer is told to follow (with download addresses)
 	"trial_enabled": true, "trial_mb": true, "trial_hours": true, "trial_daily": true,
-	"tut_android": true, "tut_ios": true, "tut_windows": true, "tut_other": true}
+	"tut_android": true, "tut_ios": true, "tut_windows": true, "tut_other": true,
+	"tut_hiddify_android": true, "tut_hiddify_ios": true, "tut_hiddify_windows": true}
 
 var needsPanelRestart = map[string]bool{"web_port": true, "sub_port": true, "sub_path": true, "web_base": true, "cert_file": true, "sub_cert_file": true, "sub_key_file": true, "key_file": true}
 
@@ -1219,7 +1221,7 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 				fail(w, 400, fmt.Errorf("%s must be a number from %d to %d", k, lo, hi))
 				return
 			}
-		case "tut_android", "tut_ios", "tut_windows", "tut_other":
+		case "tut_android", "tut_ios", "tut_windows", "tut_other", "tut_hiddify_android", "tut_hiddify_ios", "tut_hiddify_windows":
 			if utf8.RuneCountInString(v) > service.MaxTutorial {
 				fail(w, 400, fmt.Errorf("an install guide can be at most %d characters", service.MaxTutorial))
 				return
@@ -1227,6 +1229,11 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 		case "trial_enabled", "adblock", "block_ir", "notify_expiry", "notify_quota", "notify_blocked", "notify_admin", "notify_changes", "notify_audit", "tg_app_enabled", "tg_app_admin":
 			if v != "1" {
 				v = "0"
+			}
+		case "default_inbound_id":
+			if n, err := strconv.ParseInt(v, 10, 64); v != "" && (err != nil || n < 0) {
+				fail(w, 400, fmt.Errorf("the default inbound must be an inbound id, or empty"))
+				return
 			}
 		case "default_ip_limit":
 			if v == "" {
