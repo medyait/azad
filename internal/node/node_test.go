@@ -127,7 +127,7 @@ func TestSyncSendsOnlyThisNodesEligibleClientsAndWaitsForChanges(t *testing.T) {
 	}
 	var rep SyncReply
 	_ = json.Unmarshal(b, &rep)
-	if len(rep.State.Inbounds) != 1 || rep.State.Inbounds[0].Remark != "r" || len(rep.State.Clients) != 1 || rep.State.Clients[0].Email != "a@x" {
+	if len(rep.State.Inbounds) != 1 || rep.State.Inbounds[0].Remark != "r" || len(rep.State.Clients) != 1 || rep.State.Clients[0].Email != Alias(rep.State.Clients[0].ID) {
 		t.Fatalf("state: %+v", rep.State)
 	}
 	if rep.Hash != rep.State.Hash() {

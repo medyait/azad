@@ -202,9 +202,17 @@ cmd_warp_menu() {
   panel_link
 }
 
+# This output is made to be sent to somebody. Lines written before 2.19.0 can hold a customer's name and address, and
+# the panel's address has the secret path in it.
+private() {
+  sed -u -E -e 's/limit: .* is over its device limit.*/limit: (a line about one customer, removed)/' \
+    -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/[ip]/g' -e 's/([0-9a-fA-F]{1,4}:){3,}[0-9a-fA-F:]*/[ip]/g' \
+    -e 's#(https?://[^/ ]+/)[^ ]+#\1(secret path)#g' -e 's/^(.*base[^:]*:[[:space:]]*).+/\1(secret path)/' -e 's/^(username[[:space:]]*: ).*/\1(hidden)/'
+}
+
 cmd_doctor() {
   echo "== service";  systemctl is-active "$SERVICE" || true
-  echo "== recent panel log"; journalctl -u "$SERVICE" -n 25 --no-pager 2>/dev/null || true
+  echo "== recent panel log"; journalctl -u "$SERVICE" -n 25 --no-pager 2>/dev/null | private || true
   echo "== xray binary"; ls -l "$INSTALL_DIR/bin/xray" 2>&1; "$INSTALL_DIR/bin/xray" version 2>&1 | head -1 || true
   echo "== xray config test"
   if [ -f "$DATA_DIR/xray-config.json" ]; then
@@ -212,9 +220,9 @@ cmd_doctor() {
   else
     ylw "no $DATA_DIR/xray-config.json yet (the panel could not even generate/validate a config; see the log above)"
   fi
-  echo "== xray log"; tail -n 15 "$DATA_DIR/xray.log" 2>/dev/null || echo "(no xray.log: Xray was never started)"
+  echo "== xray log"; if [ -f "$DATA_DIR/xray.log" ]; then tail -n 15 "$DATA_DIR/xray.log" | private; else echo "(no xray.log: Xray was never started)"; fi
   echo "== listening ports"; ss -ltnp 2>/dev/null | grep -E 'azad|xray|:80 ' || echo "(nothing from azad/xray)"
-  echo "== settings"; "$BIN" setting -show || true
+  echo "== settings"; "$BIN" setting -show | private || true
   local d; d=$("$BIN" setting -show 2>/dev/null | awk -F': *' '/^domain/ {print $2}')
   if [ -n "$d" ] && [[ "$d" =~ [A-Za-z] ]]; then
     echo "== DNS for $d"
@@ -225,7 +233,7 @@ cmd_doctor() {
   command -v ufw >/dev/null && ufw status 2>/dev/null | head -8
   iptables -S INPUT 2>/dev/null | grep -E 'REJECT|DROP|dport (80|443)' | head -8 || true
   ylw "Port 80 also has to be open in the CLOUD firewall (AWS Security Group / provider panel) — it cannot be checked from inside the server."
-  ylw "Send this whole output when asking for help (it contains no passwords)."
+  ylw "Send this whole output when asking for help (it contains no passwords, customer names or addresses)."
 }
 
 # The new release is downloaded and checked by the azad that is already installed, and the installer that runs
@@ -353,7 +361,7 @@ draw_menu() {
 act_status()   { systemctl status "$SERVICE" --no-pager | head -12; }
 act_restart()  { need_root; systemctl restart "$SERVICE"; }
 act_stop()     { need_root; systemctl stop "$SERVICE"; }
-act_logs()     { journalctl -u "$SERVICE" -n 80 --no-pager; }
+act_logs()     { journalctl -u "$SERVICE" -n 80 --no-pager | private; }
 act_creds() {
   local u p args=()
   need_root
@@ -447,7 +455,7 @@ menu() {
 case "${1:-menu}" in
   menu) menu;;
   start|stop|restart|status|enable|disable) need_root; systemctl "$1" "$SERVICE";;
-  log|logs) journalctl -u "$SERVICE" -f;;
+  log|logs) journalctl -u "$SERVICE" -f | private;;
   setting) shift; "$BIN" setting "$@"; ylw "restart to apply port/path/cert changes: azad restart";;
   backup) shift; cmd_backup "$@";;
   restore) shift; cmd_restore "$@";;

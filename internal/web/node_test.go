@@ -314,7 +314,7 @@ func TestNodeEndToEndWithRealXray(t *testing.T) {
 	}
 	eventually(t, 10*time.Second, "the over-quota client to leave the node", func() bool {
 		cs, _ := a.St.Clients("")
-		return len(cs) == 1 && cs[0].Email == "n1"
+		return len(cs) == 1 && cs[0].Email == node.Alias(c1.ID)
 	})
 	if r3, _ := a.Counters(); r3 != r1 {
 		t.Errorf("removing a client restarted the node's core (%d -> %d)", r1, r3)

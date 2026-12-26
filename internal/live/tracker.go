@@ -252,7 +252,7 @@ func (t *Tracker) Flush(st *store.Store) {
 			continue
 		}
 		if err := st.AddUsage(email, d[0], d[1]); err != nil {
-			log.Printf("flush usage for %s: %v", email, err)
+			log.Printf("flush usage: %v", err)
 			t.mu.Lock()
 			p := t.pending[email]
 			p[0] += d[0]

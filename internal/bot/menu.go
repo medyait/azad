@@ -191,6 +191,9 @@ func (b *Bot) serviceCard(chat int64, n int, c store.Client) {
 	if c.Expiry > 0 {
 		text += "\nپایان: " + time.Unix(c.Expiry, 0).Format("2006-01-02")
 	}
+	if v := b.st.Setting("sub_announce"); v != "" {
+		text += "\n\n📢 " + html.EscapeString(v)
+	}
 	text += "\n\nلینک اشتراک (برای کپی روی آن بزنید):\n<code>" + html.EscapeString(b.svc.SubURL(c.SubID)) + "</code>"
 	b.send(chat, text, kb(rows...))
 }
@@ -252,7 +255,7 @@ func (b *Bot) trial(chat int64, from user) {
 		case errors.Is(err, service.ErrTrialFull):
 			msg = "اکانت‌های تست امروز تمام شده است؛ فردا دوباره امتحان کنید."
 		default:
-			log.Printf("trial for %d: %v", from.ID, err)
+			log.Printf("trial: %v", err)
 		}
 		b.send(chat, msg, kb(one("⬅️ منو", "menu")))
 		return

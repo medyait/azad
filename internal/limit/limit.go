@@ -338,12 +338,13 @@ func (l *Limiter) TickPeople(now int64, limits map[string]int, person map[string
 	sortBans(add)
 	var sources []string
 	seen, told := map[string]bool{}, map[string]bool{}
+	// Counts only: a name with an address says who the customer is and where. The Users page shows both.
+	log.Printf("limit: %d new block(s) for devices over a limit", len(add))
 	for _, b := range add {
 		if !seen[b.Source] {
 			seen[b.Source] = true
 			sources = append(sources, b.Source)
 		}
-		log.Printf("limit: %s is over its device limit, blocking %s", b.Email, b.Source)
 		if l.OnBlock != nil && !told[key(b.Email)] {
 			told[key(b.Email)] = true
 			go l.OnBlock(b.Email)

@@ -246,7 +246,10 @@ func TestFullFlow(t *testing.T) {
 	c, b, h = e.do("GET", "/sub/"+cl.SubID, nil, browser...)
 	mustCode(t, 200, c, b)
 	page := string(b)
-	for _, want := range []string{"Alice", brand.SloganFA, brand.SloganCKB, "everyone", "<svg", "azg", "/sub/" + cl.SubID + "/qr.png", "hiddify://import/", "v2rayng://install-sub?url=", "0.0 MB", "5.00 GB"} {
+	if strings.Contains(page, "Alice") {
+		t.Error("the note is the owner's own (for a buyer, their Telegram username) and must not be on the public page")
+	}
+	for _, want := range []string{brand.SloganFA, brand.SloganCKB, "everyone", "<svg", "azg", "/sub/" + cl.SubID + "/qr.png", "hiddify://import/", "v2rayng://install-sub?url=", "0.0 MB", "5.00 GB"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("landing page missing %q", want)
 		}

@@ -140,7 +140,7 @@ func (s *Store) EditPlaces(inbound int64, add, remove []int64, newUUID func() st
 		}
 		ch, err := setPlaces(tx, rows[0].ID, want, newUUID, now)
 		if err != nil {
-			return fmt.Errorf("%s: %w", rows[0].Email, err)
+			return ClientError{Name: rows[0].Email, Err: err}
 		}
 		out = append(out, ch)
 		return nil
@@ -205,7 +205,7 @@ func (s *Store) RemoveInbounds(ids []int64, moveTo, node int64, newUUID func() s
 			}
 			ch, err := setPlaces(tx, rows[0].ID, want, newUUID, now)
 			if err != nil {
-				return nil, fmt.Errorf("%s: %w", rows[0].Email, err)
+				return nil, ClientError{Name: rows[0].Email, Err: err}
 			}
 			out = append(out, ch)
 		}
@@ -257,6 +257,15 @@ func (s *Store) RemoveInbounds(ids []int64, moveTo, node int64, newUUID func() s
 }
 
 var uuidShape = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// ClientError says which customer a change failed for. The panel shows the name to the manager; a log must take Err.
+type ClientError struct {
+	Name string
+	Err  error
+}
+
+func (e ClientError) Error() string { return e.Name + ": " + e.Err.Error() }
+func (e ClientError) Unwrap() error { return e.Err }
 
 var numbered = regexp.MustCompile(`-([2-9]|1[0-9])$`)
 

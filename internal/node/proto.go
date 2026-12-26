@@ -127,7 +127,7 @@ func Build(st *store.Store, n store.Node, now int64) (State, error) {
 	}
 	for _, c := range cs {
 		if mine[c.InboundID] && xray.Eligible(c, now) {
-			out.Clients = append(out.Clients, NodeClient{ID: c.ID, InboundID: c.InboundID, Email: c.Email, UUID: c.UUID, Limit: max(c.IPLimit, 0)})
+			out.Clients = append(out.Clients, NodeClient{ID: c.ID, InboundID: c.InboundID, Email: Alias(c.ID), UUID: c.UUID, Limit: max(c.IPLimit, 0)})
 		}
 	}
 	sort.Slice(out.Clients, func(a, b int) bool { return out.Clients[a].ID < out.Clients[b].ID })

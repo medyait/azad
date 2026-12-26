@@ -183,7 +183,7 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)" // a deleted customer is gone from the file too
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
@@ -517,6 +517,24 @@ func (s *Store) Clients(where string, args ...any) ([]Client, error) {
 
 func (s *Store) Client(id int64) (Client, error) {
 	return scanClient(s.DB.QueryRow("SELECT "+clientCols+" FROM clients WHERE id=?", id))
+}
+
+// EmailsTaken returns every account name, in lower case.
+func (s *Store) EmailsTaken() (map[string]bool, error) {
+	rows, err := s.DB.Query("SELECT email FROM clients")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var e string
+		if err := rows.Scan(&e); err != nil {
+			return nil, err
+		}
+		out[strings.ToLower(e)] = true
+	}
+	return out, rows.Err()
 }
 
 // EmailTaken reports whether another client already has this name. Xray compares names without regard to case and

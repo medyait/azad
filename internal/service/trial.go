@@ -98,12 +98,12 @@ func (s *Service) StartTrial(tg int64, username string) (store.Client, error) {
 	}
 	if err != nil {
 		if derr := s.St.DropTrialClaim(tg); derr != nil {
-			log.Printf("trial of %d failed and its reservation stayed: %v", tg, derr)
+			log.Printf("a trial failed and its reservation stayed: %v", derr)
 		}
 		return zero, err
 	}
 	if err := s.St.SetTrialClient(tg, c.ID); err != nil {
-		log.Printf("trial of %d: %v", tg, err)
+		log.Printf("trial of client %d: %v", c.ID, err)
 	}
 	s.Record("bot", "trial.create", c.Email)
 	return c, nil
@@ -118,7 +118,7 @@ func (s *Service) PurgeTrials(now time.Time) {
 	}
 	for _, c := range cs {
 		if err := s.DeleteClient(c.ID); err != nil {
-			log.Printf("remove ended trial %s: %v", c.Email, err)
+			log.Printf("remove ended trial of client %d: %v", c.ID, err)
 		}
 	}
 }

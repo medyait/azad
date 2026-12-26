@@ -64,8 +64,12 @@ type Server struct {
 	xrayNum   string // this server's Xray version, the one nodes are offered
 	xrayAt    time.Time
 
-	lim     limiter
-	lim2fa  limiter // wrong two-factor codes from anyone: a 6-digit code must not be guessable by spreading tries over many addresses
+	lim    limiter
+	subLim limiter // subscription downloads per address
+
+	OnLogin func(ok, codeWrong bool, who, ip string) // told about every login and failed try (set by main; may be nil)
+	Report  func() int                               // sends the periodic report now, returns to how many (set by main; may be nil)
+	lim2fa  limiter                                  // wrong two-factor codes from anyone: a 6-digit code must not be guessable by spreading tries over many addresses
 	trust   trustCache
 	allow   trustCache // the panel_allow list, parsed once per change
 	pub     hitWindow  // limits on the public test-link pages
@@ -86,7 +90,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 func fail(w http.ResponseWriter, code int, err error) {
 	msg := err.Error()
 	if code >= 500 {
-		log.Printf("api error: %v", err)
+		cause := err
+		var ce store.ClientError
+		if errors.As(err, &ce) { // the page gets the customer's name, the journal does not
+			cause = ce.Err
+		}
+		log.Printf("api error: %v", cause)
 	}
 	writeJSON(w, code, map[string]string{"error": msg})
 }
@@ -248,6 +257,7 @@ func (s *Server) panelMux() http.Handler {
 	g("POST /api/security/2fa/disable", s.twoFADisable)
 	g("GET /api/settings", s.getSettings)
 	g("POST /api/settings", s.postSettings)
+	g("POST /api/report/send", s.sendReport)
 	g("POST /api/bot/test", s.testBot)
 	gs("POST /api/backup", s.backup)
 	g("POST /api/xray/restart", s.restartXray)
@@ -304,7 +314,6 @@ func (s *Server) Run(ctx context.Context) error {
 	if subPort == panelPort {
 		return fmt.Errorf("panel port and subscription port must be different")
 	}
-	base := s.panelBase()
 	// panel_bind keeps the panel on one address (127.0.0.1 behind a tunnel or reverse proxy, a VPN address).
 	// The subscription listener always serves everyone: customers must reach it.
 	bind := strings.TrimSpace(s.St.Setting("panel_bind"))
@@ -394,7 +403,8 @@ func (s *Server) Run(ctx context.Context) error {
 	if shown == "" {
 		shown = "0.0.0.0"
 	}
-	log.Printf("panel listening on %s://%s:%d%s/", map[bool]string{true: "https", false: "http"}[pcert != ""], shown, panelPort, base)
+	// The secret path stays out of the journal; `azad` in the shell shows the full address.
+	log.Printf("panel listening on %s://%s:%d", map[bool]string{true: "https", false: "http"}[pcert != ""], shown, panelPort)
 	log.Printf("subscriptions listening on %s://0.0.0.0:%d%s/{id}", map[bool]string{true: "https", false: "http"}[scert != ""], subPort, s.subPath())
 	held := []int{panelPort, subPort}
 	if alsoSrv != nil {
@@ -467,6 +477,9 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		// With two-factor login on, the right password is only the first step. The answer to a missing or wrong
 		// code says so ("need2fa") and counts against the limiter, so the code cannot be guessed.
 		if s.twoFAOn() && !s.twoFAGate(w, req.Code, ip, true) {
+			if req.Code != "" { // the password was right: somebody has it
+				s.tellLogin(false, true, req.Username, ip)
+			}
 			return
 		}
 		if auth.NeedsRehash(ownerHash) { // made with an older, cheaper setting
@@ -483,6 +496,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		s.St.NoteStaffLogin(st.ID)
 		s.St.Audit("staff:"+st.Username, "login", ip)
 	default:
+		name := ""
+		if okOwner || serr == nil {
+			name = req.Username
+		}
+		s.tellLogin(false, false, name, ip)
 		time.Sleep(500 * time.Millisecond)
 		fail(w, 401, errors.New("wrong username or password"))
 		return
@@ -491,7 +509,29 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
+	s.tellLogin(true, false, req.Username, ip)
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// tellLogin reports a login without waiting for Telegram: a slow answer must not hold the page up, nor say by its
+// time whether a name exists.
+func (s *Server) tellLogin(ok, codeWrong bool, who, ip string) {
+	if s.OnLogin != nil {
+		go s.OnLogin(ok, codeWrong, who, ip)
+	}
+}
+
+// sendReport sends the periodic report now, so the owner can see what it looks like.
+func (s *Server) sendReport(w http.ResponseWriter, r *http.Request) {
+	n := 0
+	if s.Report != nil && s.St.Setting("bot_token") != "" {
+		n = s.Report()
+	}
+	if n == 0 {
+		fail(w, 400, errors.New("no bot token or no admin is set, so there is nobody to send it to"))
+		return
+	}
+	writeJSON(w, 200, map[string]int{"sent": n})
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
@@ -1061,6 +1101,9 @@ func (s *Server) subQR(w http.ResponseWriter, r *http.Request) {
 		gone(w, r)
 		return
 	}
+	if !s.maySub(w, r) {
+		return
+	}
 	pngResponse(w, s.absSub(r, id))
 }
 
@@ -1101,39 +1144,29 @@ func (s *Server) sub(w http.ResponseWriter, r *http.Request) {
 		gone(w, r)
 		return
 	}
+	if !s.maySub(w, r) {
+		return
+	}
 	if wantsLanding(r) {
 		s.landing(w, r, cs)
 		return
 	}
 	now := time.Now().Unix()
 	s.St.NoteSubFetch(id, s.clientIP(r), r.UserAgent(), now)
-	var lines []string
-	var up, down, total, expire int64
+	var up, down int64
 	for _, c := range cs {
 		up += c.Up
 		down += c.Down
-		if !c.Shared || c.Lead {
-			total += c.TotalBytes // a shared quota is one number, not one per location
-		}
-		if c.Expiry > 0 && (expire == 0 || c.Expiry < expire) {
-			expire = c.Expiry
-		}
-		if !xray.Eligible(c, now) {
-			continue
-		}
-		inb, err := s.St.Inbound(c.InboundID)
-		if err != nil || !s.served(inb) {
-			continue
-		}
-		lines = append(lines, s.linkFor(r, inb, c))
 	}
+	u := service.UsageOf(cs)
+	body := strings.Join(s.Svc.SubLines(cs, s.hostFor(r), now), "\n")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Subscription-Userinfo", fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", up, down, total, expire))
-	w.Header().Set("Profile-Update-Interval", "12")
-	if l := s.routingLink(); l != "" {
-		w.Header().Set("Routing", l) // read by Happ and INCY; other apps ignore it
+	w.Header().Set("Subscription-Userinfo", fmt.Sprintf("upload=%d; download=%d; total=%d; expire=%d", up, down, u.Total, u.Expiry))
+	s.subHeaders(w, r, id)
+	if s.St.Setting("sub_encode") != "0" {
+		body = base64.StdEncoding.EncodeToString([]byte(body))
 	}
-	_, _ = w.Write([]byte(base64.StdEncoding.EncodeToString([]byte(strings.Join(lines, "\n")))))
+	_, _ = w.Write([]byte(body))
 }
 
 // ---------- plans & orders ----------
@@ -1278,6 +1311,7 @@ func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	for _, tt := range service.Tutorials {
 		out["tut_"+tt.Key+"_default"] = tt.Text
 	}
+	styleDefaults(s.St, out)
 	writeJSON(w, 200, out)
 }
 
@@ -1291,6 +1325,10 @@ func (s *Server) postSettings(w http.ResponseWriter, r *http.Request) {
 	irOld := s.St.Setting("block_ir") == "1"
 	routingTouched := false // true only when a routing value really changed
 	if _, err := s.checkRouting(in); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := checkStyle(in); err != nil {
 		fail(w, 400, err)
 		return
 	}

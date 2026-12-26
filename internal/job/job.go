@@ -22,7 +22,7 @@ import (
 	"azad/internal/xray"
 )
 
-func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Manager, b *bot.Bot, tr *live.Tracker, nt *notify.Notifier, dir string) {
+func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Manager, b *bot.Bot, tr *live.Tracker, nt *notify.Notifier, dir, version string) {
 	tick := time.NewTicker(15 * time.Second)
 	bak := time.NewTicker(24 * time.Hour)
 	adb := time.NewTicker(30 * time.Minute)
@@ -32,6 +32,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 	warned := false
 	started := time.Now()
 	var syncTry syncState
+	seen := watch{mon: notify.Monitor{N: nt}}
 	for {
 		select {
 		case <-ctx.Done():
@@ -43,6 +44,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 			svc.PurgeTrials(time.Now())
 			nt.Scan(time.Now())
 			watchNodes(st, nt, started, time.Now())
+			seen.tick(st, xm, tr, nt, dir, version, time.Now())
 			xm.TrimLog()
 			if xm.Running() && xm.Dirty() {
 				reconcile(xm, nt, &syncTry)
@@ -71,7 +73,7 @@ func Run(ctx context.Context, st *store.Store, svc *service.Service, xm *xray.Ma
 
 const (
 	nodeQuiet = 60  // seconds without a word after which a node counts as gone (it reports every 10)
-	nodeGrace = 180 // how long a node must stay broken before the admins hear of it
+	nodeGrace = 180 // seconds after a panel start in which a silent node is not judged yet
 )
 
 // watchNodes tells the admins when a node stays unreachable or without its core, and when it is back. One
@@ -82,6 +84,7 @@ func watchNodes(st *store.Store, nt *notify.Notifier, started, now time.Time) {
 		return
 	}
 	t := now.Unix()
+	grace := int64(notify.NodeGrace(st) / time.Second)
 	for _, n := range ns {
 		if !n.Enable || n.LastSeen == 0 { // switched off on purpose, or never installed
 			if n.DownSince != 0 {
@@ -111,7 +114,7 @@ func watchNodes(st *store.Store, nt *notify.Notifier, started, now time.Time) {
 			}
 		}
 		told := n.DownTold
-		if !told && t-since >= nodeGrace {
+		if !told && t-since >= grace {
 			what := "با پنل در ارتباط نیست"
 			if !offline {
 				what = "وصل است ولی Xray روی آن کار نمی‌کند"
@@ -187,7 +190,7 @@ func enforce(st *store.Store, svc *service.Service) {
 		}
 		off, err := svc.DisableClient(c)
 		if err != nil {
-			log.Printf("disable %s: %v", c.Email, err)
+			log.Printf("disable client %d: %v", c.ID, err)
 		}
 		if !off {
 			continue

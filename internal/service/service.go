@@ -675,16 +675,21 @@ func (s *Service) ApproveOrder(id int64) (store.Client, error) {
 		if err != nil {
 			return revert(err)
 		}
-		base := fmt.Sprintf("tg%d-%s", o.TgUserID, auth.RandString(5))
+		name := s.buyerName(o.TgUsername) // may ask Telegram, so not under the lock
+		s.rows.Lock()                     // two orders of one person approved together must not reach for the same name
+		defer s.rows.Unlock()
+		names, err := s.freeNames(name, len(locs))
+		if err != nil {
+			return revert(err)
+		}
 		var made []store.Client
 		for n, inb := range locs {
 			g := store.Client{
-				InboundID: inb.ID, Email: base, Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername,
+				InboundID: inb.ID, Email: names[n], Enable: true, TgUserID: o.TgUserID, Note: o.TgUsername,
 				TotalBytes: plan.TotalGB << 30, Expiry: expiry, IPLimit: s.St.SettingInt("default_ip_limit", 0),
 				Shared: len(locs) > 1,
 			}
 			if n > 0 {
-				g.Email = fmt.Sprintf("%s-%d", base, n+1)
 				g.SubID = made[0].SubID // one subscription lists every location
 			}
 			if err := s.CreateClient(&g); err != nil {

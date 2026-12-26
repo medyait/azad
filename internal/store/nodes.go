@@ -271,6 +271,16 @@ func (s *Store) ApplyNodeStats(nodeID, seq int64, deltas map[string][2]int64) (l
 
 // ReplaceNodeState is for the agent: its small database holds exactly what the panel last sent. IDs are kept,
 // because the core's inbound tags are built from them.
+// Scrub rewrites the database file, so nothing that was deleted earlier can still be read out of it.
+func (s *Store) Scrub() error {
+	for _, q := range []string{"VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"} {
+		if _, err := s.DB.Exec(q); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) ReplaceNodeState(inbs []Inbound, clients []Client) error {
 	tx, err := s.DB.Begin()
 	if err != nil {

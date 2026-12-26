@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.18.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.19.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -146,7 +146,13 @@ The panel froze on the SNI test page (a list sent as `null`), and one failing pa
 - Unsaved changes are shown in Settings.
 - Not planned for now: a tunnel into Iran and a reverse VPN.
 
-## Planned for 2.19
+## Done in 2.19: identity, reports, and what the subscription says
+
+- No customer name, address or Telegram number in logs, config names, the public page or on nodes.
+- Buyers' accounts named after their Telegram username; alerts and a periodic report to the managers; a Subscription tab.
+- Still open: Happ, Hiddify and INCY show the title, message and links according to their own documentation; not seen in a real app. The WARP alert covers this server's WARP, not a node's. "Heavy use" counts from the panel's start on the first day. Happ's encrypted links are not built: the local method is marked deprecated by Happ, and the current one sends the customer's secret link to Happ's server.
+
+## Planned for 2.20
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).

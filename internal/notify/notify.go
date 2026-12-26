@@ -47,7 +47,8 @@ type Notifier struct {
 	Out    Sender
 	Admins func() []int64
 
-	mu sync.Mutex
+	mu     sync.Mutex
+	logins loginWatch
 }
 
 // enabled reports whether a notification kind is switched on. Everything is on unless set to "0".
@@ -132,7 +133,7 @@ func (n *Notifier) Blocked(email string, now time.Time) {
 
 // Admin sends an alert to every admin. The same key is not repeated within an hour.
 func (n *Notifier) Admin(key, text string, now time.Time) {
-	if !n.enabled("notify_admin") || n.Admins == nil {
+	if ev := eventOf(key); ev != "" && !n.On(ev) || ev == "" && !n.enabled("notify_admin") || n.Admins == nil {
 		return
 	}
 	n.mu.Lock()

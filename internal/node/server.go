@@ -166,6 +166,10 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "invalid report")
 		return
 	}
+	if err := s.realNames(n.ID, &in); err != nil {
+		fail(w, http.StatusInternalServerError, "could not read the accounts")
+		return
+	}
 	now := time.Now().Unix()
 	last := n.StatsSeq
 	if in.Seq > 0 && n.Enable {

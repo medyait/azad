@@ -38,6 +38,7 @@ type landingData struct {
 	Hiddify, V2rayNG, Streisand, Routing                           template.URL
 	Logo                                                           template.HTML
 	Brand, FA, CKB, EN                                             string
+	Announce, Support                                              string
 }
 
 var landingTpl = template.Must(template.New("l").Parse(`<!doctype html>
@@ -58,9 +59,11 @@ img{width:240px;height:240px;max-width:100%;background:#fff;padding:8px;border-r
 .u{direction:ltr;word-break:break-all;font:12px ui-monospace,monospace;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;margin:8px 0}
 a.b,button{display:block;width:100%;margin-top:8px;padding:10px;border-radius:9px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;text-decoration:none;cursor:pointer}
 a.p,button.p{background:var(--pri);border-color:var(--pri);color:#fff}.h{text-align:start;font-size:13px;color:var(--mut);margin-top:14px}
+.an{white-space:pre-line;text-align:start;border:1px solid var(--bd);border-radius:9px;padding:8px 10px;margin-top:12px;font-size:14px}
 </style></head><body><div class="c">
 <div class="logo">{{.Logo}}</div><div class="brand">{{.Brand}}</div>
 <h1 style="margin-top:10px">{{.Name}}</h1><span class="tag {{.StatusClass}}">{{.Status}}</span>
+{{if .Announce}}<div class="an">📢 {{.Announce}}</div>{{end}}
 <div class="bar"><i style="width:{{.Percent}}%"></i></div>
 <div class="m">مصرف: {{.Used}} از {{.Total}} · انقضا: {{.Expiry}}</div>
 <img src="{{.QRPath}}" alt="QR">
@@ -71,6 +74,7 @@ a.p,button.p{background:var(--pri);border-color:var(--pri);color:#fff}.h{text-al
 <a class="b" href="{{.V2rayNG}}">باز کردن در v2rayNG</a>
 <a class="b" href="{{.Streisand}}">باز کردن در Streisand</a>
 {{if .Routing}}<a class="b" href="{{.Routing}}">اعمال مسیریابی (ایران مستقیم، تبلیغات بلاک) — فقط Happ</a>{{end}}
+{{if .Support}}<a class="b" href="{{.Support}}" rel="noreferrer">پشتیبانی</a>{{end}}
 <div class="h">راهنما: برنامه را نصب کنید، گزینهٔ «افزودن اشتراک / Subscription» را بزنید و QR یا لینک بالا را وارد کنید.</div>
 <div class="slg"><b>{{.FA}}</b><br><b>{{.CKB}}</b><br><span dir="ltr">{{.EN}}</span></div>
 </div>
@@ -99,9 +103,11 @@ func (s *Server) landing(w http.ResponseWriter, r *http.Request, cs []store.Clie
 	}
 	d := landingData{Brand: brand.Name, FA: brand.SloganFA, CKB: brand.SloganCKB, EN: brand.SloganEN, Logo: template.HTML(brand.LogoSVG),
 		Name: "سرویس شما", Status: "فعال", StatusClass: "ok", Used: humanBytes(used), Total: "نامحدود", Expiry: "نامحدود"}
-	if n := cs[0].Note; n != "" {
-		d.Name = n
+	// Not the note or the account name: for a buyer that is their Telegram username, and this page is shown around.
+	if t := s.St.Setting("sub_title"); t != "" {
+		d.Name = t
 	}
+	d.Announce, d.Support = s.St.Setting("sub_announce"), s.St.Setting("sub_support_url")
 	if !active {
 		d.Status, d.StatusClass = "غیرفعال یا تمام‌شده", "bad"
 		if cs[0].InboundID == 0 && xray.Eligible(cs[0], now) { // only a user with no location has a row without one

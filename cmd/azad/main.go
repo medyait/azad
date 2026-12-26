@@ -26,6 +26,7 @@ import (
 	"azad/internal/node"
 	"azad/internal/notify"
 	"azad/internal/release"
+	"azad/internal/safelog"
 	"azad/internal/service"
 	"azad/internal/store"
 	"azad/internal/web"
@@ -151,6 +152,7 @@ func fileOK(p string) bool {
 
 func run(dir string) {
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
+	log.SetOutput(safelog.New(os.Stderr))
 	st := mustOpen(dir)
 	defer st.Close()
 	ensureDefaults(st, true)
@@ -173,7 +175,7 @@ func run(dir string) {
 	}
 	go bt.Run(ctx)
 	go tr.Run(ctx)
-	go job.Run(ctx, st, svc, xm, bt, tr, nt, dir)
+	go job.Run(ctx, st, svc, xm, bt, tr, nt, dir, version)
 	lm := limit.New(xm)
 	svc.Changed = func(b, a store.Client, reset bool) { nt.Changed(b, a, reset, time.Now()) }
 	svc.Removed = nt.Removed
@@ -181,7 +183,12 @@ func run(dir string) {
 	go lm.Run(ctx, st)
 
 	srv := &web.Server{St: st, Svc: svc, X: xm, Live: tr, Limits: lm, Version: version, Exit: stop}
-	log.Printf("Azad %s by %s (designed by %s) — %s — %s — open %s", version, brand.Company, brand.Author, brand.Website, brand.SloganEN, panelURL(st))
+	srv.OnLogin = func(ok, codeWrong bool, who, ip string) { nt.Login(ok, codeWrong, who, ip, time.Now()) }
+	srv.Report = func() int {
+		now := time.Now()
+		return nt.SendReport(job.BuildReport(st, xm, tr, dir, version, now), now)
+	}
+	log.Printf("Azad %s by %s (designed by %s) — %s — %s", version, brand.Company, brand.Author, brand.Website, brand.SloganEN)
 	if err := srv.Run(ctx); err != nil {
 		log.Printf("web server: %v", err)
 	}
@@ -378,6 +385,7 @@ func nodeCmd(dir string, args []string) {
 	insecure := fs.Bool("insecure", env("AZAD_NODE_INSECURE", "") == "1", "allow a plain http:// panel address")
 	_ = fs.Parse(args)
 	log.SetFlags(log.LstdFlags | log.Lmsgprefix)
+	log.SetOutput(safelog.New(os.Stderr))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		log.Fatalf("node: %v", err)
 	}
@@ -390,7 +398,7 @@ func nodeCmd(dir string, args []string) {
 	defer a.St.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	log.Printf("Azad node %s — panel %s", version, a.Panel)
+	log.Printf("Azad node %s", version) // not the panel address: it carries the secret path
 	if err := a.Run(ctx); errors.Is(err, node.ErrRestartForUpdate) {
 		// the new binary is in place; a normal exit is enough, the service unit restarts it (Restart=always)
 		log.Printf("node: updated, exiting so the service starts the new version")

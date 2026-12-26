@@ -200,7 +200,7 @@ func (b *Bot) bindAdmin(chat int64, from *user) {
 		return
 	}
 	if b.svc.BindAdmin(from.ID, from.Username) {
-		log.Printf("admin @%s bound to id %d", from.Username, from.ID)
+		log.Printf("an admin given by @username is now stored by id")
 		b.send(chat, "✅ شما به‌عنوان ادمین ثبت شدید. شناسه‌ی عددی شما (<code>"+strconv.FormatInt(from.ID, 10)+"</code>) به‌جای @"+html.EscapeString(from.Username)+" در تنظیمات ذخیره شد؛ از این به بعد سفارش‌ها و هشدارها به همین چت می‌آید.", nil)
 	}
 }

@@ -896,6 +896,65 @@ function DefInbound({value,onChange}){
     <option value="">${t('defInbAuto')}</option>${(l||[]).map(i=>html`<option key=${i.id} value=${String(i.id)}>${inbName(i,nodes)}${i.enable?'':' ('+t('ndOff')+')'}</option>`)}</select>
     <div class="sub" style="margin-top:3px">${t('defInbHint')}</div></div>`;
 }
+Object.assign(D.fa,{setTabSub:'اشتراک',setTabLim:'محدودیت‌ها',subInfoT:'اسم کانفیگ‌ها و وضعیت',subInfoD:'چیزی که مشتری توی لیست سرورهای برنامه‌ش می‌بینه. بعد از ذخیره، با آپدیت بعدی اشتراک عوض میشه.',subRemark:'قالب اسم کانفیگ',subRemarkHint:'روی هر مورد بزن تا اضافه بشه. بخش‌ها رو با | جدا کن. اگه خالی باشه، اسم اینباند میاد. حجم و روزِ مانده فقط روی کانفیگ اول میاد.',subPrev:'نمونه',tkINBOUND:'اسم اینباند',tkNODE:'اسم نود',tkFLAG:'پرچم',tkEMAIL:'اسم اکانت',tkTRAFFIC_LEFT:'حجم مانده',tkTRAFFIC_USED:'مصرف‌شده',tkTRAFFIC_TOTAL:'کل حجم',tkDAYS_LEFT:'روز مانده',tkEXPIRE_DATE:'تاریخ پایان',subShowId:'اسم اکانت توی اسم کانفیگ بیاد',subShowIdHint:'پیشنهاد: خاموش. برای خریدارهای بات، اسم اکانت همون یوزرنیم تلگرامه و با هر اسکرین‌شات لو میره.',subInfo:'خط وضعیت بالای لیست',subInfoHint:'اولین مورد لیست، حجم و روزِ مانده رو نشون میده و قابل اتصال نیست. وقتی سرویس تمام بشه، به‌جای لیست خالی، دلیلش دیده میشه.',subTplExp:'متن وقتی زمان تمام شده',subTplDep:'متن وقتی حجم تمام شده',subEncode:'کدگذاری Base64',subEncodeHint:'بیشتر برنامه‌ها همین رو انتظار دارن. فقط اگه برنامه‌ای مشکل داشت خاموشش کن.',subInterval:'فاصله‌ی آپدیت خودکار (ساعت)',subIntervalHint:'۱ تا ۱۶۸. اگه مشتری توی برنامه خودش عدد دیگه‌ای گذاشته باشه، همون مهمه.',subLimOn:'محدود کردن تعداد دریافت اشتراک',subLimHint:'برای هر آی‌پی. اینترنت همراه یک آی‌پی رو بین چند نفر پخش می‌کنه، پس عدد رو خیلی کم نذار.',subRpm:'درخواست در دقیقه',subProfT:'پروفایل',subProfD:'برنامه‌هایی مثل Happ، Hiddify و INCY این‌ها رو کنار اشتراک نشون میدن. بقیه نادیده می‌گیرن.',subTitle:'اسم سرویس',subTitleHint:'حداکثر ۲۵ حرف. تیتر صفحه‌ی اشتراک هم هست.',subSupport:'لینک پشتیبانی',subUrlHint:'https یا یوزرنیم تلگرام، مثل @zagrosnet_support',subPage:'لینک صفحه‌ی سرویس',subPageNone:'هیچ‌کدام',subPageSub:'صفحه‌ی اشتراک خود مشتری',subPageCustom:'آدرس دلخواه',subPageUrl:'آدرس دلخواه',subAnn:'پیام به مشتری',subAnnHint:'حداکثر ۲۰۰ حرف. توی برنامه (اگه پشتیبانی کنه)، صفحه‌ی اشتراک و کارت سرویس بات دیده میشه.',subAnnIran:'متن آماده: سایت‌های ایرانی',subAnnIranText:'سایت‌های ایرانی با این سرویس باز نمیشن و این خطا نیست. برای باز کردنشون VPN رو خاموش کن.',happT:'Happ',happD:'این سه مورد فقط روی برنامه‌ی Happ اثر دارن و Happ بدون Provider ID قبولشون نمی‌کنه. شناسه رو باید از happ-proxy.com بگیری.',happHide:'مخفی کردن تنظیمات سرور از مشتری',happNoLim:'حالت No-Limit (آزمایشی)',tgNameT:'اسم اکانت خریدارهای بات',tgNameOn:'اسم اکانت از یوزرنیم تلگرام ساخته بشه',tgNameSuf:'متن بعد از +',tgNameHint:'خالی یعنی یوزرنیم خود بات. نمونه: ',tgNameNote:'فقط توی پنل دیده میشه. خرید دوم همون نفر عدد می‌گیره و کسی که یوزرنیم نداره اسم تصادفی. اسم اکانت‌های قبلی عوض نمیشه.',evT:'گزارش و هشدار به مدیر',evD:'به تلگرام مدیرهایی میره که بالا وارد کردی.',repEvery:'گزارش دوره‌ای',repOff:'خاموش',repHourly:'هر ساعت',rep12:'هر ۱۲ ساعت',repDaily:'هر روز',repWeekly:'هر هفته (شنبه)',repHour:'ساعت ارسال',repClock:'ساعت الان سرور',repNow:'ارسال گزارش همین الان',repSent:'گزارش فرستاده شد',repNote:'گزارش فقط عدد داره و اسم هیچ مشتری‌ای توش نیست.',evOut:'خروجی WARP',evDown:'قطع شد',evUp:'دوباره وصل شد',evXray:'هسته‌ی Xray',evCrash:'خاموش شد یا بالا نیامد',evNodes:'نودها',evAfter:'بعد از چند دقیقه قطعی',evClients:'کاربرها',evTraffic:'مصرف زیاد در یک روز',evGb:'گیگابایت',evSys:'سرور',evCpu:'پردازنده بالای',evMem:'حافظه بالای',evSec:'امنیت',evLogin:'ورود به پنل (موفق و ناموفق)',evPanel:'پنل',evFault:'خطای بکاپ یا اعمال تنظیمات',sNotify:'پیام به مشتری‌ها'});
+Object.assign(D.en,{setTabSub:'Subscription',setTabLim:'Limits',subInfoT:'Config names and status',subInfoD:'What customers see in their app\'s server list. It changes with their next subscription update.',subRemark:'Config name template',subRemarkHint:'Click an item to add it. Separate parts with |. Empty means the inbound name. Traffic and days left appear on the first config only.',subPrev:'Preview',tkINBOUND:'Inbound name',tkNODE:'Node name',tkFLAG:'Flag',tkEMAIL:'Account name',tkTRAFFIC_LEFT:'Traffic left',tkTRAFFIC_USED:'Traffic used',tkTRAFFIC_TOTAL:'Total traffic',tkDAYS_LEFT:'Days left',tkEXPIRE_DATE:'End date',subShowId:'Show the account name in config names',subShowIdHint:'Better left off. For people who bought in the bot the account name is their Telegram username, and every screenshot would show it.',subInfo:'Status line at the top of the list',subInfoHint:'The first entry shows traffic and days left and cannot be connected to. When the service ends, customers see why instead of an empty list.',subTplExp:'Text when the time has run out',subTplDep:'Text when the traffic has run out',subEncode:'Base64 encoding',subEncodeHint:'Most apps expect it. Switch it off only if an app has trouble.',subInterval:'Automatic update every (hours)',subIntervalHint:'1 to 168. A number the customer set in the app wins.',subLimOn:'Limit subscription downloads',subLimHint:'Per IP address. Mobile networks share one address between many people, so do not set it too low.',subRpm:'Requests per minute',subProfT:'Profile',subProfD:'Apps such as Happ, Hiddify and INCY show these next to the subscription. Others ignore them.',subTitle:'Service name',subTitleHint:'At most 25 characters. Also the title of the subscription page.',subSupport:'Support link',subUrlHint:'https, or a Telegram name such as @zagrosnet_support',subPage:'Service page link',subPageNone:'None',subPageSub:'The customer\'s own subscription page',subPageCustom:'Custom address',subPageUrl:'Custom address',subAnn:'Message to customers',subAnnHint:'At most 200 characters. Shown in the app (if it supports it), on the subscription page and in the bot\'s service card.',subAnnIran:'Ready text: Iranian sites',subAnnIranText:'Iranian sites do not open with this service. That is not a fault. Turn the VPN off to open them.',happT:'Happ',happD:'These work in the Happ app only, and Happ refuses them without a Provider ID, which you get from happ-proxy.com.',happHide:'Hide server settings from the customer',happNoLim:'No-Limit mode (beta)',tgNameT:'Account names of bot buyers',tgNameOn:'Name accounts after the Telegram username',tgNameSuf:'Text after +',tgNameHint:'Empty means the bot\'s own username. Example: ',tgNameNote:'Shown in the panel only. A second purchase gets a number, and someone without a username gets a random name. Existing accounts keep their names.',evT:'Reports and alerts to managers',evD:'Sent to the Telegram accounts entered above.',repEvery:'Periodic report',repOff:'Off',repHourly:'Every hour',rep12:'Every 12 hours',repDaily:'Every day',repWeekly:'Every week (Saturday)',repHour:'Send at',repClock:'Server time now',repNow:'Send a report now',repSent:'Report sent',repNote:'The report has numbers only, no customer names.',evOut:'WARP outbound',evDown:'Down',evUp:'Up again',evXray:'Xray core',evCrash:'Stopped or did not start',evNodes:'Nodes',evAfter:'After this many minutes down',evClients:'Users',evTraffic:'High use in one day',evGb:'GB',evSys:'Server',evCpu:'CPU above',evMem:'Memory above',evSec:'Security',evLogin:'Panel logins (successful and failed)',evPanel:'Panel',evFault:'Backup or settings failed',sNotify:'Messages to customers'});
+SKEYS.push('sub_encode','sub_remark','sub_show_id','sub_info','sub_tpl_expired','sub_tpl_depleted','sub_interval','sub_limit_on','sub_limit_rpm','sub_title','sub_support_url','sub_page','sub_page_url','sub_announce','happ_provider','happ_hide','happ_nolimit','tg_name_on','tg_name_suffix',
+  'report_every','report_hour','ev_xray','ev_node_down','ev_node_up','node_down_min','ev_out_down','ev_out_up','ev_traffic','traffic_gb','ev_cpu','cpu_pct','ev_mem','mem_pct','ev_login');
+const TOKENS=['INBOUND','NODE','FLAG','TRAFFIC_LEFT','TRAFFIC_USED','TRAFFIC_TOTAL','DAYS_LEFT','EXPIRE_DATE','EMAIL'];
+// the same rule as the server: a part with a token that has nothing to say is left out
+function tplPreview(tpl,showId,flag){
+  const v={INBOUND:'Germany',NODE:'',FLAG:'🇩🇪',TRAFFIC_LEFT:'41.60GB',TRAFFIC_USED:'8.40GB',TRAFFIC_TOTAL:'50.00GB',DAYS_LEFT:'12',EXPIRE_DATE:'2026-09-01',EMAIL:showId?'reza':''};
+  const out=tpl.split('|').map(p=>{let drop=false;const x=p.replace(/\{\{([^{}]*)\}\}/g,(_,k)=>{if(!v[k])drop=true;return v[k]||''});return drop||!x.trim()?null:x}).filter(x=>x!==null).join('|').trim()||'Germany';
+  return (!flag||tpl.includes('{{FLAG}}')?'':'🇩🇪 ')+out;
+}
+const SwRow=({s,set,k,label,hint})=>html`<div style="margin:10px 0"><div class="row"><${Switch} on=${s[k]==='1'} onClick=${()=>set(k,s[k]==='1'?'0':'1')}/><span id=${'l-'+k}>${label}</span></div>${hint&&html`<div class="sub" style="margin-top:3px">${hint}</div>`}</div>`;
+function SubStyle({s,set,F}){
+  const add=(k,tk)=>set(k,(s[k]||'')+'{{'+tk+'}}');
+  const showId=s.sub_show_id==='1';
+  const Tpl=(k,label,hint,def,tokens)=>html`<div style="margin:10px 0"><label for=${'tpl-'+k}>${label}</label><input id=${'tpl-'+k} dir="auto" maxlength="200" value=${s[k]||''} placeholder=${def||''} autocomplete="off" onInput=${e=>set(k,e.target.value)}/>
+    <div class="row toks">${tokens.map(x=>html`<button type="button" class="btn ghost" key=${x} data-tok=${x} onClick=${()=>add(k,x)}>${t('tk'+x)}</button>`)}</div>
+    <div class="sub">${t('subPrev')}: <bdi class="prev">${tplPreview(s[k]||def||'{{INBOUND}}',showId,k==='sub_remark')}</bdi></div>${hint&&html`<div class="sub" style="margin-top:3px">${hint}</div>`}</div>`;
+  return html`<div class="card" id="subname-card"><div class="sech">${t('subInfoT')}</div><div class="sub" style="margin-bottom:10px">${t('subInfoD')}</div>
+    ${Tpl('sub_remark',t('subRemark'),t('subRemarkHint'),'',TOKENS)}
+    <${SwRow} s=${s} set=${set} k="sub_show_id" label=${t('subShowId')} hint=${t('subShowIdHint')}/>
+    <${SwRow} s=${s} set=${set} k="sub_info" label=${t('subInfo')} hint=${t('subInfoHint')}/>
+    ${s.sub_info==='1'&&html`<div>${Tpl('sub_tpl_expired',t('subTplExp'),'',s.sub_tpl_expired_default,['EXPIRE_DATE'])}${Tpl('sub_tpl_depleted',t('subTplDep'),'',s.sub_tpl_depleted_default,['TRAFFIC_USED','TRAFFIC_TOTAL'])}</div>`}
+    <hr class="hr"/>
+    <div class="fgrid">${F('sub_interval',t('subInterval'),{type:'number',ltr:1,hint:t('subIntervalHint')})}</div>
+    <${SwRow} s=${s} set=${set} k="sub_encode" label=${t('subEncode')} hint=${t('subEncodeHint')}/>
+    <${SwRow} s=${s} set=${set} k="sub_limit_on" label=${t('subLimOn')} hint=${t('subLimHint')}/>
+    ${s.sub_limit_on==='1'&&html`<div class="fgrid">${F('sub_limit_rpm',t('subRpm'),{type:'number',ltr:1})}</div>`}</div>
+  <div class="card" id="subprof-card"><div class="sech">${t('subProfT')}</div><div class="sub" style="margin-bottom:10px">${t('subProfD')}</div>
+    <div class="fgrid">${F('sub_title',t('subTitle'),{hint:t('subTitleHint')})}${F('sub_support_url',t('subSupport'),{ltr:1,hint:t('subUrlHint')})}
+      <div><label for="sub-page">${t('subPage')}</label><select id="sub-page" value=${s.sub_page||''} onChange=${e=>set('sub_page',e.target.value)}><option value="">${t('subPageNone')}</option><option value="sub">${t('subPageSub')}</option><option value="custom">${t('subPageCustom')}</option></select></div>
+      ${s.sub_page==='custom'?F('sub_page_url',t('subPageUrl'),{ltr:1,hint:t('subUrlHint')}):html`<span></span>`}</div>
+    <div style="margin-top:8px"><label for="sub-ann">${t('subAnn')}</label><textarea id="sub-ann" dir="auto" rows="3" maxlength="200" value=${s.sub_announce||''} onInput=${e=>set('sub_announce',e.target.value)}></textarea>
+      <div class="row" style="margin-top:4px"><button type="button" class="btn" id="ann-iran" onClick=${()=>set('sub_announce',D.fa.subAnnIranText)}>${t('subAnnIran')}</button><span class="sub">${[...(s.sub_announce||'')].length}/200</span></div>
+      <div class="sub" style="margin-top:3px">${t('subAnnHint')}</div></div></div>
+  <div class="card" id="happ-card"><div class="sech">${t('happT')}</div><div class="sub" style="margin-bottom:10px">${t('happD')}</div>
+    <div class="fgrid">${F('happ_provider','Provider ID',{ltr:1})}</div>
+    ${s.happ_provider&&html`<div><${SwRow} s=${s} set=${set} k="happ_hide" label=${t('happHide')}/><${SwRow} s=${s} set=${set} k="happ_nolimit" label=${t('happNoLim')}/></div>`}</div>`;
+}
+function EventCard({s,set,F}){
+  const [busy,setBusy]=useState(false);
+  const now=async()=>{setBusy(true);try{await api('report/send','POST',{});toast(t('repSent'),'ok')}catch{}setBusy(false)};
+  const Box=(title,rows)=>html`<div class="evbox"><div class="evh">${title}</div>${rows}</div>`;
+  const Ev=(k,label,num,unit)=>html`<div class="evr"><label class="row"><input type="checkbox" id=${'c-'+k} checked=${s[k]==='1'} onChange=${()=>set(k,s[k]==='1'?'0':'1')}/><span>${label}</span></label>
+    ${num&&s[k]==='1'&&html`<div class="row evn"><input type="number" class="ltr" aria-label=${label} id=${'n-'+num} value=${s[num]||''} onInput=${e=>set(num,e.target.value)}/><span class="sub">${unit}</span></div>`}</div>`;
+  return html`<div class="card" style="margin-top:12px" id="event-card"><div class="k" style="margin-bottom:6px">${t('evT')}</div><div class="sub" style="margin-bottom:10px">${t('evD')}</div>
+    <div class="fgrid"><div><label for="rep-every">${t('repEvery')}</label><select id="rep-every" value=${s.report_every} onChange=${e=>set('report_every',e.target.value)}>${[['off','repOff'],['hourly','repHourly'],['12h','rep12'],['daily','repDaily'],['weekly','repWeekly']].map(([v,l])=>html`<option key=${v} value=${v}>${t(l)}</option>`)}</select></div>
+      ${['12h','daily','weekly'].includes(s.report_every)?html`<div><label for="rep-hour">${t('repHour')}</label><select id="rep-hour" value=${String(s.report_hour)} onChange=${e=>set('report_hour',e.target.value)}>${Array.from({length:24},(_,h)=>html`<option key=${h} value=${String(h)}>${String(h).padStart(2,'0')}:00</option>`)}</select>
+        <div class="sub" style="margin-top:3px">${t('repClock')}: <bdi class="ltr">${s.server_time||''}</bdi></div></div>`:html`<span></span>`}</div>
+    <div class="row" style="margin:6px 0"><button type="button" class="btn" id="rep-now" disabled=${busy} onClick=${now}>${t('repNow')}</button><span class="sub">${t('repNote')}</span></div>
+    <div class="evgrid">
+      ${Box(t('evOut'),[Ev('ev_out_down',t('evDown')),Ev('ev_out_up',t('evUp'))])}
+      ${Box(t('evXray'),Ev('ev_xray',t('evCrash')))}
+      ${Box(t('evNodes'),[Ev('ev_node_down',t('evDown'),'node_down_min',t('evAfter')),Ev('ev_node_up',t('evUp'))])}
+      ${Box(t('evClients'),Ev('ev_traffic',t('evTraffic'),'traffic_gb',t('evGb')))}
+      ${Box(t('evSys'),[Ev('ev_cpu',t('evCpu'),'cpu_pct','%'),Ev('ev_mem',t('evMem'),'mem_pct','%')])}
+      ${Box(t('evSec'),Ev('ev_login',t('evLogin')))}
+      ${Box(t('evPanel'),Ev('notify_admin',t('evFault')))}</div></div>`;
+}
 const SETTAB={v:'gen'};
 function SettingsPage(){
   const [tab,setTabS]=useState(SETTAB.v),[s,setS]=useState(null),[orig,setOrig]=useState(null),[pw,setPw]=useState(''),[busy,setBusy]=useState(false),[tr,setTr]=useState(null);
@@ -931,7 +990,7 @@ function SettingsPage(){
     }catch{}
     setBusy(false);
   };
-  const TABS=[['gen','setTabGen'],['sec','setTabSec'],['lim','setTabLim'],['bot','setTabBot']];
+  const TABS=[['gen','setTabGen'],['sec','setTabSec'],['sub','setTabSub'],['lim','setTabLim'],['bot','setTabBot']];
   return html`<div class="tabs" role="tablist">${TABS.map(([id,l])=>html`<button key=${id} id=${'settab-'+id} role="tab" aria-selected=${tab===id} class=${tab===id?'on':''} onClick=${()=>setTab(id)}>${t(l)}</button>`)}</div>
   <div ...${pane('gen')}>
   <div class="card" id="admin-card"><div class="sech">${t('setAdminT')}</div><div class="sub" style="margin-bottom:10px">${t('setAdminD')}</div><div class="fgrid">
@@ -954,6 +1013,8 @@ function SettingsPage(){
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sLimits')}</div>
     <div class="fgrid">${F('default_ip_limit',t('defLimit'),{type:'number',ltr:1,hint:t('defLimitHint')})}</div>
     <div style="margin-top:10px">${T('trusted_proxies',t('trusted'),2)}<div class="sub" style="margin-top:3px">${t('trustedHint')}</div></div></div>
+  </div>
+  <div ...${pane('sub')}><${SubStyle} s=${s} set=${set} F=${F}/>
   <div class="card" style="margin-top:12px" id="routing-card"><div class="k" style="margin-bottom:6px">${t('sRoute')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.routing_on==='1'} onClick=${()=>set('routing_on',s.routing_on==='1'?'0':'1')}/>${t('routeOn')}</div>
     ${s.routing_on==='1'&&html`<div>
@@ -974,6 +1035,11 @@ function SettingsPage(){
     <div class="row" style="margin-bottom:8px"><button class="btn" disabled=${busy||dirtyBot} onClick=${testBot}>${t('adminTest')}</button>${dirtyBot&&html`<span class="sub">${t('adminTestSave')}</span>`}</div>
     ${tr&&html`<${BotTest} r=${tr}/>`}
     ${T('bot_card_info',t('cardInfo'),3)}${T('support_text',t('support'),2)}</div>
+  <div class="card" style="margin-top:12px" id="tgname-card"><div class="k" style="margin-bottom:6px">${t('tgNameT')}</div>
+    <${SwRow} s=${s} set=${set} k="tg_name_on" label=${t('tgNameOn')}/>
+    ${s.tg_name_on==='1'&&html`<div class="fgrid">${F('tg_name_suffix',t('tgNameSuf'),{ltr:1,hint:html`${t('tgNameHint')}<bdi class="ltr" id="tgname-ex">reza+${(s.tg_name_suffix||'').replace(/^[@+]+/,'')||s.bot_name||'ZagrosNet_bot'}</bdi>`})}</div>`}
+    <div class="sub" style="margin-top:6px">${t('tgNameNote')}</div></div>
+  <${EventCard} s=${s} set=${set} F=${F}/>
   <div class="card" style="margin-top:12px" id="trial-card"><div class="k" style="margin-bottom:6px">${t('sTrial')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.trial_enabled==='1'} onClick=${()=>set('trial_enabled',s.trial_enabled==='1'?'0':'1')}/>${t('trialOn')}</div>
     ${s.trial_enabled==='1'&&html`<div class="fgrid">${F('trial_mb',t('trialMB'),{type:'number',ltr:1})}${F('trial_hours',t('trialHours'),{type:'number',ltr:1})}${F('trial_daily',t('trialDaily'),{type:'number',ltr:1})}</div>`}
@@ -984,7 +1050,7 @@ function SettingsPage(){
       <textarea dir="auto" rows="8" maxlength="3500" id=${'tut-'+k} value=${s['tut_'+k]||''} placeholder=${s['tut_'+k+'_default']||''} onInput=${e=>set('tut_'+k,e.target.value)}></textarea>
       <div class="row" style="margin-top:4px"><button class="btn" onClick=${()=>set('tut_'+k,s['tut_'+k+'_default']||'')}>${t('tutEdit')}</button>${s['tut_'+k]?html`<button class="btn" onClick=${()=>set('tut_'+k,'')}>${t('tutReset')}</button>`:null}</div></details>`)}</div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sNotify')}</div>
-    ${[['notify_expiry','nExpiry'],['notify_quota','nQuota'],['notify_blocked','nBlocked'],['notify_admin','nAdmin'],['notify_changes','nChanges']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}
+    ${[['notify_expiry','nExpiry'],['notify_quota','nQuota'],['notify_blocked','nBlocked'],['notify_changes','nChanges']].map(([k,l])=>html`<div class="row" style="margin:8px 0"><${Switch} on=${s[k]!=='0'} onClick=${()=>set(k,s[k]==='0'?'1':'0')}/>${t(l)}</div>`)}
     <div class="row" style="margin:8px 0"><${Switch} on=${s.notify_audit==='1'} onClick=${()=>set('notify_audit',s.notify_audit==='1'?'0':'1')}/>${t('nAudit')}</div></div>
   <div class="card" style="margin-top:12px"><div class="k" style="margin-bottom:6px">${t('sApp')}</div>
     <div class="row" style="margin:8px 0"><${Switch} on=${s.tg_app_enabled!=='0'} onClick=${()=>set('tg_app_enabled',s.tg_app_enabled==='0'?'1':'0')}/>${t('appOn')}</div>

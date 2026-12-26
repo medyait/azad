@@ -133,7 +133,8 @@ scripts/sign-release.sh sign v2.9.0
 
 ## اعلان‌ها و مینی‌اپ تلگرام
 - **اعلان به مشتری** (فقط سرویس‌هایی که از راه بات خریده شده‌اند و ID تلگرام دارند): هشدار ۳ روز و ۱ روز مانده به پایان (با دکمهٔ تمدید)، هشدار ۸۰٪ حجم، و پیام وقتی دستگاه اضافه بلاک شد (حداکثر ساعتی یکبار). هر اعلان یک‌بار ارسال می‌شود و با تمدید یا ریست مصرف دوباره فعال می‌شود.
-- **اعلان به ادمین:** از کار افتادن Xray، ری‌استارت ناموفق، شکست بکاپ (حداکثر ساعتی یکبار برای هر مورد).
+- **گزارش و هشدار به مدیر (از ۲٫۱۹٫۰):** تنظیمات ← ربات و اعلان. گزارش دوره‌ای (هر ساعت، ۱۲ ساعت، روز یا هفته، به وقت سرور) و هشدارهایی که هرکدام کلید جدا دارند: خاموش شدن Xray، قطع و وصل نود (بعد از چند دقیقه)، جواب ندادن WARP، پردازنده و حافظهٔ بالا، مصرف زیاد یک کاربر در یک روز، ورود به پنل، و خطای بکاپ. گزارش دوره‌ای فقط عدد دارد. هشدار مصرف زیاد اسم اکانت را هم می‌نویسد.
+- **اسم اکانت خریدارهای بات (از ۲٫۱۹٫۰):** یوزرنیم تلگرام + اسم بات، مثل `reza+ZagrosNet_bot`. فقط در پنل دیده می‌شود. در اسم کانفیگ مشتری نمی‌آید، مگر خودت روشنش کنی.
 - **گزارش تغییرها:** وقتی مدیر حجم، انقضا، فعال/غیرفعال، محدودیت دستگاه یا مصرف سرویس را تغییر می‌دهد (یا سرویس را حذف می‌کند)، مشتری پیام تلگرام می‌گیرد. اگر «گزارش برای ادمین‌ها» روشن باشد، همین فهرست برای ادمین‌ها هم می‌رود.
 - **اتصال ادمین:** در تنظیمات آیدی عددی یا `@username` بگذارید (عدد را با `/id` در بات بگیرید). هر ادمین باید یک بار در بات Start بزند. دکمهٔ «تست اتصال ادمین‌ها» دلیل واقعی خطا را نشان می‌دهد. `@username` با اولین پیام آن اکانت به بات به آیدی عددی تبدیل می‌شود.
 - هر دسته در پنل → تنظیمات قابل خاموش‌کردن است.
@@ -153,8 +154,14 @@ scripts/sign-release.sh sign v2.9.0
 - **تست با VPN یا از خارج ایران** ثبت می‌شود و با برچسب «خارج از ایران» دیده می‌شود، ولی در رتبه‌بندی حساب نمی‌شود. لینک فقط سایت‌هایی را می‌پذیرد که موقع ساخت تعیین شده، منقضی و لغو می‌شود و محدودیت تعداد دارد. لینک روی پورت اشتراک (عمومی) است و مسیر مخفی پنل را لو نمی‌دهد.
 - جدول رنج‌های IP یک عکس از زمان ساخت نسخه است. برای به‌روزرسانی: `scripts/update-iran-asn.sh`.
 
+## تنظیمات اشتراک (از ۲٫۱۹٫۰)
+- **تنظیمات ← اشتراک ← اسم کانفیگ‌ها و وضعیت:** قالب اسم با موارد آماده، مثل `{{INBOUND}}|📊{{TRAFFIC_LEFT}}|⏳{{DAYS_LEFT}}D`. حجم و روز مانده فقط روی کانفیگ اول می‌آید. «خط وضعیت بالای لیست» یک مورد غیرقابل‌اتصال اضافه می‌کند که حجم و روز مانده، یا دلیل تمام شدن سرویس را نشان می‌دهد.
+- **پروفایل:** اسم سرویس، لینک پشتیبانی، صفحهٔ سرویس و پیام به مشتری (حداکثر ۲۰۰ حرف). دکمهٔ «متن آماده: سایت‌های ایرانی» توضیح می‌دهد که چرا سایت ایرانی باز نمی‌شود. خود صفحهٔ خطای مرورگر را نمی‌شود عوض کرد: برای سایت HTTPS باید گواهی همان سایت را داشت.
+- **Happ:** مخفی کردن تنظیمات سرور و حالت No-Limit فقط با Provider ID (از happ-proxy.com) کار می‌کند.
+- نمایش این‌ها در برنامه‌ها طبق مستندات خودشان است و روی برنامهٔ واقعی امتحان نشده.
+
 ## مسیریابی در اشتراک (ایران مستقیم، تبلیغات بلاک)
-- **تنظیمات ← مسیریابی در اشتراک.** با روشن کردنش، پنل همراه هر اشتراک یک پروفایل مسیریابی هم می‌فرستد: سایت‌ها و IPهای ایران مستقیم (بدون پراکسی)، تبلیغات و بدافزار/فیشینگ بلاک. سه لیست دلخواه هم دارد (مستقیم، همیشه از پراکسی، بلاک) و آدرس فایل‌های geo و DNS داخلی قابل‌تغییر است.
+- **تنظیمات ← اشتراک ← مسیریابی در اشتراک.** با روشن کردنش، پنل همراه هر اشتراک یک پروفایل مسیریابی هم می‌فرستد: سایت‌ها و IPهای ایران مستقیم (بدون پراکسی)، تبلیغات و بدافزار/فیشینگ بلاک. سه لیست دلخواه هم دارد (مستقیم، همیشه از پراکسی، بلاک) و آدرس فایل‌های geo و DNS داخلی قابل‌تغییر است.
 - **فقط Happ و INCY** این پروفایل را از هدر `routing` اشتراک می‌خوانند (طبق مستندات خودشان). Hiddify، v2rayNG، Streisand و بقیه هدر را نادیده می‌گیرند؛ برای آن‌ها کاربر باید مسیریابی را در خود برنامه تنظیم کند. بدنهٔ اشتراک هیچ تغییری نمی‌کند، پس برای برنامه‌های دیگر هیچ چیز خراب نمی‌شود.
 - در صفحهٔ اشتراکِ مرورگر هم دکمهٔ «اعمال مسیریابی» برای Happ هست.
 - فایل‌های geo (`geoip.dat`، `geosite.dat`) را خود برنامه دانلود می‌کند. آدرس پیش‌فرض از پروژهٔ Chocolate4U/Iran-v2ray-rules است؛ باید از داخل ایران باز شود. اگر باز نشد، آدرس دیگری بگذار.
@@ -192,7 +199,7 @@ scripts/sign-release.sh sign v2.9.0
 - **یک بار دستی لازم است:** عامل‌های قبل از ۲٫۵٫۰ خودشان را آپدیت نمی‌کنند و سرویسشان `/usr` را فقط‌خواندنی می‌بیند. برای هر نودِ قدیمی دستور نصب صفحهٔ نودها را یک بار دوباره اجرا کن (توکن جدید از «توکن جدید»)؛ از آن به بعد آپدیت از پنل کار می‌کند. صفحه هم همین را کنار نود می‌نویسد. این آپدیت فقط عامل را عوض می‌کند؛ Xray دکمهٔ جدا دارد.
 - **خروج از فروش (از ۲٫۹٫۰):** دکمهٔ «خروج از فروش» در صفحهٔ نودها. مشتری‌های فعلی وصل می‌مانند و تمدید هم می‌کنند؛ خرید جدید روی آن نود نمی‌رود و پلنی که آن لوکیشن را دارد فروخته نمی‌شود تا نود را برگردانی یا پلن را ویرایش کنی. سفارشی که قبلاً ثبت شده هنوز تحویل می‌شود. کنار نود تعداد کاربر فعال و آخرین تاریخ انقضا دیده می‌شود.
 - **آپدیت Xray نود (از ۲٫۹٫۰):** وقتی Xray نود با Xray همین سرور فرق داشته باشد دکمهٔ «آپدیت Xray» می‌آید. عامل همان نسخه را از GitHubِ XTLS می‌گیرد، چک‌سام و شمارهٔ نسخه را می‌سنجد و اگر هستهٔ جدید بالا نیاید قبلی را برمی‌گرداند. امضای ریلیز Azad شامل Xray نمی‌شود. عامل باید ۲٫۹٫۰ یا بالاتر باشد.
-- **هشدار قطع نود (از ۲٫۹٫۰):** اگر نودی ۳ دقیقه در دسترس نباشد یا هسته‌اش کار نکند، ادمین‌ها یک پیام تلگرام می‌گیرند و وقتی برگشت یک پیام دیگر. (هشدار مدیر باید روشن باشد.)
+- **هشدار قطع نود (از ۲٫۹٫۰):** اگر نودی ۳ دقیقه (قابل تغییر در تنظیمات) در دسترس نباشد یا هسته‌اش کار نکند، ادمین‌ها یک پیام تلگرام می‌گیرند و وقتی برگشت یک پیام دیگر. (هشدار مدیر باید روشن باشد.)
 - موقع ساختن اینباند، **سرور** را انتخاب کن (همین سرور یا یکی از نودها). اینباند را بعداً نمی‌شود به سرور دیگر برد. روی نود: Reality یا بدون امنیت (گواهی TLS ندارد). پورت اینباند را در فایروال همان سرور باز کن.
 - کاربر روی نود با اضافه‌شدن، حذف، انقضا یا تمام‌شدن حجم، حدود یک ثانیه بعد روی نود اعمال می‌شود (بدون ری‌استارت Xray نود). ترافیک هر نود دقیقاً یک بار شمرده می‌شود. لینک اشتراک آدرس نود و نام «پرچم + نام نود» را دارد.
 - **پنل باید SSL داشته باشد** (`azad ssl`): توکن و کلیدهای Reality از همین مسیر می‌روند. عامل نود بدون `https://` کار نمی‌کند، مگر با `--node-insecure` روی شبکه‌ای که به آن اعتماد داری.
@@ -210,7 +217,7 @@ scripts/sign-release.sh sign v2.9.0
 ### بستهٔ امنیت (از ۲٫۶٫۰)
 اینباند پیش‌فرض فروش از یک لیست با اسم اینباند انتخاب می‌شود. رنگ پنل از بالای صفحه (و صفحهٔ ورود) عوض می‌شود: تیره، کاملاً سیاه، سرمه‌ای، جنگلی، آلویی، نیمه‌روشن، روشن و کرمی؛ انتخاب در همان مرورگر می‌ماند.
 
-صفحهٔ تنظیمات چهار تب دارد: **پنل و اشتراک** (بخش «پنل مدیریت» و زیرش، با یک خط جداکننده، بخش «اشتراک (مشتری‌ها)»)، **امنیت**، **محدودیت و مسیریابی** و **ربات و اعلان**. هر تب فقط بخش خودش را نشان می‌دهد ولی دکمهٔ «ذخیره» یکی است و همهٔ تب‌ها را با هم ذخیره می‌کند (کارت امنیت دکمهٔ «اعمال» خودش را دارد). بنر امنیتی داشبورد مستقیم تب امنیت را باز می‌کند.
+صفحهٔ تنظیمات پنج تب دارد: **پنل و اشتراک** (بخش «پنل مدیریت» و زیرش، با یک خط جداکننده، بخش «اشتراک (مشتری‌ها)»)، **امنیت**، **اشتراک** (اسم کانفیگ‌ها، پیام به مشتری، Happ و مسیریابی)، **محدودیت‌ها** و **ربات و اعلان**. هر تب فقط بخش خودش را نشان می‌دهد ولی دکمهٔ «ذخیره» یکی است و همهٔ تب‌ها را با هم ذخیره می‌کند (کارت امنیت دکمهٔ «اعمال» خودش را دارد). بنر امنیتی داشبورد مستقیم تب امنیت را باز می‌کند.
 همه‌اش در **تنظیمات ← امنیت** است و هیچ‌کدام اجباری نیست. بالای داشبورد (فقط برای مدیر اصلی) هم یک هشدار نشان داده می‌شود اگر چیزی نیاز به رسیدگی داشته باشد.
 
 - **دامنهٔ پنل جدا از دامنهٔ اشتراک.** در «دامنهٔ اشتراک» یک دامنهٔ دیگر بگذار (مثلاً `sub.example.com`). لینک اشتراک، لینک مستقیم، QR، مینی‌اپ تلگرام و راهنمای اینباند با همین دامنه ساخته می‌شوند و دامنه یا IP پنل در هیچ چیزِ دیدنیِ مشتری نمی‌آید. گواهی: `azad ssl --domain sub.example.com --sub` (یا موقع نصب `--sub-domain`). این گواهی برای پورت اشتراک و اینباندهای TLS استفاده می‌شود و گواهی پنل فقط برای پورت پنل می‌ماند. نودها و دستور نصب نود از دامنهٔ پنل استفاده می‌کنند. پیشنهاد: دامنهٔ اشتراک را پشت Cloudflare (ابر نارنجی) بگذار و دامنهٔ پنل را بدون پروکسی نگه دار، یا اصلاً دامنه نده و پنل را فقط با IP مجاز باز کن.
@@ -416,7 +423,8 @@ A service you switched off that still has volume and time cannot be switched bac
 
 ## Notifications and the Telegram mini app
 - **Customer notices** (only for services bought through the bot that have a Telegram ID): warnings 3 days and 1 day before the end (with a renew button), a warning at 80% of the traffic, and a message when an extra device was blocked (at most once an hour). Each notice is sent once and re-armed by a renewal or a usage reset.
-- **Admin notices:** Xray stopped, a failed restart, a backup failure (at most once an hour for each).
+- **Reports and alerts to managers (since 2.19.0):** Settings → Bot and notifications. A periodic report (hourly, 12-hourly, daily or weekly, in server time) and alerts with a switch each: Xray stopped, node down (after some minutes) and up again, WARP not answering, high CPU and memory, heavy use by one user in a day, panel logins, and backup failures. The periodic report has numbers only. The heavy-use alert names the account.
+- **Account names of bot buyers (since 2.19.0):** Telegram username + the bot's name, such as `reza+ZagrosNet_bot`. Shown in the panel only. It is not in the customer's config names unless you switch that on.
 - **Change reports:** when an admin changes a service's traffic, expiry, enable/disable, device limit or usage (or deletes it), the customer gets a Telegram message. If "report to admins" is on, the same list also goes to the admins.
 - **Admin connection:** in Settings enter the numeric ID or `@username` (get the number with `/id` in the bot). Every admin must press Start in the bot once. The "Test admin connection" button shows the real reason for a failure. An `@username` becomes a numeric ID with that account's first message to the bot.
 - Each group can be turned off under Panel → Settings.
@@ -436,8 +444,14 @@ A service you switched off that still has volume and time cannot be switched bac
 - **A test through a VPN or from outside Iran** is stored and shown with an "Outside Iran" label, but is not counted in the ranking. The link accepts only the sites fixed when it was made, it expires and can be cancelled, and it has limits on how often it is used. The link is on the (public) subscription port and does not reveal the panel's secret path.
 - The table of IP ranges is a snapshot from when the version was built. To refresh it: `scripts/update-iran-asn.sh`.
 
+## Subscription settings (since 2.19.0)
+- **Settings → Subscription → Config names and status:** a name template with ready items, such as `{{INBOUND}}|📊{{TRAFFIC_LEFT}}|⏳{{DAYS_LEFT}}D`. Traffic and days left appear on the first config only. "Status line at the top of the list" adds an entry that cannot be connected to and shows what is left, or why the service has ended.
+- **Profile:** service name, support link, service page and a message to customers (at most 200 characters). The button "Ready text: Iranian sites" explains why Iranian sites do not open. The browser's own error page cannot be replaced: for an HTTPS site that takes the site's own certificate.
+- **Happ:** hiding the server settings and No-Limit mode work only with a provider ID (from happ-proxy.com).
+- How apps show these follows their own documentation and was not tried in a real app.
+
 ## Routing in the subscription (Iran direct, ads blocked)
-- **Settings → Routing in the subscription.** When on, the panel sends a routing profile with every subscription: Iranian sites and IPs go direct (no proxy), and advertising and malware/phishing are blocked. There are three custom lists (direct, always through the proxy, blocked), and the geo file addresses and the domestic DNS can be changed.
+- **Settings → Subscription → Routing in the subscription.** When on, the panel sends a routing profile with every subscription: Iranian sites and IPs go direct (no proxy), and advertising and malware/phishing are blocked. There are three custom lists (direct, always through the proxy, blocked), and the geo file addresses and the domestic DNS can be changed.
 - **Only Happ and INCY** read this profile from the subscription's `routing` header (per their own documentation). Hiddify, v2rayNG, Streisand and the rest ignore the header, so for them the user still sets routing inside the app. The subscription body is not changed, so nothing breaks for other apps.
 - The browser page of a subscription also has an "Apply routing" button for Happ.
 - The geo files (`geoip.dat`, `geosite.dat`) are downloaded by the app itself. The default address is from the Chocolate4U/Iran-v2ray-rules project and must open from inside Iran; if it does not, set another address.
@@ -475,7 +489,7 @@ Pick the country from a list in the inbound or node form. The flag opens the ser
 - **One manual step:** agents from before 2.5.0 cannot update themselves and their service sees `/usr` as read-only. Run the install command from the Nodes page once more on each old node (new token from "New token"); after that, updates work from the panel. The page says so next to the node. This update replaces the agent only; Xray has its own button.
 - **Stop selling a node (since 2.9.0):** "Stop selling" on the Nodes page. Current customers stay connected and can renew; new purchases do not go to the node, and a plan that includes it is not sold until you bring it back or edit the plan. An order already placed is still delivered. The row shows the active users left and the last end date.
 - **Update Xray on a node (since 2.9.0):** when a node's Xray differs from this server's, an "Update Xray" button appears. The agent downloads that version from XTLS on GitHub, checks the digest and the version number, and puts the old core back if the new one does not start. Azad's release signature does not cover Xray. Needs agent 2.9.0 or later.
-- **Node-down alert (since 2.9.0):** when a node is unreachable or its core is down for 3 minutes, the admins get one Telegram message, and one more when it is back. (Admin alerts must be on.)
+- **Node-down alert (since 2.9.0):** when a node is unreachable or its core is down for 3 minutes (change it in Settings), the admins get one Telegram message, and one more when it is back. (Admin alerts must be on.)
 - When creating an inbound, choose the **server** (this server or one of the nodes). An inbound cannot be moved to another server later. On a node: Reality or no security (it has no TLS certificate). Open the inbound's port in that server's firewall.
 - A user on a node is applied about a second after it is added, deleted, expires or runs out of traffic (without restarting the node's Xray). Each node's traffic is counted exactly once. The subscription link carries the node's address and a "flag + node name" remark.
 - **The panel must have SSL** (`azad ssl`): the token and the Reality keys travel this way. The node agent refuses to run without `https://`, unless you pass `--node-insecure` on a network you trust.
@@ -493,7 +507,7 @@ Order approval is idempotent (an order is never delivered twice).
 ### The security package (since 2.6.0)
 The default sales inbound is picked from a list by name. The panel colours are changed at the top of the page (and on the sign-in page): dark, black, navy, forest, plum, dim, light and sepia; the choice stays in that browser.
 
-The settings page has four tabs: **Panel and subscription** (an "Admin panel" part and, below a thin line, a "Subscription (customers)" part), **Security**, **Limits and routing** and **Bot and notifications**. Each tab shows only its own part, but there is one Save button for all of them (the security card has its own Apply button). The dashboard's security banner opens the Security tab directly.
+The settings page has five tabs: **Panel and subscription** (an "Admin panel" part and, below a thin line, a "Subscription (customers)" part), **Security**, **Subscription** (config names, message to customers, Happ and routing), **Limits** and **Bot and notifications**. Each tab shows only its own part, but there is one Save button for all of them (the security card has its own Apply button). The dashboard's security banner opens the Security tab directly.
 All of it is under **Settings → Security**, and none of it is forced on you. The owner also gets a banner at the top of the dashboard when something needs attention.
 
 - **Panel domain apart from the subscription domain.** Set a different domain as the "subscription domain" (say `sub.example.com`). Subscription links, direct links, QR codes, the Telegram mini app and the inbound form hints are built with it, so the panel's domain or IP appears in nothing a customer can see. Certificate: `azad ssl --domain sub.example.com --sub` (or `--sub-domain` at install time). It serves the subscription port and TLS inbounds; the panel certificate stays on the panel port only. Nodes and the node install command use the panel domain. Suggestion: put the subscription domain behind Cloudflare (orange cloud) and keep the panel domain unproxied, or give the panel no domain at all and open it only from allowed IPs.

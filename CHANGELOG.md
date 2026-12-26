@@ -4,6 +4,25 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-26
+
+### Security: customers' identity
+- **The system journal named customers.** The device-limit line held an account name with its address, some errors held a name or a Telegram number, and failed TLS connections held the customer's address. Names are gone from log lines and every public address is written as `[ip]`, on the panel and on nodes. The panel's secret path is no longer logged either.
+- **Config names held the buyer's Telegram number** (`main-tg123456789-ab3cd`), so any screenshot led to their profile. Configs of bot buyers now show the server's name only, unless you switch the account name on.
+- **The public subscription page** showed the account's note, which for a buyer is their Telegram username. It now shows the service name you set.
+- **Nodes no longer get account names**, only a number per account. Names from older versions are also removed from the node's database file. Update the nodes.
+- `azad doctor` and `azad logs` leave out addresses, the panel's secret path and the panel's username.
+
+### Added
+- **Accounts of bot buyers are named after their Telegram username and the shop**, for example `reza+ZagrosNet_bot`. The text after `+` can be changed. A second purchase gets a number, somebody without a username gets a random name. Existing accounts keep their names.
+- **Reports and alerts to the managers**, each with its own switch: a periodic report (hourly, 12-hourly, daily, weekly), Xray stopped, node down (after a number of minutes) and up again, WARP not answering and answering again, high CPU, high memory, heavy use by one customer in a day, and panel logins. A correct password with a wrong two-factor code is reported at once.
+- **A Subscription tab in Settings:** a template for config names, a status line with what is left, a message for services that have ended, update interval, Base64 on or off, a download limit per address, and a title, support link, web page and message for apps that show them. The message is also on the subscription page and in the bot's service card.
+- Happ: provider ID, hide server settings, No-Limit mode. Happ accepts these only with a provider ID.
+
+### Changed
+- "Routing in the subscription" moved to the new tab.
+- A manager who had switched "admin alerts" off gets none of the new ones until one is switched on. Otherwise the daily report, high CPU and login alerts are on.
+
 ## [2.18.0] - 2026-12-26
 
 ### Added

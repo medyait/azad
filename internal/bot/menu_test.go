@@ -264,7 +264,7 @@ func TestLongConfigListIsSplit(t *testing.T) {
 	if err := r.svc.CreateClient(&first); err != nil {
 		t.Fatal(err)
 	}
-	for i := 1; i < 40; i++ {
+	for i := 1; i < 80; i++ {
 		c := store.Client{InboundID: inbs[0].ID, Email: fmt.Sprintf("many-%d", i), SubID: first.SubID, Enable: true, TgUserID: 555}
 		if err := r.st.InsertClient(&c); err != nil {
 			t.Fatal(err)
@@ -283,7 +283,7 @@ func TestLongConfigListIsSplit(t *testing.T) {
 			}
 		}
 	}
-	if links != 40 || n < 2 {
+	if links != 80 || n < 2 {
 		t.Fatalf("%d links in %d messages", links, n)
 	}
 }

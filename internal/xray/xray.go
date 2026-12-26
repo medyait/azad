@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -418,6 +419,8 @@ func BuildWithWarpRoutes(inbs []store.Inbound, clients []store.Client, cert, key
 	if warpProfile != nil {
 		outbounds := cfg["outbounds"].([]any)
 		cfg["outbounds"] = append(outbounds, warpProfile.XrayOutbound("warp"))
+		// how the panel notices that WARP stopped answering (see OutboundBytes)
+		cfg["policy"].(map[string]any)["system"] = map[string]any{"statsOutboundUplink": true, "statsOutboundDownlink": true}
 		rules := cfg["routing"].(map[string]any)["rules"].([]any)
 		for _, i := range inbs {
 			if i.Enable && routes[i.ID] {
@@ -608,12 +611,12 @@ func (m *Manager) AddUser(i store.Inbound, c store.Client) error {
 	f.Close()
 	out, err := m.runCmd(10*time.Second, false, "api", "adu", "--server="+m.APIAddr, f.Name())
 	if err != nil {
-		return fmt.Errorf("adu: %v: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("adu: %v: %s", err, nameless(out, c.Email))
 	}
 	// adu exits 0 even when it fails (bad config, unknown tag, duplicate email); the only
 	// reliable success signal is its own summary line.
 	if !strings.Contains(string(out), "Added 1 user(s)") {
-		return fmt.Errorf("adu: user was not added: %s", strings.TrimSpace(string(out)))
+		return fmt.Errorf("adu: user was not added: %s", nameless(out, c.Email))
 	}
 	return nil
 }
@@ -634,15 +637,24 @@ func (m *Manager) RemoveUser(i store.Inbound, email string) error {
 		return err
 	}
 	if _, err := cutSockets([]int{i.Port}, from); err != nil {
-		log.Printf("xray: %s was removed, but open connections could not be closed: %v", email, err)
+		log.Printf("xray: a user was removed, but open connections could not be closed: %v", err)
 	}
 	return nil
+}
+
+// nameless is a command's output without the user it was about: these errors end up in the system journal.
+func nameless(out []byte, email string) string {
+	s := strings.TrimSpace(string(out))
+	if email != "" {
+		s = regexp.MustCompile("(?i)"+regexp.QuoteMeta(email)).ReplaceAllString(s, "(user)")
+	}
+	return s
 }
 
 func (m *Manager) removeUser(i store.Inbound, email string) error {
 	out, err := m.runCmd(10*time.Second, false, "api", "rmu", "--server="+m.APIAddr, "-tag="+Tag(i.ID), email)
 	if err != nil {
-		return fmt.Errorf("rmu: %v: %s", err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("rmu: %v: %s", err, nameless(out, email))
 	}
 	// rmu also exits 0 on failure. A user that is already gone is fine; an unknown inbound
 	// ("handler not found") or any other failure is not, so the caller can fall back to a restart.
@@ -653,7 +665,7 @@ func (m *Manager) removeUser(i store.Inbound, email string) error {
 	if strings.Contains(res, "not found") && !strings.Contains(res, "handler not found") {
 		return nil
 	}
-	return fmt.Errorf("rmu: user was not removed: %s", strings.TrimSpace(res))
+	return fmt.Errorf("rmu: user was not removed: %s", nameless(out, email))
 }
 
 type flex int64
@@ -750,8 +762,18 @@ func (m *Manager) finalStats() {
 }
 
 // readAbs returns the core's absolute per-user [up, down] counters.
+// OutboundBytes returns what the running core has sent and received through one outbound since it started.
+func (m *Manager) OutboundBytes(tag string) (up, down int64, err error) {
+	v, err := m.readCounters(5*time.Second, "outbound", "outbound>>>"+tag+">>>")
+	return v[tag][0], v[tag][1], err
+}
+
 func (m *Manager) readAbs(timeout time.Duration) (map[string][2]int64, error) {
-	out, err := m.runCmd(timeout, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", "user>>>")
+	return m.readCounters(timeout, "user", "user>>>")
+}
+
+func (m *Manager) readCounters(timeout time.Duration, kind, pattern string) (map[string][2]int64, error) {
+	out, err := m.runCmd(timeout, true, "api", "statsquery", "--server="+m.APIAddr, "-pattern", pattern)
 	if err != nil {
 		return nil, err
 	}
@@ -766,8 +788,8 @@ func (m *Manager) readAbs(timeout time.Duration) (map[string][2]int64, error) {
 	}
 	res := map[string][2]int64{}
 	for _, s := range r.Stat {
-		p := strings.Split(s.Name, ">>>") // user>>>EMAIL>>>traffic>>>uplink
-		if len(p) != 4 || p[0] != "user" {
+		p := strings.Split(s.Name, ">>>") // user>>>EMAIL>>>traffic>>>uplink, or outbound>>>TAG>>>...
+		if len(p) != 4 || p[0] != kind {
 			continue
 		}
 		v := res[p[1]]

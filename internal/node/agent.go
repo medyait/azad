@@ -225,7 +225,7 @@ func (a *Agent) syncLoop(ctx context.Context) {
 			if ctx.Err() != nil {
 				return
 			}
-			log.Printf("node: sync: %v", err)
+			log.Printf("node: sync: %s", a.pathless(err))
 			a.setErr(err)
 			sleepCtx(ctx, backoff)
 			if backoff *= 2; backoff > 30*time.Second {
@@ -325,6 +325,29 @@ func (a *Agent) applyAdBlock(on bool, custom string) (changed bool, err error) {
 	return true, nil
 }
 
+// pathless is an error without the panel's address: its path is secret, and the journal gets pasted into chats.
+func (a *Agent) pathless(err error) string {
+	return strings.ReplaceAll(err.Error(), a.Panel, "(panel)")
+}
+
+// scrubOnce takes the names a node was given before 2.19.0 out of its database file. Deleting a row leaves its bytes
+// in the file until something writes over them.
+func (a *Agent) scrubOnce(now []store.Client) {
+	if a.St.Setting("scrubbed") == "1" {
+		return
+	}
+	for _, c := range now {
+		if !strings.HasPrefix(c.Email, aliasPrefix) {
+			return // an older panel that still sends names
+		}
+	}
+	if err := a.St.Scrub(); err != nil {
+		log.Printf("node: rewriting the database: %v", err)
+		return
+	}
+	_ = a.St.SetSetting("scrubbed", "1")
+}
+
 func ckey(c store.Client) string { return fmt.Sprintf("%d/%s/%s", c.InboundID, c.Email, c.UUID) }
 
 // nodeRows turns the panel's list into the rows of the node's own database. Rows the panel put in one group
@@ -361,6 +384,7 @@ func (a *Agent) apply(s State) error {
 	if err := a.St.ReplaceNodeState(inbs, clients); err != nil {
 		return err
 	}
+	a.scrubOnce(clients)
 	// The panel's switch for refusing Iranian destinations is kept in the node's own settings, where the
 	// config builder reads it; a change needs a restart like any other change of the core's rules.
 	wantIR := "0"
@@ -499,7 +523,7 @@ func (a *Agent) reportOnce(ctx context.Context) {
 	if err != nil {
 		a.keepBlocked(blocked)
 		if ctx.Err() == nil {
-			log.Printf("node: report: %v", err)
+			log.Printf("node: report: %s", a.pathless(err))
 		}
 		return
 	}
