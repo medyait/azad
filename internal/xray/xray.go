@@ -191,7 +191,7 @@ func (m *Manager) BuildConfig() ([]byte, error) {
 func (m *Manager) buildConfig() ([]byte, error) {
 	b, err := m.buildBase()
 	if err == nil && m.St.Setting("block_ir") == "1" {
-		b, err = withBlockIR(b)
+		b, err = withBlockIR(b, m.hasGeoList(iranList))
 	}
 	if err != nil || m.St.Setting("adblock") != "1" {
 		return b, err
@@ -231,14 +231,29 @@ func withAdBlock(cfg []byte, custom []string) ([]byte, error) {
 	return json.MarshalIndent(doc, "", "  ")
 }
 
-// withBlockIR refuses connections to Iran: addresses in geoip:ir and names under .ir go to the blackhole.
+// iranList is the list of Iranian sites in geosite.dat, most of them outside .ir (digikala.com, aparat.com, ...).
+const iranList = "CATEGORY-IR"
+
+// hasGeoList reports whether the geosite.dat in use has the list. A config that names a missing list is rejected
+// as a whole by the core, so a rule is only written for a list that is really there.
+func (m *Manager) hasGeoList(code string) bool {
+	data, err := os.ReadFile(filepath.Join(m.AssetDir(), "geosite.dat"))
+	if err != nil {
+		return false
+	}
+	lists, err := adblock.Inspect(data)
+	return err == nil && lists[code] > 0
+}
+
+// withBlockIR refuses connections to Iran: addresses in geoip:ir, names under .ir and, when the geo file has the
+// list, well-known Iranian sites under other endings go to the blackhole.
 // Two rules, because one rule needs all its conditions to match: an address rule never sees a request that
 // arrives as a name, and the name rule catches those. It sits right after the leading private-network and
 // bittorrent blocks, like the ad blocker, so WARP routes added later cannot win over it.
 //
-// What it does not do: a site outside .ir whose server is in Iran, reached by name, is not matched (the core
+// What it does not do: a site outside .ir and outside that list, reached by name, is not matched (the core
 // does not resolve names for routing). A client that splits traffic itself never sends Iranian traffic here.
-func withBlockIR(cfg []byte) ([]byte, error) {
+func withBlockIR(cfg []byte, listed bool) ([]byte, error) {
 	var doc map[string]any
 	if err := json.Unmarshal(cfg, &doc); err != nil {
 		return nil, err
@@ -256,8 +271,12 @@ func withBlockIR(cfg []byte) ([]byte, error) {
 			}
 		}
 	}
+	names := []string{"domain:ir"}
+	if listed {
+		names = append(names, "geosite:category-ir")
+	}
 	add := []any{
-		map[string]any{"type": "field", "domain": []string{"domain:ir"}, "outboundTag": "block"},
+		map[string]any{"type": "field", "domain": names, "outboundTag": "block"},
 		map[string]any{"type": "field", "ip": []string{"geoip:ir"}, "outboundTag": "block"},
 	}
 	out := append(append(append([]any{}, rules[:at]...), add...), rules[at:]...)

@@ -354,6 +354,47 @@ func (s *Service) RotateSub(id int64) (c store.Client, told bool, err error) {
 	return c, told, nil
 }
 
+// RotateUUID replaces the connection ids of one customer, for when a config has leaked. The caller restarts the
+// core: only that also ends connections that were opened with the old id. The customer is told if they use the bot.
+func (s *Service) RotateUUID(id int64) (rows []store.Client, told bool, err error) {
+	rows, err = s.St.RotateUUIDs(id, auth.UUID)
+	if err != nil || len(rows) == 0 {
+		return rows, false, err
+	}
+	for _, c := range rows {
+		if c.TgUserID != 0 && s.Notify != nil {
+			s.Notify(c.TgUserID, "🔑 کلید اتصال سرویس شما عوض شد.\nتوی برنامه‌ی خودت اشتراک رو یک بار به‌روزرسانی کن تا دوباره وصل بشی. لینک اشتراک همون قبلیه."+
+				"\nاگه کانفیگ رو تکی وارد کرده بودی، از بات دوباره بگیرش.")
+			return rows, true, nil
+		}
+	}
+	return rows, false, nil
+}
+
+// TellKeysChanged asks every bot customer on the inbound to refresh. It does not wait for Telegram: with many
+// customers that would hold the panel's request open for minutes.
+func (s *Service) TellKeysChanged(inboundID int64) {
+	cs, err := s.St.Clients("inbound_id=?", inboundID)
+	if err != nil || s.Notify == nil {
+		return
+	}
+	seen, ids := map[int64]bool{}, []int64{}
+	now := time.Now().Unix()
+	for _, c := range cs {
+		if c.TgUserID != 0 && !seen[c.TgUserID] && xray.Eligible(c, now) {
+			seen[c.TgUserID] = true
+			ids = append(ids, c.TgUserID)
+		}
+	}
+	send := s.Notify
+	go func() {
+		for _, id := range ids {
+			send(id, "🔑 کلیدهای سرور عوض شد.\nتوی برنامه‌ی خودت اشتراک رو یک بار به‌روزرسانی کن تا دوباره وصل بشی.\nاگه کانفیگ رو تکی وارد کرده بودی، از بات دوباره بگیرش.")
+			time.Sleep(50 * time.Millisecond) // under Telegram's limit for a bot
+		}
+	}()
+}
+
 func (s *Service) removeLive(c store.Client) {
 	inb, err := s.St.Inbound(c.InboundID)
 	if err != nil || inb.NodeID != 0 { // a node drops the client by itself: it is no longer in the state it pulls

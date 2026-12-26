@@ -67,6 +67,27 @@ func groupOf(q querier, id int64) ([]Client, error) {
 // Group is groupOf outside a transaction.
 func (s *Store) Group(id int64) ([]Client, error) { return groupOf(s.DB, id) }
 
+// RotateUUIDs gives every row of the customer of client id a new id (the password of a Trojan user), in one step,
+// and returns the rows as they are now. The subscription link does not change: the app gets the new ids from it.
+func (s *Store) RotateUUIDs(id int64, newUUID func() string) ([]Client, error) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	rows, err := groupOf(tx, id)
+	if err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		rows[i].UUID = newUUID()
+		if _, err := tx.Exec("UPDATE clients SET uuid=? WHERE id=?", rows[i].UUID, rows[i].ID); err != nil {
+			return nil, err
+		}
+	}
+	return rows, tx.Commit()
+}
+
 // SetPlaces makes the customer of client id sit on exactly the inbounds in want (none: on no inbound).
 func (s *Store) SetPlaces(id int64, want []int64, newUUID func() string, now int64) (PlaceChange, error) {
 	var ch PlaceChange

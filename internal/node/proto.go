@@ -47,6 +47,9 @@ type State struct {
 	// BlockIR is the panel's "refuse connections to Iran" switch. It is left out when off, so a panel that
 	// never turns it on sends exactly the state it always did.
 	BlockIR bool `json:"blockIr,omitempty"`
+	// AdBlock and AdCustom are the panel's ad blocker and its own list of sites. Left out when off, like BlockIR.
+	AdBlock  bool   `json:"adBlock,omitempty"`
+	AdCustom string `json:"adCustom,omitempty"`
 	// Warp is set when some of this node's inbounds should leave through Cloudflare WARP.
 	Warp *Warp `json:"warp,omitempty"`
 }
@@ -96,6 +99,9 @@ func (s State) Hash() string {
 // Build derives the state of one node from the database. A disabled node gets an empty state.
 func Build(st *store.Store, n store.Node, now int64) (State, error) {
 	out := State{Inbounds: []store.Inbound{}, Clients: []NodeClient{}, BlockIR: st.Setting("block_ir") == "1"}
+	if st.Setting("adblock") == "1" {
+		out.AdBlock, out.AdCustom = true, st.Setting("adblock_custom")
+	}
 	if !n.Enable {
 		return out, nil
 	}

@@ -4,6 +4,18 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-26
+
+### Added
+- **New UUID** for a user (user details window, also for team members with the users right). Every location gets a new id, the old config stops at once, the subscription link stays, and a Telegram customer is told to refresh.
+- **New Reality keys** for an inbound (edit form, owner only, asks for the password). New key pair and short id; everyone on the inbound has to refresh; bot customers are told.
+- The settings page says when there are unsaved changes and keeps Save in view.
+
+### Fixed
+- **The ad blocker did not reach nodes**: a customer on a node saw every ad. The switch and your own list now go to the nodes. Nodes need the new agent version.
+- "Refuse Iran on the server" let well-known Iranian sites outside `.ir` through (digikala.com, aparat.com, ...). They are now blocked too, from the `category-ir` list in Xray's geo file. The list is not complete.
+- Saving an inbound no longer accepts other Reality keys, so a form left open cannot bring a replaced key back.
+
 ## [2.17.1] - 2026-12-25
 
 ### Fixed

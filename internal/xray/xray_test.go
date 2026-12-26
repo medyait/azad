@@ -361,7 +361,7 @@ func TestWithBlockIRPlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := withBlockIR(base)
+	out, err := withBlockIR(base, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func TestWithBlockIRPlacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err = withBlockIR(w)
+	out, err = withBlockIR(w, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +421,7 @@ func TestBlockIRLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := withBlockIR(base)
+	cfg, err := withBlockIR(base, false)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -195,6 +195,7 @@ func (s *Server) panelMux() http.Handler {
 	gs("POST /api/nodes", s.createNode)
 	g("PUT /api/nodes/{id}", s.updateNode)
 	gs("POST /api/nodes/{id}/token", s.rotateNodeToken)
+	gs("POST /api/inbounds/{id}/rotate-keys", s.rotateKeys)
 	g("POST /api/nodes/{id}/update", s.updateNodeAgent)
 	g("POST /api/nodes/{id}/xray", s.updateNodeXray)
 	g("DELETE /api/nodes/{id}", s.deleteNode)
@@ -207,6 +208,7 @@ func (s *Server) panelMux() http.Handler {
 	gp(service.PermClients, "POST /api/clients/{id}/locations", s.setClientPlaces)
 	gp(service.PermClients, "POST /api/clients/{id}/reset", s.resetClient)
 	gp(service.PermClients, "POST /api/clients/{id}/rotate-sub", s.rotateSub)
+	gp(service.PermClients, "POST /api/clients/{id}/rotate-id", s.rotateID)
 	gp(service.PermClients, "GET /api/clients/{id}/links", s.clientLinks)
 	gp(service.PermClients, "GET /api/clients/{id}/qr", s.clientQR)
 	g("GET /api/plans", s.listPlans)
@@ -649,6 +651,13 @@ func (s *Server) saveInbound(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	// Keys are only ever changed by their own request: a form opened before a rotation still holds the old ones,
+	// and saving it would bring a leaked key back.
+	if i.ID != 0 {
+		if old, err := s.St.Inbound(i.ID); err == nil && old.RealityPriv != "" && old.RealityPub != "" {
+			i.RealityPriv, i.RealityPub, i.RealitySID = old.RealityPriv, old.RealityPub, old.RealitySID
+		}
+	}
 	if has.Country == nil && i.ID != 0 { // a body from before the flag existed must not remove it
 		if old, err := s.St.Inbound(i.ID); err == nil {
 			i.Country = old.Country
@@ -903,6 +912,69 @@ func (s *Server) rotateSub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"client": c, "sub": s.absSub(r, c.SubID), "told": told})
+}
+
+// rotateID replaces the UUID of a customer on every location, for a leaked config.
+func (s *Server) rotateID(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.St.Client(pathID(r)); err != nil {
+		fail(w, 404, errors.New("client not found"))
+		return
+	}
+	rows, told, err := s.Svc.RotateUUID(pathID(r))
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	local, remote := false, false
+	for _, c := range rows {
+		if s.runsHere(c.InboundID) {
+			local = true
+		} else {
+			remote = true
+		}
+	}
+	if len(rows) > 0 {
+		s.Svc.Record(actorOf(r), "client.rotate-id", rows[0].Email)
+	}
+	if local {
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("saved, but xray restart failed, so the old UUID may still work: %w", err))
+			return
+		}
+	}
+	writeJSON(w, 200, map[string]any{"told": told, "node": remote})
+}
+
+// rotateKeys gives a Reality inbound a new key pair and short id. Every customer on it has to refresh.
+func (s *Server) rotateKeys(w http.ResponseWriter, r *http.Request) {
+	i, err := s.St.Inbound(pathID(r))
+	if err != nil {
+		fail(w, 404, errors.New("inbound not found"))
+		return
+	}
+	if i.Security != "reality" {
+		fail(w, 400, errors.New("only a Reality inbound has keys of its own"))
+		return
+	}
+	priv, pub, err := xray.GenRealityKeys()
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	i.RealityPriv, i.RealityPub, i.RealitySID = priv, pub, xray.GenShortID()
+	if err := s.St.SaveInbound(&i); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	s.Svc.Record(actorOf(r), "inbound.rotate-keys", i.Remark)
+	if i.NodeID == 0 {
+		if err := s.X.Restart(); err != nil {
+			fail(w, 500, fmt.Errorf("saved, but xray restart failed, so the old keys may still be in use: %w", err))
+			return
+		}
+	}
+	s.Svc.TellKeysChanged(i.ID)
+	writeJSON(w, 200, map[string]any{"node": i.NodeID != 0})
 }
 
 // runsHere reports whether the inbound is served by this machine's own core (and not by a node's agent).

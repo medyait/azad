@@ -307,6 +307,24 @@ func (a *Agent) fetch(ctx context.Context) (*SyncReply, error) {
 	return nil, httpErr(resp)
 }
 
+// applyAdBlock keeps the panel's ad blocker in the node's own settings, where the config builder reads it.
+func (a *Agent) applyAdBlock(on bool, custom string) (changed bool, err error) {
+	want := map[string]string{"adblock": "0", "adblock_custom": custom}
+	if on {
+		want["adblock"] = "1"
+	}
+	changed = (a.St.Setting("adblock") == "1") != on || a.St.Setting("adblock_custom") != custom
+	if !changed {
+		return false, nil
+	}
+	for k, v := range want {
+		if err := a.St.SetSetting(k, v); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
 func ckey(c store.Client) string { return fmt.Sprintf("%d/%s/%s", c.InboundID, c.Email, c.UUID) }
 
 // nodeRows turns the panel's list into the rows of the node's own database. Rows the panel put in one group
@@ -355,13 +373,17 @@ func (a *Agent) apply(s State) error {
 			return err
 		}
 	}
+	adChanged, err := a.applyAdBlock(s.AdBlock, s.AdCustom)
+	if err != nil {
+		return err
+	}
 	warpChanged, err := a.applyWarp(s.Warp)
 	if err != nil {
 		return err
 	}
 	ob, _ := json.Marshal(oldI)
 	nb, _ := json.Marshal(inbs)
-	if !a.X.Running() || a.X.Dirty() || irChanged || warpChanged || !bytes.Equal(ob, nb) {
+	if !a.X.Running() || a.X.Dirty() || irChanged || adChanged || warpChanged || !bytes.Equal(ob, nb) {
 		a.count(true)
 		return a.X.Restart()
 	}

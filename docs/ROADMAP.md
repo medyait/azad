@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.17.1 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.18.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -139,7 +139,14 @@ The panel froze on the SNI test page (a list sent as `null`), and one failing pa
 
 - It no longer offers to move a running inbound off its own port, and a port change is warned about in the edit form.
 
-## Planned for 2.18
+## Done in 2.18: new UUID and keys, ad blocker on nodes
+
+- New UUID per user and new Reality keys per inbound, for leaked configs.
+- The ad blocker reaches nodes; the Iran block names well-known Iranian sites outside `.ir`.
+- Unsaved changes are shown in Settings.
+- Not planned for now: a tunnel into Iran and a reverse VPN.
+
+## Planned for 2.19
 
 1. **Support in a private group with Topics:** one topic per customer, staff answer there with text, photo or voice, closing the topic closes the ticket.
 2. **Education posts** in the bot (2.11.0 has fixed installation guides only, not posts with news or pictures).
