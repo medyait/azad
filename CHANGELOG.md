@@ -4,6 +4,14 @@ All notable AZAD changes are documented here. This project follows Semantic Vers
 
 ## [Unreleased]
 
+## [2.17.1] - 2026-12-25
+
+### Fixed
+- **"Free port" moved a working inbound.** While editing an inbound on 443 the button offered 8443, because the inbound's own port counted as taken; saving it cut off every user on that port. The number in the box is now kept when the inbound can use it, and when it cannot, a message says which inbound holds it.
+
+### Added
+- The edit form warns, before saving, that a port change stops users until their app updates the subscription.
+
 ## [2.17.0] - 2026-12-25
 
 ### Fixed

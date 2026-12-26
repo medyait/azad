@@ -1,6 +1,6 @@
 # AZAD roadmap
 
-Written against the code as of 2.17.0 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
+Written against the code as of 2.17.1 (SQLite, Xray on this server and on nodes, Telegram bot, team accounts). Each item says what problem it
 solves, what it costs, and what has to be true before it is worth starting. Anything marked *unverified* is a
 guess that needs a real measurement first.
 
@@ -134,6 +134,10 @@ guess that needs a real measurement first.
 ## Done in 2.17: the users page, and a frozen SNI page
 
 The panel froze on the SNI test page (a list sent as `null`), and one failing page could stop all redrawing. The Online page became Users with two tabs, filters, sorting and one row of buttons per user. The on/off switch no longer writes the whole user back.
+
+## Done in 2.17.1: the Free port button
+
+- It no longer offers to move a running inbound off its own port, and a port change is warned about in the edit form.
 
 ## Planned for 2.18
 

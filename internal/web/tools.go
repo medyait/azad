@@ -63,7 +63,9 @@ func (s *Server) portConflict(i *store.Inbound) error {
 
 // freePort picks a port that no inbound of the same machine uses; node 0 is this server, whose own listening
 // ports are also checked. The panel cannot look at a node's sockets, so a node only avoids its own inbounds.
-func (s *Server) freePort(prefer []int, node int64) int {
+// self is the inbound being edited (0 for a new one): its own port is not "taken", and while it runs here the
+// listener on that port is its own core.
+func (s *Server) freePort(prefer []int, node, self int64) int {
 	used := map[int]bool{10085: true}
 	if node == 0 {
 		used[s.St.SettingInt("web_port", 2053)] = true
@@ -72,12 +74,16 @@ func (s *Server) freePort(prefer []int, node int64) int {
 	}
 	if all, err := s.St.Inbounds(); err == nil {
 		for _, i := range all {
-			if i.NodeID == node {
+			if i.NodeID == node && i.ID != self {
 				used[i.Port] = true
 			}
 		}
 	}
-	ok := func(p int) bool { return !used[p] && (node != 0 || !portBusy(p)) }
+	running := 0
+	if old := s.inboundByID(self); old != nil && old.Enable && old.NodeID == node {
+		running = old.Port
+	}
+	ok := func(p int) bool { return !used[p] && (node != 0 || p == running || !portBusy(p)) }
 	for _, p := range prefer {
 		if ok(p) {
 			return p
@@ -91,6 +97,22 @@ func (s *Server) freePort(prefer []int, node int64) int {
 	return 0
 }
 
+func (s *Server) inboundByID(id int64) *store.Inbound {
+	if id <= 0 {
+		return nil
+	}
+	all, err := s.St.Inbounds()
+	if err != nil {
+		return nil
+	}
+	for k := range all {
+		if all[k].ID == id {
+			return &all[k]
+		}
+	}
+	return nil
+}
+
 // inboundHints gives the new-inbound form what it needs to pre-fill itself.
 func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
 	node, _ := strconv.ParseInt(r.URL.Query().Get("node"), 10, 64)
@@ -101,11 +123,32 @@ func (s *Server) inboundHints(w http.ResponseWriter, r *http.Request) {
 			reserved = append(reserved, p)
 		}
 	}
+	// "Free port" sends the number in the box and the inbound being edited. The box keeps its number when it is
+	// usable; otherwise the inbound's own port comes first, so a running inbound is not moved by accident.
+	self, _ := strconv.ParseInt(r.URL.Query().Get("inbound"), 10, 64)
+	want, _ := strconv.Atoi(r.URL.Query().Get("port"))
+	prefer := []int{443, 8443, 2096, 2087}
+	if old := s.inboundByID(self); old != nil && old.NodeID == node {
+		prefer = append([]int{old.Port}, prefer...)
+	}
+	if want > 0 && want < 65536 {
+		prefer = append([]int{want}, prefer...)
+	}
+	holder := "" // the other inbound that has the number in the box
+	if all, err := s.St.Inbounds(); err == nil {
+		for _, i := range all {
+			if i.NodeID == node && i.ID != self && i.Port == want {
+				holder = i.Remark
+			}
+		}
+	}
+	port := s.freePort(prefer, node, self)
 	writeJSON(w, 200, map[string]any{
+		"holder":   holder,
 		"tls":      node == 0 && s.Svc.SubTLSEnabled(),
 		"domain":   s.Svc.SubHost(),
 		"dest":     scan.DefaultTarget + ":443",
-		"ports":    map[string]int{"reality": s.freePort([]int{443, 8443, 2096, 2087}, node), "tls": s.freePort([]int{443, 8443, 2096, 2087}, node)},
+		"ports":    map[string]int{"reality": port, "tls": port},
 		"reserved": reserved,
 	})
 }

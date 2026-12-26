@@ -94,6 +94,8 @@ Object.assign(D.en,{rotLink:'New subscription link',rotQ:'Create a new subscript
 // users page
 Object.assign(D.fa,{tabOnline:'آنلاین‌ها',tabAll:'همه‌ی کاربران',actions:'عملیات',actInfo:'اطلاعات',actCopy:'کپی لینک اشتراک',colStatus:'وضعیت',upDown:'آپلود و دانلود',created_at:'ساخته‌شده',note:'یادداشت',cfgLinks:'لینک‌های کانفیگ',delEverywhere:'از هر {n} اینباندش حذف میشه.',allServers:'همه‌ی سرورها',allInbounds:'همه‌ی اینباندها',allStates:'همه‌ی وضعیت‌ها',stOnline:'آنلاین',stOffline:'آفلاین',stActive:'فعال',stOff:'خاموش',stExpired:'منقضی',stFull:'حجم تمام',sortBy:'ترتیب',sortDir:'برعکس کردن ترتیب',sort_name:'نام',sort_status:'وضعیت',sort_speed:'سرعت',sort_usage:'مصرف',sort_left:'حجم باقی‌مانده',sort_expiry:'انقضا',sort_created:'تاریخ ساخت',noMatch:'کاربری با این فیلتر نیست',prevPage:'قبلی',nextPage:'بعدی',crashT:'این صفحه خطا داد. بقیه‌ی پنل کار می‌کنه.',crashRetry:'دوباره'});
 Object.assign(D.en,{tabOnline:'Online',tabAll:'All users',actions:'Actions',actInfo:'Details',actCopy:'Copy subscription link',colStatus:'Status',upDown:'Upload and download',created_at:'Created',note:'Note',cfgLinks:'Config links',delEverywhere:'They are removed from all {n} inbounds.',allServers:'All servers',allInbounds:'All inbounds',allStates:'All states',stOnline:'Online',stOffline:'Offline',stActive:'Active',stOff:'Off',stExpired:'Expired',stFull:'Out of traffic',sortBy:'Sort',sortDir:'Reverse the order',sort_name:'Name',sort_status:'Status',sort_speed:'Speed',sort_usage:'Usage',sort_left:'Traffic left',sort_expiry:'Expiry',sort_created:'Created',noMatch:'No user matches these filters',prevPage:'Previous',nextPage:'Next',crashT:'This page failed. The rest of the panel still works.',crashRetry:'Try again'});
+Object.assign(D.fa,{portKept:'پورت {p} آزاده و عوض نشد.',portHeld:'پورت {p} مال اینباند «{n}» هست؛ {q} رو گذاشتم.',portTaken:'پورت {p} آزاد نیست؛ {q} رو گذاشتم.',portChangeWarn:'با عوض شدن پورت، کاربرها تا اشتراکشون رو آپدیت نکنن وصل نمی‌شن و لینک مستقیم قبلی از کار می‌افته. پورت جدید رو توی Security Group هم باز کن.'});
+Object.assign(D.en,{portKept:'Port {p} is free; left as it is.',portHeld:'Port {p} belongs to inbound "{n}"; {q} put in instead.',portTaken:'Port {p} is not free; {q} put in instead.',portChangeWarn:'After a port change, users cannot connect until their app updates the subscription, and old direct links stop working. Open the new port in the Security Group too.'});
 const t=k=>(D[lang]&&D[lang][k])||D.en[k]||k;
 Object.assign(D.fa,{th_dark:'تاریک',th_black:'خیلی تاریک',th_navy:'سرمه‌ای',th_forest:'سبز تیره',th_plum:'بنفش',th_dim:'نیمه‌روشن',th_light:'روشن',th_sepia:'کرم'});
 Object.assign(D.en,{th_dark:'Dark',th_black:'Black',th_navy:'Navy',th_forest:'Forest',th_plum:'Plum',th_dim:'Dim',th_light:'Light',th_sepia:'Sepia'});
@@ -443,7 +445,11 @@ function InboundModal({i,onClose,onSaved}){
   const kind=x=>x.security==='reality'?'reality':'tls';
   const pickPreset=p=>{setPre(p.id);setF({...p.v,port:h.ports[p.id==='ws'||p.id==='grpc'?'tls':'reality'],realityDest:p.id==='reality'?h.dest:'',realitySni:p.id==='reality'?hostOf(h.dest):'',fingerprint:'chrome'});
     setSniMan(false);setAdv(p.id==='adv');setRes(null);setFound(null);setStep(2)};
-  const freePort=async()=>{try{const x=await api(hq());set('port',x.ports[kind(f)])}catch{}};
+  // Sends what is in the box: the server moves it only when this inbound could not use that port.
+  const freePort=async()=>{const cur=+f.port||0,q=new URLSearchParams();if(nodeId)q.set('node',nodeId);if(!isNew)q.set('inbound',i.id);if(cur>0&&cur<65536)q.set('port',cur);
+    try{const x=await api('inbounds/hints?'+q),p=x.ports[kind(f)];if(!p)return;
+      if(p===cur){toast(t('portKept').replace('{p}',cur),'ok');return}
+      set('port',p);if(cur)toast((x.holder?t('portHeld').replace('{n}',()=>x.holder):t('portTaken')).replace('{p}',cur).replace('{q}',p))}catch{}};
   const setSec=s=>setF(x=>{const n={...x,security:s};if(s==='reality'){n.protocol='vless';if(n.network==='ws')n.network='tcp';if(!n.realityDest){n.realityDest=h.dest;n.realitySni=hostOf(h.dest)}}return n});
   const setProto=p=>setF(x=>({...x,protocol:p,...(p!=='vless'&&x.security==='reality'?{security:'none'}:{})}));
   const setNet=n=>setF(x=>({...x,network:n,...(n==='ws'&&x.security==='reality'?{security:'none'}:{})}));
@@ -475,7 +481,8 @@ function InboundModal({i,onClose,onSaved}){
     ${nodeId>0&&html`<div class="row" style="margin-bottom:6px"><span class="sub">${t('server')}:</span><span class="tag">${(nodes.find(n=>n.id===nodeId)&&nodeName(nodes.find(n=>n.id===nodeId)))||'#'+nodeId}</span></div>`}
     <div class="fgrid"><div><label>${t('remark')}</label><input value=${f.remark||''} placeholder=${t('remarkPh')} onInput=${e=>set('remark',e.target.value)}/></div>
       <div><label>${t('port')}</label><div class="row" style="flex-wrap:nowrap"><input class="ltr" type="number" min="1" max="65535" value=${f.port||''} onInput=${e=>set('port',e.target.value)}/>
-        <button class="btn" onClick=${freePort}>${t('freePort')}</button></div></div>
+        <button class="btn" onClick=${freePort}>${t('freePort')}</button></div>
+        ${!isNew&&+f.port!==i.port&&html`<div class="sub warn" style="margin-top:4px">${t('portChangeWarn')}</div>`}</div>
       <div><label>${t('ccLabel')}</label><${CountrySelect} id="inb-country" value=${f.country} onChange=${v=>set('country',v)} none=${nodeFlag?t('ccFromNode')+' '+nodeFlag:t('ccNone')}/>
         <div class="sub" style="margin-top:4px">${t('ccHint')}</div></div></div>
     ${reality&&html`<label>${t('dest')}</label>
